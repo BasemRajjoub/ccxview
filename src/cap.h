@@ -46,6 +46,10 @@ void cv_cap_prep_free(cv_cap_prep* p);
    both NULL: 0. Appends to out. */
 void cv_cap_cut(const cv_cap_model* m, const cv_cap_prep* p, float d, float eps,
                 const float* node_val, const float* elem_val, cv_cap_out* out);
+/* the outline of that cut: line pairs (pos, disp, val as for the triangles) where the
+   plane crosses the faces of each cut element, the element edges on the cap. Corners
+   only, so a quadratic element's curved edge shows straight. */
+void cv_cap_edges(const cv_cap_model* m, const cv_cap_prep* p, float d, float eps, cv_cap_out* out);
 void cv_cap_out_free(cv_cap_out* o);
 
 /* The plane that cuts away what lies between an eye and `depth` ahead of it along

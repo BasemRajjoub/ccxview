@@ -128,3 +128,31 @@ static void test_cap(void) {
         CHECK_NEAR(n[2] * 2.5f, d, 1e-6);               /* the plane passes 0.5 ahead of the eye */
     }
 }
+
+/* the outline of the cut through one brick: the four sides of a 3 x 5 rectangle */
+static void test_cap_edges(void) {
+    static float xyz[24] = { 0,0,0, 2,0,0, 2,3,0, 0,3,0, 0,0,5, 2,0,5, 2,3,5, 0,3,5 };
+    static uint32_t conn[8] = { 0, 1, 2, 3, 4, 5, 6, 7 }, eoff[2] = { 0, 8 };
+    static uint8_t et[1] = { 1 };
+    cv_frd f;
+    memset(&f, 0, sizeof f);
+    f.xyz = xyz; f.n_nodes = 8; f.conn = conn; f.eoff = eoff; f.etype = et; f.n_elems = 1;
+    cv_cap_model m = { .f = &f, .n = { 1, 0, 0 } };
+    cv_cap_prep p;
+    CHECK(cv_cap_prepare(&p, &m));
+    cv_cap_out o = {0};
+    cv_cap_edges(&m, &p, 1.f, 0.f, &o);
+    CHECK_EQ(o.pos.n, 4 * 6);
+    double len = 0;
+    for (size_t s = 0; s + 5 < o.pos.n; s += 6) {
+        const float* a = o.pos.a + s;
+        CHECK_NEAR(a[0], 1.0, 1e-6); CHECK_NEAR(a[3], 1.0, 1e-6);
+        len += sqrt((double)((a[4] - a[1]) * (a[4] - a[1]) + (a[5] - a[2]) * (a[5] - a[2])));
+    }
+    CHECK_NEAR(len, 16.0, 1e-5);
+    cv_cap_out_free(&o);
+    cv_cap_edges(&m, &p, 3.f, 0.f, &o);              /* a plane beside it: nothing */
+    CHECK_EQ(o.pos.n, 0);
+    cv_cap_out_free(&o);
+    cv_cap_prep_free(&p);
+}

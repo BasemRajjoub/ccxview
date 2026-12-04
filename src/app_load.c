@@ -514,6 +514,8 @@ static void apply_load(cv_job* j) {
         }
     }
     app_label_changed();
+    if (O.clip_node) app_clip_node(O.clip_node);
+    if (O.clip3[0] && O.clip3[1] && O.clip3[2]) app_clip_three(O.clip3);
     if (O.fly_clip) { G.fly_clip = O.fly_clip; if (O.fly_depth > 0) G.fly_clip_depth = O.fly_depth; }
     if (O.view_file && !G.reload_keep) app_view_load(O.view_file);
     if (O.compare) app_compare_open(O.compare);

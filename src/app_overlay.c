@@ -112,13 +112,14 @@ void app_clip_caps(bool on, const float n[3], float dd, float f1, float f2) {
     static cv_cap_prep prep;
     char k[256];
     on = on && G.clip_cap && G.loaded;
-    snprintf(k, sizeof k, "%d|%g|%g|%g|%g|%g|%g|%u|%p|%zu|%d|%d|%d|%d", on, n[0], n[1], n[2], dd, f1, f2, G.field_gen,
-             (void*)G.skin.tri, G.skin.n_tri, G.elem_mode, G.has_field, G.field_src, G.mid_faces);
+    snprintf(k, sizeof k, "%d|%g|%g|%g|%g|%g|%g|%u|%p|%zu|%d|%d|%d|%d|%d", on, n[0], n[1], n[2], dd, f1, f2, G.field_gen,
+             (void*)G.skin.tri, G.skin.n_tri, G.elem_mode, G.has_field, G.field_src, G.mid_faces, G.clip_edges);
     if (!strcmp(k, key)) return;
     snprintf(key, sizeof key, "%s", k);
     if (!on) {
         cv_cap_prep_free(&prep); pkey[0] = 0;
         cv_render_aux(CV_AUX_CAPTRI, NULL, NULL, NULL, 0);
+        cv_render_aux(CV_AUX_CAPLN, NULL, NULL, NULL, 0);
         return;
     }
     cv_cap_model m = { .f = &G.frd, .vis = G.vis, .disp = G.disp, .disp2 = G.disp2, .f1 = f1, .f2 = f2,
@@ -136,4 +137,8 @@ void app_clip_caps(bool on, const float n[3], float dd, float f1, float f2) {
     cv_cap_cut(&m, &prep, dd, 1e-5f * G.diag, nodal ? G.scalar : NULL, elem ? G.elem_val : NULL, &o);
     cv_render_aux(CV_AUX_CAPTRI, o.pos.a, G.disp ? o.disp.a : NULL, o.val.a, (uint32_t)(o.pos.n / 3));
     cv_cap_out_free(&o);
+    cv_cap_out ed = {0};                                 /* the element edges on it */
+    if (G.clip_edges) cv_cap_edges(&m, &prep, dd, 1e-5f * G.diag, &ed);
+    cv_render_aux(CV_AUX_CAPLN, ed.pos.a, G.disp ? ed.disp.a : NULL, NULL, (uint32_t)(ed.pos.n / 3));
+    cv_cap_out_free(&ed);
 }

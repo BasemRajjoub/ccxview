@@ -14,6 +14,8 @@ typedef struct {
     bool        fly;            /* --fly: start in free flight */
     int         fly_clip;       /* --fly-clip / --fly-hide [DEPTH]: ... the eye cuts / hides elements (CV_EYE_*) */
     float       fly_depth;      /* ... that far ahead; 0 the saved depth */
+    uint32_t    clip_node;      /* --clip-node ID: the clip plane through that node, along --opt clip_axis */
+    uint32_t    clip3[3];       /* --clip-3 A,B,C: through those three nodes (all 0: none) */
     bool        gauss;          /* --gauss: start on the first .dat field */
     bool        cgx;            /* --cgx: evaluate a cgx script on open */
     bool        mirror[3];      /* --mirror xyz */

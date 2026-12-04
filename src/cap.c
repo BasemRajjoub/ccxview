@@ -177,3 +177,42 @@ void cv_cap_cut(const cv_cap_model* m, const cv_cap_prep* p, float d, float eps,
         for (int k = 0; k < nt; k++) cut_tet(&c, tets[k]);
     }
 }
+
+/* ---- the cut's outline: where the plane crosses each element's faces -------------- */
+
+/* the faces of a solid by corner (the .frd order), -1 ending a short one */
+static const int kFaces[3][6][4] = {
+    { { 0, 1, 2, 3 }, { 4, 5, 6, 7 }, { 0, 1, 5, 4 }, { 1, 2, 6, 5 }, { 2, 3, 7, 6 }, { 3, 0, 4, 7 } },      /* brick */
+    { { 0, 1, 2, -1 }, { 3, 4, 5, -1 }, { 0, 1, 4, 3 }, { 1, 2, 5, 4 }, { 2, 0, 3, 5 }, { -1, 0, 0, 0 } },   /* wedge */
+    { { 0, 1, 2, -1 }, { 0, 1, 3, -1 }, { 1, 2, 3, -1 }, { 2, 0, 3, -1 }, { -1, 0, 0, 0 }, { -1, 0, 0, 0 } }, /* tetrahedron */
+};
+
+void cv_cap_edges(const cv_cap_model* m, const cv_cap_prep* p, float d, float eps, cv_cap_out* out) {
+    const cv_frd* f = m->f;
+    if (!p->s || p->n_elems != f->n_elems || p->n_nodes != f->n_nodes) return;
+    for (uint32_t e = 0; e < f->n_elems; e++) {
+        if (!(p->lo[e] <= d && d < p->hi[e])) continue;
+        int nc = corners_of(f->etype[e]), kind = nc == 8 ? 0 : nc == 6 ? 1 : 2;
+        uint32_t b = f->eoff[e];
+        float q[8 * PW];
+        for (int i = 0; i < nc; i++) {                  /* the corners only: a straight outline, curved by the mid nodes in truth */
+            uint32_t nd = f->conn[b + i];
+            for (int c = 0; c < 3; c++) {
+                q[i * PW + PX + c] = f->xyz[3 * (size_t)nd + c] + (m->disp2 ? m->f2 * m->disp2[3 * (size_t)nd + c] : 0.f);
+                q[i * PW + PU + c] = m->disp ? m->disp[3 * (size_t)nd + c] : 0.f;
+            }
+            q[i * PW + PD] = p->s[nd] - d;
+        }
+        cut_t c = { out, m->n, eps, m->disp != NULL, q };
+        for (int fc = 0; fc < 6; fc++) {
+            const int* v = kFaces[kind][fc];
+            int nv = v[0] < 0 ? 0 : v[3] < 0 ? 3 : 4, hit[2], nh = 0;
+            for (int i = 0; i < nv && nh < 3; i++) {    /* the edges of the face the plane crosses */
+                int a = v[i], z = v[(i + 1) % nv];
+                if ((q[a * PW + PD] > 0) != (q[z * PW + PD] > 0)) { if (nh < 2) { hit[nh] = i; } nh++; }
+            }
+            if (nh != 2) continue;
+            for (int h = 0; h < 2; h++) vertex(&c, v[hit[h]], v[(hit[h] + 1) % nv]);
+        }
+    }
+}

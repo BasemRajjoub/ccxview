@@ -792,6 +792,27 @@ static void symbols_open(struct nk_context* ctx) {
 }
 static bool thin_on(struct nk_context* ctx) { return G.sym_thin; }
 static void thin_off(struct nk_context* ctx) { G.sym_thin = false; sections_open(ctx); }
+static void clip_panel(struct nk_context* ctx) {
+    close_all(ctx);
+    G.clip_on = true; G.clip_free = false; G.clip_edges = false; G.clip_arm = 0;
+    for (int k = 0; k < CV_TREE_N; k++) G.tree[k] = k == CV_TREE_VIEW || k == CV_TREE_CLIP;
+    tab_by_trees();
+    struct nk_window* w = nk_window_find(ctx, "Scene");
+    if (w) w->scrollbar.y = 0;
+}
+static void clip_three_now(struct nk_context* ctx) {      /* any three of the first nodes that are not in a line */
+    uint32_t n = G.frd.n_nodes < 12 ? G.frd.n_nodes : 12;
+    for (uint32_t a = 0; a + 2 < n; a++) {
+        uint32_t ids[3] = { G.frd.node_id[a], G.frd.node_id[a + 1], G.frd.node_id[a + 2] };
+        if (app_clip_three(ids)) return;
+    }
+}
+static void clip_done(struct nk_context* ctx) { G.clip_on = G.clip_free = G.clip_edges = false; G.clip_arm = 0; }
+static bool clip_edges_on(struct nk_context* ctx) { return G.clip_edges; }
+static bool clip_arm_one(struct nk_context* ctx) { return G.clip_arm == 1; }
+static bool clip_arm_three(struct nk_context* ctx) { return G.clip_arm == 2; }
+static bool clip_is_free(struct nk_context* ctx) { return G.clip_free && G.clip_r > 0.f; }
+static bool clip_is_axis(struct nk_context* ctx) { return G.clip_on && !G.clip_free; }
 static bool clipped(struct nk_context* ctx) { return G.clip_on && !G.menu_on; }
 static void unclip(struct nk_context* ctx) { G.clip_on = false; }
 /* the selection CSV beside the model: a header and a row per selected element */
@@ -2306,6 +2327,14 @@ static const step script[] = {
     CASE("menu: clip here"),
     DO(fit_view), WAIT(2), AT_MODEL, RCLICK, WAIT(2), AT_TIP("Menu", "#menu Clip here"), CLICK, WAIT(3), EXPECT(clipped, "the clip plane is on"),
     DO(unclip), WAIT(2),
+
+    CASE("clip plane: edges on the cut, through a node, through three nodes"),
+    DO(clip_panel), WAIT(3), AT_TIP("Scene", "Draw the element edges on the filled cut"), CLICK, WAIT(2), EXPECT(clip_edges_on, "the cut's edges on"),
+    AT_TIP("Scene", "Pick one node: the next click"), CLICK, WAIT(2), EXPECT(clip_arm_one, "a click on the model will place the plane"),
+    AT_TIP("Scene", "Pick three nodes: click them"), CLICK, WAIT(2), EXPECT(clip_arm_three, "three clicks wait"),
+    DO(clip_three_now), WAIT(3), EXPECT(clip_is_free, "the plane through three nodes, the circle known"),
+    AT_TIP("Scene", "Back to a plane along the axis"), CLICK, WAIT(2), EXPECT(clip_is_axis, "an axis plane again"),
+    DO(clip_done), WAIT(2),
 
     CASE("menu: look from +X"),
     AT_VIEW(0.04f, 0.06f), RCLICK, WAIT(2), DO(snapshot), AT_TIP("Menu", "#menu look +X"), CLICK, WAIT(2),

@@ -252,6 +252,12 @@ typedef struct {
     int       clip_axis;             /* 0..2 normal along X / Y / Z */
     bool      clip_flip;
     float     clip_pos;              /* fraction of the model box along that axis */
+    bool      clip_edges;            /* the cut's element edges drawn on the fill (ParaView's Surface With Edges) */
+    bool      clip_free;             /* the plane through three nodes (clip_ids) instead of along an axis */
+    uint32_t  clip_ids[3];           /* ... their file node ids */
+    float     clip_fn[3], clip_fd;   /* ... its unit normal and n . p = d (undeformed) */
+    float     clip_c[3], clip_r;     /* ... the centre and radius of the circle through them */
+    int       clip_arm;              /* a node being picked for the plane: 1 the one, 2..4 the 1st..3rd of three, 0 none */
     /* watching the file: reload when the solver writes more */
     bool      watch;
     uint64_t  watch_mtime, watch_size;
@@ -784,6 +790,14 @@ uint32_t app_hidden_by_hand(void);   /* elements hidden by hand (menu, Selection
 /* the axis clip plane through p, across the axis nearest the normal n, cutting
    away the side the eye is on */
 void app_clip_at(const float p[3], const float n[3]);
+/* app_clip.c: the plane through nodes (file ids); false when one is not in the model (or the three are in a line) */
+bool app_clip_node(uint32_t id);                 /* along the current axis, through that node */
+bool app_clip_three(const uint32_t ids[3]);      /* through the three; marks the circle's centre */
+void app_clip_refresh(void);                     /* the plane of clip_ids again (a model has loaded) */
+void app_clip_arm(int slot);                     /* wait for a click on a node: 1 the one, 2..4 the 1st..3rd; 0 stops */
+bool app_clip_pick(uint32_t node);               /* a node was clicked (index); true when taken */
+void app_clip_marker(void);                      /* the centre's cross to the renderer */
+size_t app_clip_text(char* out, size_t n);       /* the plane and the centre as text, for the clipboard */
 bool app_sel_csv(void);                          /* the selection to <model>_selection.csv */
 size_t app_sel_ids(char* out, size_t n);         /* its element ids, 16 a line, comma separated (an *ELSET body) */
 void app_menu_open(float x, float y);            /* the context menu at this pixel, what lies there picked */

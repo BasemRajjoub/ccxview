@@ -122,7 +122,7 @@ static const setting S[] = {
     { "ndof_flip_spin", 'b', &G.ndof_flip[4], 0, 0 }, { "ndof_flip_roll", 'b', &G.ndof_flip[5], 0, 0 },
     B(ndof_lock_rot), B(ndof_lock_pan), B(ndof_dominant), F(ndof_dead, 0, 30),
     SEC("Display"),
-    B(render_view), B(plain_shading), B(shading), B(hide_axes), B(view_cube), B(clip_cap),
+    B(render_view), B(plain_shading), B(shading), B(hide_axes), B(view_cube), B(clip_cap), B(clip_edges),
     I(look, 0, 1), I(render_samples, 1, 4096), B(look_ao), B(look_ao_moving), B(look_smooth), B(look_floor), B(look_shadow), F(look_ao_radius, 0.001f, 0.5f), F(look_ao_strength, 0, 1),
     F(look_exposure, 0.2f, 4), { "look_mats", 's', G.look_mats, 0, sizeof G.look_mats },
     I(bg_mode, 0, 4),
@@ -380,7 +380,7 @@ bool settings_apply(const char* kv) {
 void settings_apply_model(void) {
     /* exact keys, and prefixes (rep0 .. rep_gap2, the contact display's cel_*) */
     static const char* const keys[] = { "deform", "deform_scale", "deform_auto", "clip_on", "clip_axis", "clip_flip",
-                                        "clip_pos", "elem_mode" };
+                                        "clip_pos", "clip_edges", "elem_mode" };
     static const char* const pre[] = { "rep", "cel_", "contact_" };
     for (int i = 0; i < O.nopts; i++) {
         const char* o = O.opts[i];
