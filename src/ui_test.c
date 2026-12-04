@@ -807,7 +807,7 @@ static void clip_three_now(struct nk_context* ctx) {      /* any three of the fi
         if (app_clip_three(ids)) return;
     }
 }
-static void clip_done(struct nk_context* ctx) { G.clip_on = G.clip_free = G.clip_edges = false; G.clip_arm = 0; }
+static void clip_done(struct nk_context* ctx) { G.clip_on = G.clip_free = G.clip_edges = false; G.clip_arm = 0; sections_open(ctx); }
 static bool clip_edges_on(struct nk_context* ctx) { return G.clip_edges; }
 static bool clip_arm_one(struct nk_context* ctx) { return G.clip_arm == 1; }
 static bool clip_arm_three(struct nk_context* ctx) { return G.clip_arm == 2; }
