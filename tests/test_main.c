@@ -27,6 +27,7 @@ static int g_fail = 0, g_checks = 0;
 #include "t_cfg.h"
 #include "t_idlist.h"
 #include "t_export.h"
+#include "t_vtu.h"
 #include "t_path.h"
 #include "t_video.h"
 #include "t_gif.h"
@@ -1762,6 +1763,7 @@ int main(void) {
     test_viewcube();
     test_idlist();
     test_export();
+    test_vtu();
     test_fprintf();
     test_path();
     test_stl();

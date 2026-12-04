@@ -60,6 +60,7 @@ src/
   app_settings.c the ini: one table of settings in sections (window, layers, colours, camera, display, animation, export, open panel sections), recent files (cfg.c)
   cfg.c/.h      flat INI reader / writer (headless)
   export.c/.h   CSV / legacy VTK writers (headless)
+  export_vtu.c/.h  every increment as .vtu + a .pvd for ParaView (headless)
   path.c/.h     Dijkstra over the skin edges (headless)
   log.c/.h      log file, verbose, crash report
   app_deck.c    deck sets, highlights, support / load / spring / coupling glyphs

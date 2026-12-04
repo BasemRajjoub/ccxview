@@ -23,4 +23,9 @@ bool cv_export_csv(const char* path, const cv_frd* f, const float* disp, const f
 bool cv_export_vtk(const char* path, const cv_frd* f, const float* disp, const float* scalar,
                    const char* label, const uint8_t* vis);
 
+/* The VTK cell type of an .frd element type (0: none, the element is skipped) and, for VTK
+   connectivity slot i of it, the position in the .frd connectivity (mid-node order differs). */
+int cv_vtk_cell_type(int etype);
+int cv_vtk_src_pos(int etype, int nn, int i);
+
 #endif
