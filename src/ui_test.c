@@ -726,6 +726,32 @@ static void t0_leave(struct nk_context* ctx) { if (app_t0_ok()) app_set_step(G.s
 static bool t0_left(struct nk_context* ctx) { return !app_t0_ok() || !G.at_t0; }
 static void t0_off(struct nk_context* ctx) { G.t0_frame = false; app_t0_changed(); }
 static bool t0_gone(struct nk_context* ctx) { return !G.at_t0 && app_step_count() == G.frd.n_steps; }
+/* smooth steps: scrub the slider between two increments, let go, Play, off */
+static bool sm_blend_ok;
+static double sm_start;
+static void sm_prep(struct nk_context* ctx) { G.smooth_steps = G.interp_snap = true; G.interp_n = 8; G.interp_sec = 0.5f; G.playing = false; app_set_pos(0); }
+static bool sm_mid(struct nk_context* ctx) { return G.step_t > 0.f && G.step_t < 1.f && G.disp2 && !G.harmonic; }
+/* the scalar at a node of the blended frame is (1 - t) a + t b of the two increments' own */
+static void sm_check(struct nk_context* ctx) {
+    int pos = app_step_pos(); float t = G.step_t;
+    uint32_t n = G.frd.n_nodes, best = 0;
+    float* mid = malloc(n * sizeof(float));
+    if (!mid || t <= 0.f || !G.has_field) { free(mid); sm_blend_ok = false; return; }
+    memcpy(mid, G.scalar, n * sizeof(float));
+    app_set_pos(pos); float* a = malloc(n * sizeof(float)); memcpy(a, G.scalar, n * sizeof(float));
+    app_set_pos(pos + 1); float* b = malloc(n * sizeof(float)); memcpy(b, G.scalar, n * sizeof(float));
+    for (uint32_t i = 0; i < n; i++) if (fabsf(b[i] - a[i]) > fabsf(b[best] - a[best])) best = i;
+    float want = (1.f - t) * a[best] + t * b[best];
+    sm_blend_ok = fabsf(b[best] - a[best]) > 0.f && fabsf(mid[best] - want) <= 1e-4f * (fabsf(want) + 1.f) && mid[best] != a[best];
+    free(mid); free(a); free(b);
+}
+static bool sm_blend(struct nk_context* ctx) { return sm_blend_ok; }
+static bool sm_snapped(struct nk_context* ctx) { return G.step_t == 0.f; }
+static void sm_off(struct nk_context* ctx) { G.smooth_steps = false; app_interp_set(2.5); }
+static bool sm_discrete(struct nk_context* ctx) { return G.step_t == 0.f && !G.disp2; }
+static void sm_play(struct nk_context* ctx) { G.smooth_steps = true; G.interp_n = 60; G.interp_sec = 10.f; app_set_pos(0); sm_start = app_interp_pos(); G.playing = true; G.last_tick = 0; }
+static bool sm_played(struct nk_context* ctx) { return G.playing && app_interp_pos() > sm_start && G.step_t > 0.f; }
+static void sm_end(struct nk_context* ctx) { G.playing = false; G.interp_n = 8; G.interp_sec = 0.5f; app_set_pos(0); }
 static bool title_settings_shown(struct nk_context* ctx) { return G.title_edit && win_of(ctx, "Title block") && !G.menu_on; }
 static bool title_settings_gone(struct nk_context* ctx) { return !G.title_edit; }
 static void open_title_settings(struct nk_context* ctx) { G.title_edit = true; }
@@ -2177,6 +2203,13 @@ static const step script[] = {
     EXPECT(t0_on, "the setting adds a position"), DO(t0_go), WAIT(2), EXPECT(t0_zero, "t = 0 shows zero displacement and field"),
     DO(t0_leave), WAIT(2), EXPECT(t0_left, "picking the same increment leaves t = 0"), DO(t0_go), WAIT(2),
     DO(t0_off), WAIT(2), EXPECT(t0_gone, "off: back to the increments"), DO(settings_close), WAIT(2), PANELS_ANSWER,
+
+    CASE("smooth steps: scrubbing the step bar goes between increments, letting go snaps, off is discrete, Play runs on fractionally"),
+    DO(close_all), DO(sm_prep), WAIT(3), AT_TIP_X("Timebar", "#step slider", 0.10f), PRESS, WAIT(2), AT_TIP_X("Timebar", "#step slider", 0.115f), WAIT(3),
+    EXPECT(sm_mid, "the slider dragged between two increments shows a fraction"), DO(sm_check), EXPECT(sm_blend, "the field at a node is the blend of the two increments"),
+    DO(sm_prep), WAIT(2), AT_TIP_X("Timebar", "#step slider", 0.10f), PRESS, WAIT(2), AT_TIP_X("Timebar", "#step slider", 0.115f), WAIT(2), RELEASE, WAIT(3),
+    EXPECT(sm_snapped, "letting go snaps to a real increment"), DO(sm_off), WAIT(2), EXPECT(sm_discrete, "smooth off: whole increments"),
+    DO(sm_prep), DO(sm_play), WAIT(90), EXPECT(sm_played, "Play in smooth mode advances between increments"), DO(sm_end), WAIT(2), PANELS_ANSWER,
 
     CASE("title block: the Display box shows it, a right click on it opens its settings"),
     DO(settings_open), WAIT(3), AT_TIP("Settings", "A title block in the view"), CLICK, WAIT(3), EXPECT(title_shown, "the title block is in the view"), DO(settings_close), WAIT(2),

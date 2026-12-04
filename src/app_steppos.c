@@ -22,7 +22,8 @@ void app_set_pos(int pos) {
     app_set_step_t0(s, z);
 }
 
-void app_step_by(int d) { app_set_pos(app_step_pos() + d); }
+/* between two increments (smooth steps) "back" goes to the one just before, not the one before that */
+void app_step_by(int d) { app_set_pos(app_step_pos() + d + (G.step_t > 0 && d < 0 ? 1 : 0)); }
 
 /* the setting was switched (or a model loaded): leave t = 0 when it is gone */
 void app_t0_changed(void) {
