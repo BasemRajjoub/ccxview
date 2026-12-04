@@ -973,7 +973,7 @@ the bar lacks (range, reverse, greyscale, number format) stay.
 
 The gear at the end of the tab strip (or "Settings..." in the search) opens the
 **Settings** window for what is set once: Interface (theme, font, pixel font, UI size,
-tooltips), Display (fps limit, axes gizmo, title block and its window), Background (the
+tooltips), Display (fps limit, view cube, axes gizmo, title block and its window), Background (the
 plain colour used when the Render view is off), Mouse (rotate about and zoom toward the
 cursor, invert the wheel, show the rotation centre), the 3D mouse, and Keys and mouse
 (the controls in words). `--settings` opens it at start. With every item removed from the
@@ -1029,3 +1029,13 @@ Settings (in sections in `ccxview.ini`, beside the executable), open panel
 sections, window size and recent files are remembered. Should the viewer itself
 crash, it writes `ccxview-crash.txt` (beside it, else in the temp folder) with
 the version, the stack and the last log lines; attach it to an issue.
+
+## View cube
+
+The gizmo in the corner of the view (bottom-left, drag it to move it) is a cube
+that turns with the camera, its faces named Front, Back, Top, Bottom, Left and Right
+for the model's up axis (Settings > Display > View cube, or `view_cube` in the
+search). Click a face to look straight at it, an edge to look from between two
+faces, a corner to look from between three: 26 views. The part under the mouse is
+lit. The zoom and the centre stay; the up axis stays up. Off: the axes triad,
+whose tips look along an axis (ini `view_cube`).

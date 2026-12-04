@@ -29,6 +29,7 @@
 #define window_legend           uii_window_legend
 #define window_legend_settings  uii_window_legend_settings
 #define window_axes             uii_window_axes
+#define viewcube_draw           uii_viewcube_draw
 #define ov_drag                 uii_ov_drag
 #define overlay_drag            uii_overlay_drag
 #define view_box                uii_view_box
@@ -257,6 +258,8 @@ void panel_status(struct nk_context* ctx, float s, float row, float width);
 void window_legend(struct nk_context* ctx, float s, float row);
 void window_legend_settings(struct nk_context* ctx, float s, float row);
 void window_axes(struct nk_context* ctx, float s);
+/* ui_viewcube.c: the view cube in the gizmo's box; the region clicked, else -1 */
+int viewcube_draw(struct nk_context* ctx, struct nk_command_buffer* cv, struct nk_rect box, float s, bool dragging);
 /* overlays on the 3D view (legend, gizmo, title block): moved by a drag from any
    point of them, kept as a view corner (anchor.h); text in the legend's ink */
 typedef struct { bool down, moving, dropped, clicked; float px, py, ox, oy; } ov_drag;   /* clicked: let go unmoved */

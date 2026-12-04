@@ -60,6 +60,8 @@ static int  g_rv(void) { return G.render_view; }
 static void s_rv(int v) { app_render_view(v != 0); }
 static int  g_axes(void) { return !G.hide_axes; }
 static void s_axes(int v) { G.hide_axes = !v; }
+static int  g_vcube(void) { return G.view_cube; }
+static void s_vcube(int v) { G.view_cube = v; }
 static int  g_legend(void) { return !G.hide_legend; }
 static void s_legend(int v) { G.hide_legend = !v; }
 static int  g_flight(void) { return G.flight; }
@@ -314,7 +316,8 @@ const cv_cmd cv_cmds[] = {
     ACT("units", "Units...", "length stress force input display convert mm mpa", "Input units (what the model was built in) and display units", x_units, VW("Colours & legend", CV_TREE_COLOURS)),
     ACT("goto_min_max", "Go to max in a box", "maximum find extreme", "Drag a box in the view: the probe goes to the field's max inside it", x_boxmax, VW("Colours & legend", CV_TREE_COLOURS)),
     INTP("max_fps", "FPS limit", "frame rate energy battery", "The most frames a second, to save energy. 0: as the display goes", G.max_fps, 0, 1000, 10, NULL, SET("Display")),
-    BOOLG("axes", "Axes gizmo", "triad axes corner", "The axes gizmo in the corner (click its tips to look from there)", g_axes, s_axes, SET("Display")),
+    BOOLG("view_cube", "View cube", "orientation cube faces corners edges views", "The corner gizmo as a cube (Front, Top, Right ... ; its 6 faces, 12 edges and 8 corners look from there); off: the axes", g_vcube, s_vcube, SET("Display")),
+    BOOLG("axes", "Axes gizmo", "triad axes corner", "The gizmo (the view cube or the axes) in the corner; drag it to move it", g_axes, s_axes, SET("Display")),
     BOOLP("title_on", "Title block", "caption header file name date", "A title block in the view: file, solver, analysis, step, date (also in exports)", G.title_on, NULL, SET("Display")),
     ACT("title_edit", "Title block...", "caption header text lines date", "The title block's lines, free text, its date", x_title, SET("Display")),
     GO("goto_background", "Background colour", "backdrop colour white black grey", "The view's background colour, in exports too", SET("Background")),

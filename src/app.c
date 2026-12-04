@@ -111,7 +111,7 @@ static void init(void) {
     G.path_lin = true;                   /* the Path window opens on the linearization */
     G.idle_redraw = true;   /* G.max_fps 0: as the display goes */
     G.ndof_on = true; G.ndof_speed = 1.f; G.ndof_dead = 3.f;
-    G.ui_glass = true; G.ui_glass_alpha = 0.7f; G.ui_float = true; G.ui_palette = true;
+    G.ui_glass = true; G.ui_glass_alpha = 0.7f; G.ui_float = true; G.view_cube = true; G.ui_palette = true;
     G.ui_rail = G.ui_field_picker = G.ui_modern = true;
     G.ui_glass_boxes = 0.6f; G.ui_glass_buttons = 1.f; G.ui_glass_headers = 0.5f;
     G.sidecar = true;                    /* each model's post-processing kept beside it */
