@@ -49,10 +49,9 @@ cv_box uii_gizmo_box(float s) {
     return centred(cv_anchor_place(G.gizmo_pos, v, ref, ref, s), px, v);
 }
 
-/* the opacity of a style: the cube as the setting says (0.7 as designed); the axes and
-   balls are full from 0.7 up and fade below it */
+/* the opacity: the same for every style (1: solid) */
 static float style_alpha(int st) {
-    return is_cube(st) ? G.gizmo_opacity : fminf(1.f, G.gizmo_opacity / 0.7f);
+    (void)st; return G.gizmo_opacity;
 }
 
 /* ---- the axis ends: the old axes, balls, or the axes standing out of the cube ----------- */

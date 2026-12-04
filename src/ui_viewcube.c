@@ -78,8 +78,9 @@ static void line(float x0, float y0, float x1, float y1, float w, const cv_label
 /* a face's word as glyph quads on the face, turned with it */
 static void face_word(const cv_label_metrics* m, int face, const float r[3], const float u[3], float cx, float cy, float k, uint32_t col) {
     const char* name = cv_vc_face_label(face, G.up_z);
-    float W = cv_label_width(m, name), H = m->height;
-    float sc = fminf(1.62f / W, 1.2f / H);            /* label units (the square is +-1) per font pixel */
+    float W = cv_label_width(m, name), H = m->height, Wmax = W;
+    for (int f = 0; f < 6; f++) Wmax = fmaxf(Wmax, cv_label_width(m, cv_vc_face_label(f, G.up_z)));
+    float sc = fminf(1.62f / Wmax, 1.2f / H);         /* one size for all six: the widest word fits its face */
     float pen = -W * 0.5f, mid = 0.56f * H;           /* the words' middle: a little below the line's centre */
     for (const char* c = name; *c; c++) {
         const cv_label_glyph* g = &m->g[*c - m->first];

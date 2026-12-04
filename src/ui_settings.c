@@ -132,7 +132,7 @@ static void display_rows(struct nk_context* ctx) {
         if (gs != CV_GIZMO_OFF) G.hide_axes = false;
     }
     uik_float(ctx, "gizmo size", &G.gizmo_size, 0.5f, 2.5f, 0.1f, "The gizmo's scale, for every style");
-    uik_float(ctx, "gizmo opacity", &G.gizmo_opacity, 0.2f, 1.f, 0.05f, "How solid the gizmo is. 0.7 is the cube as designed;\naxes and balls are full from 0.7 up and fade below it");
+    uik_float(ctx, "gizmo opacity", &G.gizmo_opacity, 0.2f, 1.f, 0.05f, "How solid the gizmo is: 1 solid, lower to see the model through it");
     uik_check(ctx, "Cube: axes triad", &G.gizmo_cube_axes, "A small X, Y, Z triad on the cube's corner");
 }
 

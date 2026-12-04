@@ -30,7 +30,8 @@ void window_gizmo_menu(struct nk_context* ctx, float s, float row, int fw, int f
         was_open = false;
         return;
     }
-    float w = 250 * s, h = 2 * ctx->style.window.padding.y + 12 * s + 14 * (row + ctx->style.window.spacing.y);   /* 14 rows: Style + 5, 2 sliders, ortho, 2 view rows, 3 */
+    int cube = G.gizmo_style == CV_GIZMO_CUBE || G.gizmo_style == CV_GIZMO_BOTH;
+    float w = 250 * s, h = 2 * ctx->style.window.padding.y + 12 * s + (14 + cube) * (row + ctx->style.window.spacing.y);   /* Style + 5, 2 sliders, (triad), ortho, 2 view rows, 3 */
     struct nk_rect r = nk_rect(CV_MAX(CV_MIN(G.gizmo_menu_x, fw - w - 4), 4), CV_MAX(CV_MIN(G.gizmo_menu_y, fh - h - 4), 4), w, h);
     if (!was_open) { nk_window_show(ctx, "Gizmo menu", NK_SHOWN); nk_window_set_focus(ctx, "Gizmo menu"); }
     was_open = true;
@@ -59,7 +60,9 @@ void window_gizmo_menu(struct nk_context* ctx, float s, float row, int fw, int f
         }
         uii_hsep(ctx, s);
         uik_float(ctx, "size", &G.gizmo_size, 0.5f, 2.5f, 0.1f, "The gizmo's scale, every style");
-        uik_float(ctx, "opacity", &G.gizmo_opacity, 0.2f, 1.f, 0.05f, "How solid it is (0.7: the cube as designed; axes and balls fade below 0.7)");
+        uik_float(ctx, "opacity", &G.gizmo_opacity, 0.2f, 1.f, 0.05f, "How solid it is: 1 solid, lower to see the model through it");
+        uii_test_mark(ctx, "#gizmo menu triad");
+        if (cube) uik_check(ctx, "axes triad on the cube", &G.gizmo_cube_axes, "The small X, Y, Z triad at the cube's corner");
         nk_layout_row_dynamic(ctx, row, 1);
         uii_test_mark(ctx, "#gizmo menu ortho");
         if (nk_select_label(ctx, G.cam.ortho ? "Perspective" : "Orthographic", NK_TEXT_LEFT, nk_false)) G.cam.ortho = !G.cam.ortho;

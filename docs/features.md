@@ -1042,11 +1042,10 @@ the version, the stack and the last log lines; attach it to an issue.
 ## The corner gizmo and the view cube
 
 The gizmo in the corner of the view (bottom-left until you move it) has a **style**:
-the axes (the default), the view cube, the axes with the cube, Blender-like balls, or
+the axes, the view cube (the default), the axes with the cube, Blender-like balls, or
 off. Settings > Display > Gizmo, the right-click menu on the gizmo, or `gizmo_style`
 in the search; ini `gizmo_style`, `--opt gizmo_style=cube`. Its **size** (0.5 to 2.5)
-and **opacity** (0.2 to 1) apply to every style; 0.7 is the cube as designed, the axes
-and balls are full from 0.7 up and fade below it.
+and **opacity** (0.2 to 1, default 1: solid) apply to every style.
 
 **The cube** is a real 3D solid, chamfered, drawn with its own little GL pass: the six
 faces carry their names (Front, Back, Left, Right, Top, Bottom) printed on them, so a
