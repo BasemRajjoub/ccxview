@@ -528,6 +528,21 @@ void app_fit_element(uint32_t e) {
 
 void app_view(int p) { app_view_push(); app_view_nohist(p); }
 
+/* look from a world direction (the view cube's 26 regions): the same as an axis
+   view, along the up axis with yaw 0, the zoom and target kept */
+void app_view_dir(v3 w) {
+    const float lim = 89.9f * 3.14159265f / 180.f;
+    v3 f = to_frame(v3_norm(w));
+    float d = G.cam.dist;
+    v3 t = G.cam.target;
+    G.orbit_pivot_on = false;
+    G.cam.pitch = CV_MAX(-lim, CV_MIN(lim, asinf(f.y)));
+    G.cam.yaw = fabsf(f.y) > 0.99f ? 0.f : atan2f(f.x, f.z);
+    free_from_turntable();
+    G.cam.dist = d;
+    G.cam.target = t;
+}
+
 void app_view_nohist(int p) {
     const float d2r = 3.14159265f / 180.f, lim = 89.9f * d2r;
     G.orbit_pivot_on = false;                    /* a preset view: turn about its centre again */

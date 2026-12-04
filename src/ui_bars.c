@@ -10,6 +10,7 @@
 #include "sokol_nuklear.h"
 #include <math.h>
 #include "ui_int.h"
+#include "viewcube.h"
 #include "icons.h"
 #include "cpal.h"
 
@@ -660,7 +661,8 @@ static ov_drag legend_drag, gizmo_drag;
 
 static cv_box gizmo_box(float s) {
     cv_anchor a = G.gizmo_pos.set ? G.gizmo_pos : (cv_anchor){ true, CV_BL, 12, 12 };
-    return cv_anchor_place(a, view_box(), GIZMO_PX * s, GIZMO_PX * s, s);
+    float px = (G.view_cube ? 1.35f : 1.f) * GIZMO_PX * s;      /* the cube's names need room */
+    return cv_anchor_place(a, view_box(), px, px, s);
 }
 
 /* ---- legend: the field's colour bar or the group list, in a corner of the view */
@@ -724,13 +726,13 @@ void window_legend(struct nk_context* ctx, float s, float row) {
     }
 }
 
-/* ---- axes gizmo (bottom-left of the view, or where it was dragged) ---------------
+/* ---- gizmo: the view cube (G.view_cube) or the axes (bottom-left of the view, or where it was dragged) ---------------
    World X/Y/Z projected with the camera's rotation only, so it turns with the
    view. Far axes are drawn first. Clicking a tip looks from that direction;
    clicking the centre returns to the iso view. */
 void window_axes(struct nk_context* ctx, float s) {
     if (!G.loaded || G.hide_axes) return;
-    float size = GIZMO_PX * s, r = size * 0.33f, tip_r = 9 * s;
+    float size = gizmo_box(s).w, r = size * 0.33f, tip_r = 9 * s;
     overlay_drag(ctx, &gizmo_drag, "axes", gizmo_box(s), 0, &G.gizmo_pos, s);
     cv_box gb = gizmo_box(s);
     struct nk_rect wr = nk_rect(gb.x, gb.y, gb.w, gb.h);
@@ -741,6 +743,19 @@ void window_axes(struct nk_context* ctx, float s) {
         nk_window_set_bounds(ctx, "axes", wr);
         struct nk_command_buffer* cv = nk_window_get_canvas(ctx);
         nk_push_scissor(cv, wr);                  /* the whole box, not the padded content region */
+        if (G.view_cube) {                        /* the cube in place of the triad */
+            int reg = viewcube_draw(ctx, cv, wr, s, dragging);
+            if (reg >= 0) {
+                float d[3];
+                cv_vc_region_dir(reg, d);
+                app_view_push();
+                app_view_dir(v3_make(d[0], d[1], d[2]));
+            }
+            nk_end(ctx);
+            nk_style_pop_float(ctx);
+            nk_style_pop_style_item(ctx);
+            return;
+        }
         const struct nk_user_font* font = ctx->style.font;
         const struct nk_input* in = &ctx->input;
         v3 eye, fwd, right, up;

@@ -38,6 +38,7 @@ static int g_fail = 0, g_checks = 0;
 #include "t_mesh.h"
 #include "t_pyramid.h"
 #include "t_cpal.h"
+#include "t_viewcube.h"
 
 /* ---- helpers ---- */
 
@@ -1758,6 +1759,7 @@ int main(void) {
     test_calclib();
     test_cfg();
     test_cpal();
+    test_viewcube();
     test_idlist();
     test_export();
     test_fprintf();

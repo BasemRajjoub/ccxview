@@ -119,7 +119,8 @@ static void interface_rows(struct nk_context* ctx) {
 static void display_rows(struct nk_context* ctx) {
     uik_int(ctx, "fps limit", &G.max_fps, 0, 1000, 10, "The most frames a second, to save energy. 0: as the display goes (its refresh rate)");
     nk_bool ax = !G.hide_axes;
-    if (uik_check(ctx, "Axes gizmo", &ax, "The axes gizmo in the corner (click its tips to look from there)")) G.hide_axes = !ax;
+    if (uik_check(ctx, "Axes gizmo", &ax, "The gizmo (the view cube or the axes) in the corner; drag it to move it")) G.hide_axes = !ax;
+    uik_check(ctx, "View cube", &G.view_cube, "The gizmo as a cube: click a face, edge or corner to look from there (26 views). Off: the axes");
     uik_check(ctx, "Title block", &G.title_on, "A title block in the view: file, solver, analysis, step, date ... (also in exports)");
     static const char* tb[] = { "Title block..." };
     static const char* tb_tip[] = { "The title block's lines, free text, its date (also: right-click the block)" };

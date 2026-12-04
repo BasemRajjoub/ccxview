@@ -533,7 +533,7 @@ typedef struct {
     bool      browser_open;
     char      browse_dir[1024];
     bool      show_help;
-    bool      hide_legend, hide_axes; /* View: legend and axes gizmo off */
+    bool      hide_legend, hide_axes, view_cube; /* View: legend and gizmo off; the gizmo a view cube, not the axes */
     bool      legend_box;            /* a white box with a border behind the legend, for pictures on a page */
     bool      hide_panels;           /* H: the 3D view alone, for screenshots */
     bool      ui_glass;              /* glass panels: the view drawn behind the panels too */
@@ -878,6 +878,7 @@ void app_sidecar_tick(void);                 /* per frame: written a moment afte
 void app_sidecar_flush(void);                /* written now if it changed (before unload, at quit) */
 void app_sidecar_forget(void);               /* delete the file, open the model afresh */
 void app_view(int preset);
+void app_view_dir(v3 eye_dir);                 /* look from that world direction, zoom kept (the view cube) */
 void app_view_nohist(int preset);             /* the same, not kept for undo (report pictures) */
 enum { CV_NAV_NONE, CV_NAV_ROTATE, CV_NAV_PAN, CV_NAV_ZOOM, CV_NAV_ROLL, CV_NAV_BOX, CV_NAV_LOOK, CV_NAV_LASSO };
 void cam_orbit_about(float yaw, float pitch, bool on, v3 pivot);   /* cam_orbit, the pivot (if on) keeping its place in the view */

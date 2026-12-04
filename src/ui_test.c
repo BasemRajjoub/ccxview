@@ -618,6 +618,12 @@ static bool tips_on(struct nk_context* ctx) { (void)ctx; return G.tips; }
 static bool about_shown(struct nk_context* ctx) { return G.show_about && win_of(ctx, "About"); }
 static bool turned(struct nk_context* ctx);
 static void fit_view(struct nk_context* ctx) { app_view(CV_VIEW_ISO); }
+static void cube_on(struct nk_context* ctx) { G.view_cube = true; G.hide_axes = false; app_view(CV_VIEW_ISO); }
+static bool looks_from_px(struct nk_context* ctx) {
+    v3 eye, f, r, u;
+    cam_basis(&G.cam, &eye, &f, &r, &u);
+    return f.x < -0.99f;                      /* looking along -X: from +X, the Right view */
+}
 static bool menu_open(struct nk_context* ctx) { return G.menu_on && win_of(ctx, "Menu"); }
 static bool menu_closed(struct nk_context* ctx) { return !G.menu_on; }
 static bool menu_closed_turned(struct nk_context* ctx) { return !G.menu_on && turned(ctx); }
@@ -2116,6 +2122,9 @@ static const step script[] = {
     AT_TIP("Export picture", "Take the picture"), CLICK, WAIT(6),
     EXPECT(rv_during_render, "rendering, the render view on for it"), DO(render_stop), WAIT(3), EXPECT(rv_restored, "stopped, the render view off again"),
     DO(pic_end), DO(rv_on), DO(sections_open), WAIT(2), PANELS_ANSWER,
+    CASE("view cube: a click on the +X face looks from +X; the cube is the gizmo (Settings > Display switches it for the axes)"),
+    DO(close_all), DO(cube_on), WAIT(3), AT_TIP("axes", "#cube 22"), CLICK, WAIT(3), EXPECT(looks_from_px, "the camera looks along -X"),
+    DO(fit_view), WAIT(2),
     CASE("export picture: the legend and the axes left out on a white page, saved, the view put back; Rendered accumulates first"),
     DO(close_all), DO(fit_view), DO(pic_open), WAIT(3), EXPECT(pic_shown, "the Export picture window opens"),
     AT_TIP("Export picture", "Take the picture"), CLICK, WAIT(10), EXPECT(pic_saved, "a PNG saved, the legend, axes and backdrop back"),
