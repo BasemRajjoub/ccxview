@@ -620,6 +620,17 @@ static bool turned(struct nk_context* ctx);
 static void fit_view(struct nk_context* ctx) { app_view(CV_VIEW_ISO); }
 static void cube_on(struct nk_context* ctx) { G.gizmo_style = CV_GIZMO_CUBE; G.hide_axes = false; app_view(CV_VIEW_ISO); }
 static void gizmo_axes(struct nk_context* ctx) { G.gizmo_style = CV_GIZMO_AXES; G.gizmo_menu = false; G.gizmo_pos.set = false; G.hide_axes = false; app_view(CV_VIEW_ISO); }
+/* a moved gizmo keeps its centre when its style changes (the cube's box is bigger than the axes') */
+static float gz_cx, gz_cy;
+static void gizmo_moved_axes(struct nk_context* ctx) {
+    G.gizmo_style = CV_GIZMO_AXES; G.hide_axes = false;
+    G.gizmo_pos = (cv_anchor){ true, CV_BL, 120, 220 };
+    cv_box b = uii_gizmo_box(ui_scale()); gz_cx = b.x + b.w / 2; gz_cy = b.y + b.h / 2;
+}
+static bool gizmo_kept_centre(struct nk_context* ctx) {
+    cv_box b = uii_gizmo_box(ui_scale());
+    return G.gizmo_style == CV_GIZMO_CUBE && fabsf(b.x + b.w / 2 - gz_cx) < 1.5f && fabsf(b.y + b.h / 2 - gz_cy) < 1.5f;
+}
 static bool gizmo_menu_shown(struct nk_context* ctx) { return G.gizmo_menu && win_of(ctx, "Gizmo menu"); }
 static bool gizmo_is_balls(struct nk_context* ctx) { return G.gizmo_style == CV_GIZMO_BALLS && !G.gizmo_menu; }
 static bool gizmo_is_axes(struct nk_context* ctx) { return G.gizmo_style == CV_GIZMO_AXES && !G.gizmo_menu; }
@@ -2270,6 +2281,10 @@ static const step script[] = {
     AT_TIP("Gizmo menu", "#gizmo menu sethome"), CLICK, WAIT(3), EXPECT(home_saved, "the current view kept as home"),
     DO(go_front), WAIT(3), AT_TIP("axes", "#gizmo home"), CLICK, WAIT(3), EXPECT(home_back, "Home goes back to it"),
     DO(iso_clear_home), DO(gizmo_axes), WAIT(2),
+    CASE("gizmo: moved away from its corner, it keeps its place when the menu switches it to the cube"),
+    DO(close_all), DO(gizmo_moved_axes), WAIT(3), AT_WIN("axes", 0.5f, 0.3f), RCLICK, WAIT(3), EXPECT(gizmo_menu_shown, "the gizmo menu opens"),
+    AT_TIP("Gizmo menu", "#gizmo menu Cube"), CLICK, WAIT(3), EXPECT(gizmo_kept_centre, "the cube is centred where the axes were"),
+    DO(gizmo_axes), WAIT(2),
     CASE("export picture: the legend and the axes left out on a white page, saved, the view put back; Rendered accumulates first"),
     DO(close_all), DO(fit_view), DO(pic_open), WAIT(3), EXPECT(pic_shown, "the Export picture window opens"),
     AT_TIP("Export picture", "Take the picture"), CLICK, WAIT(10), EXPECT(pic_saved, "a PNG saved, the legend, axes and backdrop back"),

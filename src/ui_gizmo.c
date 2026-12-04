@@ -24,12 +24,29 @@ static struct { bool armed, moved; int btn; float px, py, lx, ly; } gest;
 static bool is_cube(int st) { return st == CV_GIZMO_CUBE || st == CV_GIZMO_BOTH; }
 static bool is_rich(int st) { return is_cube(st) || st == CV_GIZMO_BALLS; }   /* turned by a drag */
 
-cv_box uii_gizmo_box(float s) {
-    cv_anchor a = G.gizmo_pos.set ? G.gizmo_pos : (cv_anchor){ true, CV_BL, 12, 12 };
+static float box_px(float s) {
     int st = G.gizmo_style;
     float f = st == CV_GIZMO_CUBE ? 1.5f : st == CV_GIZMO_BOTH ? 1.7f : st == CV_GIZMO_BALLS ? 1.25f : 1.f;
-    float px = f * GIZMO_PX * s * G.gizmo_size;
-    return cv_anchor_place(a, view_box(), px, px, s);
+    return f * GIZMO_PX * s * G.gizmo_size;
+}
+
+/* A moved gizmo keeps its centre whatever its style and size: G.gizmo_pos is where the
+   plain axes square (size 1) sits, and the real box is centred on that square. Else a
+   switch to the bigger cube would jump to another place. Unmoved, the box sits in the corner. */
+static cv_box centred(cv_box ref, float px, cv_box v) {
+    cv_box b = { ref.x + 0.5f * (ref.w - px), ref.y + 0.5f * (ref.h - px), px, px };
+    if (b.x > v.x + v.w - px) b.x = v.x + v.w - px;
+    if (b.y > v.y + v.h - px) b.y = v.y + v.h - px;
+    if (b.x < v.x) b.x = v.x;
+    if (b.y < v.y) b.y = v.y;
+    return b;
+}
+
+cv_box uii_gizmo_box(float s) {
+    cv_box v = view_box();
+    float px = box_px(s), ref = GIZMO_PX * s;
+    if (!G.gizmo_pos.set) return cv_anchor_place((cv_anchor){ true, CV_BL, 12, 12 }, v, px, px, s);
+    return centred(cv_anchor_place(G.gizmo_pos, v, ref, ref, s), px, v);
 }
 
 /* the opacity of a style: the cube as the setting says (0.7 as designed); the axes and
@@ -201,6 +218,11 @@ void window_axes(struct nk_context* ctx, float s) {
         grip = (cv_box){ g.x, g.y, g.w, g.h };
     }
     overlay_drag_h(ctx, &move_drag, "axes", gb, rich && !shift ? grip : gb, 0, &G.gizmo_pos, s);
+    if (move_drag.moving) {               /* the drag set the anchor of the real box: keep it as the square's */
+        cv_box v = view_box(), b = cv_anchor_place(G.gizmo_pos, v, gb.w, gb.h, s);
+        float ref = GIZMO_PX * s;
+        G.gizmo_pos = cv_anchor_from_box((cv_box){ b.x + 0.5f * (b.w - ref), b.y + 0.5f * (b.h - ref), ref, ref }, v, s);
+    }
     gb = uii_gizmo_box(s);
     struct nk_rect wr = nk_rect(gb.x, gb.y, gb.w, gb.h);
     bool busy = move_drag.moving || move_drag.dropped || (gest.armed && gest.moved);
