@@ -581,6 +581,11 @@ static void apply_load(cv_job* j) {
     if (O.look >= 0) app_view(O.look);
     if (O.target_set) G.cam.target = v3_make(O.target[0], O.target[1], O.target[2]);
     if (O.zoom > 0) G.cam.dist = fminf(G.cam.dist / O.zoom, app_dist_max());   /* never so far the model is gone */
+    if (O.csys >= 0) {                      /* before --field: its component names follow the system (Fr, Sra) */
+        G.csys = O.csys;
+        if (O.csys_o_set) for (int k = 0; k < 3; k++) G.csys_o[k] = O.csys_o[k];
+        if (G.has_field && !O.field) app_select(G.field_name, G.comp);
+    }
     if (O.field && G.frd.n_steps > 0) {     /* NAME, or NAME:COMPONENT as the Fields tree names it (SHELL:Mxx) */
         char name[64];
         const char* colon = strchr(O.field, ':');

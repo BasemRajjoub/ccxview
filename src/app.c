@@ -52,7 +52,7 @@ cv_app G;
 static struct nk_context* g_nk;
 static void app_log(const char* tag, uint32_t level, uint32_t item, const char* msg, uint32_t line,
                     const char* file, void* user);
-cv_opts O = { .stl_alpha = -1, .faces = -1, .tensor = -1, .traj = -1, .look = -1, .outline = -1, .win_w = 1400, .win_h = 900, .zoom = 1.f, .shot_frames = 30, .avg_pct = -1, .elem_avg = -1, .shell_side = -1 };
+cv_opts O = { .stl_alpha = -1, .faces = -1, .tensor = -1, .traj = -1, .csys = -1, .look = -1, .outline = -1, .win_w = 1400, .win_h = 900, .zoom = 1.f, .shot_frames = 30, .avg_pct = -1, .elem_avg = -1, .shell_side = -1 };
 static struct nk_context* g_nk;
 
 /* ---- sokol callbacks --------------------------------------------------------------- */
@@ -1418,6 +1418,16 @@ sapp_desc sokol_main(int argc, char* argv[]) {
             const char* t = argv[++i];
             O.traj = !strcmp(t, "s1") ? 0 : !strcmp(t, "s3") ? 1 : !strcmp(t, "both") ? 2 : -1;
             if (O.traj < 0) fprintf(stderr, "ccxview: --trajectories %s: s1, s3 or both\n", t);
+        }
+        else if (!strcmp(argv[i], "--csys") && i + 1 < argc) {   /* global | cylx | cyly | cylz | sph, then ,x,y,z */
+            const char* t = argv[++i];
+            static const char* const nm[] = { "global", "cylx", "cyly", "cylz", "sph" };
+            size_t n = strcspn(t, ",");
+            O.csys = -1;
+            for (int k = 0; k < 5; k++) if (strlen(nm[k]) == n && !strncmp(t, nm[k], n)) O.csys = k;
+            if (t[n] == ',') O.csys_o_set = sscanf(t + n + 1, "%f,%f,%f", &O.csys_o[0], &O.csys_o[1], &O.csys_o[2]) == 3;
+            if (O.csys < 0 || (t[n] == ',' && !O.csys_o_set))
+                fprintf(stderr, "ccxview: --csys %s: global, cylx, cyly, cylz or sph, then ,x,y,z for the point\n", t);
         }
         else if (!strcmp(argv[i], "--conv")) O.conv = true;
         else if (!strcmp(argv[i], "--size") && i + 1 < argc) {

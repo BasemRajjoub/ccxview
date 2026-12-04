@@ -25,6 +25,9 @@ typedef struct {
     int         traj;           /* --trajectories s1|s3|both: 0 s1, 1 s3, 2 both, -1 = keep */
     bool        conv;           /* --conv: open the convergence window */
     int         win_w, win_h;   /* --size WxH */
+    int         csys;           /* --csys MODE[,x,y,z]: results in that system (0 global .. 4 spherical), -1 = keep */
+    float       csys_o[3];      /* ... through this point (the axis point, or the centre) */
+    bool        csys_o_set;
     const char* field;          /* --field NAME[:COMP]: start on that .frd field, that option (else the first) */
     const char* calc;           /* --calc FORMULA: start on that calculated field */
     const char* formula_lib;    /* --formula-lib FILE: the formula library file (else ccxview_formulas.txt beside the ini) */
