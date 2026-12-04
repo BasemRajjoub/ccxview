@@ -670,6 +670,9 @@ static bool t0_zero(struct nk_context* ctx) {
     for (uint32_t i = 0; G.disp && i < 3 * G.frd.n_nodes; i++) if (G.disp[i] != 0.f) return false;
     return true;
 }
+/* a click on a plot, find or history calls app_set_step with the increment shown: that leaves t = 0 */
+static void t0_leave(struct nk_context* ctx) { if (app_t0_ok()) app_set_step(G.step); }
+static bool t0_left(struct nk_context* ctx) { return !app_t0_ok() || !G.at_t0; }
 static void t0_off(struct nk_context* ctx) { G.t0_frame = false; app_t0_changed(); }
 static bool t0_gone(struct nk_context* ctx) { return !G.at_t0 && app_step_count() == G.frd.n_steps; }
 static bool title_settings_shown(struct nk_context* ctx) { return G.title_edit && win_of(ctx, "Title block") && !G.menu_on; }
@@ -2089,6 +2092,7 @@ static const step script[] = {
     CASE("start at t = 0: the Settings check adds the unloaded position, off takes it away"),
     DO(settings_open), WAIT(3), AT_TIP("Settings", "The step bar, arrow keys, Play"), CLICK, WAIT(3),
     EXPECT(t0_on, "the setting adds a position"), DO(t0_go), WAIT(2), EXPECT(t0_zero, "t = 0 shows zero displacement and field"),
+    DO(t0_leave), WAIT(2), EXPECT(t0_left, "picking the same increment leaves t = 0"), DO(t0_go), WAIT(2),
     DO(t0_off), WAIT(2), EXPECT(t0_gone, "off: back to the increments"), DO(settings_close), WAIT(2), PANELS_ANSWER,
 
     CASE("title block: the Display box shows it, a right click on it opens its settings"),

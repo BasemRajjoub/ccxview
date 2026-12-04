@@ -281,7 +281,8 @@ static void rows_more(struct nk_context* ctx, float s, float row, bool pairs) {
         tip(ctx, t);
         nk_label_colored(ctx, t, NK_TEXT_LEFT, miss ? P.warn : P.dim);
     }
-    if (I->nodes) {
+    if (G.at_t0) nk_label_colored(ctx, "unloaded (t = 0): nothing in contact", NK_TEXT_LEFT, P.dim);
+    else if (I->nodes) {
         snprintf(t, sizeof t, "closed %d, open %d, penetrating %d", I->closed, I->open, I->pen);
         nk_label_colored(ctx, t, NK_TEXT_LEFT, P.dim);
         snprintf(t, sizeof t, "gap: %s", I->copen && I->measured ? "COPEN, else measured" : I->copen ? "COPEN" : I->measured ? "measured" : "-");

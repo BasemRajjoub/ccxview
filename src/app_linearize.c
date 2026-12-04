@@ -127,7 +127,7 @@ void refresh_lin(void) {
     int fi = lin_field();
     char key[200];
     const float *A = G.lin_p[0], *B = G.lin_p[1];
-    snprintf(key, sizeof key, "%d|%d|%d|%g|%g|%g|%g|%g|%g|%g|%g|%g", G.step, fi, G.csys, G.csys_o[0], G.csys_o[1], G.csys_o[2],
+    snprintf(key, sizeof key, "%d%c|%d|%d|%g|%g|%g|%g|%g|%g|%g|%g|%g", G.step, G.at_t0 ? 'z' : ' ', fi, G.csys, G.csys_o[0], G.csys_o[1], G.csys_o[2],
              A[0], A[1], A[2], B[0], B[1], B[2]);
     if (!strcmp(key, G.lin_key)) return;
     snprintf(G.lin_key, sizeof G.lin_key, "%s", key);
@@ -137,7 +137,7 @@ void refresh_lin(void) {
     if (fi < 0) return;
     const cv_field_desc* d = &G.frd.steps[G.step].fields[fi];
     const float* v = cache_get(G.step, fi);
-    if (!v) return;
+    if (!v || G.at_t0) return;                  /* t = 0: no stress yet */
     float* tv = to_csys(d, &G.frd, v);
     const float* S = tv ? tv : v;
     static uint32_t el[LIN_N];

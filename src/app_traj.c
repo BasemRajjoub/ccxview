@@ -106,7 +106,7 @@ void refresh_traj(void) {
     memset(&k, 0, sizeof k);                                      /* padding too: compared by memcmp */
     const float* v = NULL;
     const cv_field_desc* fd = NULL;
-    if (G.show_traj && G.has_field && app_field_is_tensor()) {
+    if (G.show_traj && G.has_field && !G.at_t0 && app_field_is_tensor()) {   /* t = 0: no stress yet */
         int fi = find_field(G.step, G.field_name);
         fd = &G.frd.steps[G.step].fields[fi];
         v = cache_get(G.step, fi);

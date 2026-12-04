@@ -887,6 +887,9 @@ bool app_export_pvd(void) {
     size_t k = strlen(name);
     snprintf(name + k, sizeof name - k, "_paraview");
     uint64_t bytes = 0;
+    /* one call writes every increment (cv_export_pvd): chunking it per frame would mean splitting the
+       exporter, so it stays blocking and only logs what it is doing first */
+    cv_msg_add(&G.msgs, 0, false, "exporting every increment for ParaView (the window waits until done)...");
     int n = cv_export_pvd(dir, name, &G.frd, G.vis, &bytes);
     snprintf(full, sizeof full, "%s%c%s.pvd", dir, cv_path_sep(), name);
     if (n >= 0) snprintf(G.note, sizeof G.note, "saved %s (%d increments, %.1f MB)", full, n, (double)bytes / 1048576.0);

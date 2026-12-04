@@ -341,7 +341,7 @@ static bool to_ix(const uint32_t* id, int n, uint32_t* ix) {
 /* the .cel set to draw: picked, else the increment on screen, else the last increment */
 static int pick_set(void) {
     const cv_cel* c = &K.cel;
-    if (!K.has_cel || !c->nsets) return -1;
+    if (!K.has_cel || !c->nsets || G.at_t0) return -1;   /* t = 0: no contact set yet */
     if (G.cel_pick >= 0 && G.cel_pick < c->nsets) return G.cel_pick;
     if (G.frd.n_steps > 0 && G.step >= 0 && G.step < G.frd.n_steps) {
         const cv_step* st = &G.frd.steps[G.step];

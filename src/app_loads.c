@@ -409,6 +409,7 @@ void deck_step_time(int st, double* ts, double* tt) {
 }
 
 static const cv_applied* applied(const cv_inp* dk) {
+    if (G.at_t0) return NULL;                       /* the unloaded model: no load applied yet */
     int st = dk ? deck_step() : -1;
     double ts, tt;
     deck_step_time(st, &ts, &tt);

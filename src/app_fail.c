@@ -336,6 +336,7 @@ static bool evaluate(char* why, size_t wn) {
     int fi = find_field(G.step, "STRESS");
     if (fi < 0 || G.frd.steps[G.step].fields[fi].ncomp < 6) { snprintf(why, wn, "(no STRESS in this step)"); return false; }
     if (G.frd.steps[G.step].fields[fi].elnod) { snprintf(why, wn, "(not supported for element-nodal STRESS)"); return false; }
+    if (G.at_t0) { snprintf(why, wn, "(unloaded, t = 0)"); return false; }
     double kS = to_unit(CV_Q_STRESS, "MPa"), kL = 1, off;
     {   /* the shape stays in model units: model length -> mm */
         int u = cv_unit_find(CV_Q_LEN, "mm");
