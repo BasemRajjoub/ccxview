@@ -167,6 +167,7 @@ static void init(void) {
     G.render_samples = 64;
     G.look_ao_radius = 0.04f; G.look_ao_strength = 0.8f; G.look_exposure = 1.f;
     G.fps = 8;
+    G.smooth_steps = G.interp_snap = G.interp_ticks = G.interp_modes = true; G.interp_n = 8; G.interp_sec = 0.5f;
     G.cam.fovy = 30.f * 3.14159265f / 180.f;
     G.cam.dist = 3;
     G.legend_decimals = 3;
@@ -381,7 +382,9 @@ static void tick_anim(void) {
        shrink instead of turn. Mode shapes and steady-state steps keep their swing. */
     bool by_step = (G.playing && G.loaded && G.frd.n_steps > 1) || (G.seq_left > 0 && G.seq_steps);
     bool swings = G.loaded && G.step < G.frd.n_steps && (G.frd.steps[G.step].modal || G.harmonic);
-    if (!G.anim_on || (by_step && !swings)) { G.anim_factor = 1.f; return; }
+    if (G.step_t > 0 && !swings) { G.anim_factor = 1.f; G.anim_factor2 = G.step_t; return; }   /* DISP(k) + t (DISP(k+1) - DISP(k)) */
+    bool morph = G.step_t > 0 && swings && !G.harmonic;   /* between two mode shapes (interp_modes): the blend swings as one */
+    if (!G.anim_on || (by_step && !swings)) { G.anim_factor = 1.f; G.anim_factor2 = morph ? G.step_t : 0.f; return; }
     double ph = fmod(cv_now() - off, (double)CV_MAX(G.anim_period, 0.1f)) / CV_MAX(G.anim_period, 0.1f);
     if (G.seq_left > 0 && !G.seq_steps)     /* exporting the deformation: exact cycles */
         ph = (double)(((G.seq_total - G.seq_left) % G.seq_total + G.seq_total) % G.seq_total) / G.seq_total;
@@ -393,6 +396,7 @@ static void tick_anim(void) {
     }
     G.anim_factor = G.anim_mode == 0 ? (float)(0.5 - 0.5 * cos(two_pi * ph))
                                      : (float)sin(two_pi * ph);
+    if (morph) G.anim_factor2 = G.anim_factor * G.step_t;
 }
 
 /* watching: reopen when the file on disk changed and stopped growing (ccx
@@ -489,7 +493,9 @@ static void frame(void) {
         O.integ = NULL;
     }
 
-    if (G.playing && G.loaded && G.frd.n_steps > 1 && !still_capture()) {   /* a still holds its increment */
+    if (G.playing && G.loaded && G.frd.n_steps > 1 && !still_capture() && app_interp_on()) {
+        app_interp_play(cv_now());            /* smooth steps: by time, through the sub-steps */
+    } else if (G.playing && G.loaded && G.frd.n_steps > 1 && !still_capture()) {   /* a still holds its increment */
         /* An increment can cost more than a frame (decoding, a big mesh): changing it on every
            frame would leave none for the camera, the buttons and typing. So the next change
            waits at least as long again as the last one took: half the time or more stays free. */
@@ -784,6 +790,11 @@ static void seq_end(void) {
 static void seq_prepare(void) {
     if (G.seq_left <= 0 || !G.seq_steps || app_busy()) return;
     int all = G.seq_total * G.seq_cycles, done = all - G.seq_left;
+    if (app_interp_on()) {                    /* a frame per sub-step: position = frame / interp_n */
+        int i = G.seq_warm > 0 ? 0 : done % CV_MAX(G.seq_total, 1);
+        app_interp_set((double)i / G.interp_n);
+        return;
+    }
     int want = G.seq_warm > 0 ? 0 : (done / CV_MAX(G.seq_hold, 1)) % CV_MAX(app_step_count(), 1);
     if (want != app_step_pos()) app_set_pos(want);
 }
@@ -822,9 +833,11 @@ void app_export_animation(void) {
     if (G.exp_kind == 1) {                        /* every step once, held as long as play shows it */
         if (G.frd.n_steps < 1) return;
         int hold = G.exp_video ? CV_MAX(1, (int)((float)fps / CV_MAX(G.fps, 0.5f) + 0.5f)) : 1;
+        const bool smooth = app_interp_on();      /* interp_n frames per increment, the last position once */
+        if (smooth) hold = G.interp_n;
         if (G.exp_video && !video_begin("steps")) return;
         G.seq_hold = hold;
-        seq_begin(app_step_count() * hold, 1, true);
+        seq_begin(smooth ? (app_step_count() - 1) * hold + 1 : app_step_count() * hold, 1, true);
     } else {                                      /* deformation swing of this step */
         char suffix[32];
         step_tag(suffix, sizeof suffix);
@@ -912,7 +925,8 @@ void export_now(void) {
     if (dot && (!sep || dot > sep)) *dot = 0;
     int k = 0;
     if (G.seq_left > 0 && G.seq_steps) {
-        snprintf(path, sizeof path, "%s_steps%03d.png", base, app_step_pos() + 1);
+        int frame = app_interp_on() ? G.seq_total - G.seq_left + 1 : app_step_pos() + 1;   /* a frame per sub-step */
+        snprintf(path, sizeof path, "%s_steps%03d.png", base, frame);
     } else if (G.seq_left > 0) {
         snprintf(path, sizeof path, "%s_%s_anim%02d.png", base, step_tag(tag, sizeof tag), G.seq_total - G.seq_left);
     } else do {
@@ -1553,6 +1567,7 @@ sapp_desc sokol_main(int argc, char* argv[]) {
         else if (!strcmp(argv[i], "--set") && i + 1 < argc && O.nsets < 8) O.sets[O.nsets++] = argv[++i];
         else if (!strcmp(argv[i], "--hide-set") && i + 1 < argc && O.nhide_sets < 8) O.hide_sets[O.nhide_sets++] = argv[++i];
         else if (!strcmp(argv[i], "--step") && i + 1 < argc) O.step = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--at-pos") && i + 1 < argc) O.at_pos = atof(argv[++i]);
         else if (!strcmp(argv[i], "--at-t0")) O.at_t0 = true;
         else if (!strcmp(argv[i], "--gp-under")) O.gp_under = true;
         else if (!strcmp(argv[i], "--xray")) O.xray = true;

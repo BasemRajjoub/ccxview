@@ -109,6 +109,9 @@ ccxview tie.frd --set GLUE --opt tie_nodes=2 --opt model_alpha=0.4  # a tie's sl
 ccxview model.frd --step 3 --look +z        # a step, a view direction
 ccxview model.frd --opt t0_frame=1 --at-t0  # a static run at t = 0, the unloaded state (--opt t0_frame=1 alone: the
                                             #   step bar and Play start there)
+ccxview model.frd --at-pos 2.5 --shot v.png # the step bar position 2.5 (1-based): half way from increment 2 to 3 (smooth steps)
+ccxview model.frd --opt smooth_steps=0      # whole increments only; also interp_n (1..60 sub-steps), interp_sec (play, s per
+                                            #   increment), interp_snap, interp_ticks, interp_modes
 ccxview model.frd --no-panels --shot v.png  # the view alone, as H does
 ccxview model.frd --glass 0.6               # glass panels (on by default): the view behind them too, at this opacity
                                             #   (0.2..1, default 0.7); not saved. --opt ui_glass=0: solid panels as before;

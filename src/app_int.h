@@ -92,6 +92,7 @@ typedef struct {
     int         nsets;
     const char* hide_sets[8];   /* --hide-set NAME: hide a deck element set */
     int         nhide_sets;
+    double      at_pos;         /* --at-pos P: the step bar position, with a fraction (smooth steps), 0 = not given */
     bool        at_t0;          /* --at-t0: the step shown is the unloaded state (with the t0_frame setting)  */
     int         step;           /* --step N (1-based, -1 = last) */
     bool        gp_under;       /* --gp-under: Gauss points depth-tested against faces */

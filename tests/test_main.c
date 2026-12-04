@@ -1722,6 +1722,7 @@ static void test_localsys_requests(void) {
 #include "t_pickinfo.h"
 #include "t_selstats.h"
 #include "t_steppos.h"
+#include "t_interp.h"
 #include "t_selfilter.h"
 #include "t_elnod.h"
 
@@ -1758,6 +1759,7 @@ int main(void) {
     test_pickinfo();
     test_selstats();
     test_steppos();
+    test_interp();
     test_selfilter();
     test_video();
     test_gif();

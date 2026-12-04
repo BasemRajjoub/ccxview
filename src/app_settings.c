@@ -130,6 +130,7 @@ static const setting S[] = {
     { "bgr", 'f', &G.bg[0], 0, 1 }, { "bgg", 'f', &G.bg[1], 0, 1 }, { "bgb", 'f', &G.bg[2], 0, 1 },
     SEC("Deformation and animation"),
     B(deform_auto), B(t0_frame), I(anim_mode, 0, 1), F(anim_period, 0.2f, 20), F(fps, 0.1f, 60),
+    B(smooth_steps), I(interp_n, 1, 60), F(interp_sec, 0.1f, 10), B(interp_snap), B(interp_ticks), B(interp_modes),
     SEC("Export"),
     I(exp_kind, 0, 1), B(exp_video), B(exp_gif), I(exp_cycles, 1, 20), I(exp_fps, 1, 60), B(exp_lock_range),
     I(pic_quality, 0, 1), I(pic_look, 0, 2), B(pic_floor), B(pic_shadow), B(pic_ao), I(pic_backdrop, 0, 4), I(pic_bg, 0, 2),

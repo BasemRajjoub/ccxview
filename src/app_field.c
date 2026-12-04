@@ -400,6 +400,13 @@ void app_refresh_range(void) {
     }
 }
 
+/* smooth steps: the legend over both increments being blended, as a range of the data is set */
+void app_range_union(float lo, float hi) {
+    if (G.range_lock) return;
+    G.rmin = lo; G.rmax = hi;
+    if (G.center_zero && !one_sided()) cv_center_zero(&G.rmin, &G.rmax);
+}
+
 /* the .dat field's legend: "Mises (Gauss)", or recovered at the nodes "Mises (Avg: 75%)" / "(not averaged)" as Abaqus */
 static void dat_label(void) {
     cv_field_desc d;
@@ -775,6 +782,7 @@ void refresh_field(void) {
             for (uint32_t i = 0; i < G.frd.n_nodes; i++) if (G.scalar[i] == G.scalar[i]) G.scalar[i] = 0.f;
             if (G.elem_val) for (uint32_t e = 0; e < G.frd.n_elems; e++) if (G.elem_val[e] == G.elem_val[e]) G.elem_val[e] = 0.f;
         }
+        if (G.step_t > 0 && !en) app_interp_field();   /* between two increments: the field blended */
         if (en) cv_render_scalar(NULL, 0);          /* no nodal values: nodes and edges go plain */
         else cv_render_scalar(G.scalar, G.frd.n_nodes);
     }
@@ -878,6 +886,7 @@ void app_set_step_t0(int s, bool t_zero) {
     if (s < 0) s = 0;
     if (s >= G.frd.n_steps) s = G.frd.n_steps - 1;
     G.step = s;
+    G.step_t = 0.f;                       /* a real position; app_interp_set puts the fraction back */
     G.at_t0 = t_zero && app_t0_ok();
     refresh_disp();
     deck_refresh_highlight();             /* highlights move with the shape */

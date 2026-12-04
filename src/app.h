@@ -405,6 +405,13 @@ typedef struct {
     bool      playing;
     float     fps;
     double    last_tick;
+    bool      smooth_steps;  /* setting: Play and the step bar run between the increments (app_interp.c) */
+    int       interp_n;      /* setting: sub-steps between two increments (1: none) */
+    float     interp_sec;    /* setting: seconds per increment while playing smoothly */
+    bool      interp_snap;   /* setting: the slider snaps to an increment when let go */
+    bool      interp_ticks;  /* setting: the sub-steps drawn under the step bar */
+    bool      interp_modes;  /* setting: blend between two mode shapes of a frequency step too (a morph) */
+    float     step_t;        /* the way on from the position shown to the next, 0..1 (0: on a real position) */
 
     /* probe */
     bool      probe_on;
@@ -625,6 +632,15 @@ int  app_step_count(void);
 void app_set_pos(int pos);
 void app_step_by(int d);              /* one position on, d = +1 / -1, clamped */
 void app_t0_changed(void);
+/* smooth steps (app_interp.c): positions between the increments */
+bool app_interp_on(void);             /* smooth_steps on, with sub-steps, and a run that has two or more positions */
+bool app_interp_seg_ok(int pos);      /* position pos to pos + 1 can be blended (static increments, one mesh) */
+void app_interp_set(double p);        /* show position p (fraction: between two increments, else snapped to the nearest) */
+double app_interp_pos(void);          /* the position shown, with its fraction */
+void app_interp_play(double now);     /* Play: on by the time passed since the last call */
+bool app_interp_field(void);          /* refresh_field's hook: blend the shown scalar with the next position's */
+void app_interp_info(char* out, size_t n);    /* "inc 2 -> 3, 40%" between two increments, else "" */
+void app_range_union(float lo, float hi);     /* the legend range over both blended increments (unless locked) */
 void app_hist_open(uint32_t node, uint32_t elem);   /* plot the field at this node over all steps */
 void app_lin_open(const float A[3], const float B[3], uint32_t na, uint32_t nb);  /* linearize the stress on the line A..B */
 /* membrane and bending of the sampled line, the bending masked as lin_asme asks; false if no line */

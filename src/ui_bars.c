@@ -10,6 +10,7 @@
 #include "sokol_nuklear.h"
 #include <math.h>
 #include "ui_int.h"
+#include "interp.h"
 #include "viewcube.h"
 #include "icons.h"
 #include "cpal.h"
@@ -61,8 +62,10 @@ void cmap_combo(struct nk_context* ctx, float s, float row) {
 
 void panel_timebar(struct nk_context* ctx, float s, float row, float width) {
     int n = app_step_count(), o = app_t0_ok() ? 1 : 0;      /* positions; t = 0 is the one before increment 1 */
-    char info[160];
-    if (n == 0) snprintf(info, sizeof info, "no steps");
+    char info[160], mid[64];
+    app_interp_info(mid, sizeof mid);
+    if (mid[0]) snprintf(info, sizeof info, "%s", mid);
+    else if (n == 0) snprintf(info, sizeof info, "no steps");
     else if (G.at_t0) snprintf(info, sizeof info, "0/%d  unloaded  t=0", G.frd.n_steps);
     else {
         const cv_step* st = &G.frd.steps[G.step];
@@ -85,7 +88,20 @@ void panel_timebar(struct nk_context* ctx, float s, float row, float width) {
         ctx->input.mouse.scroll_delta.y = 0;
         st = app_step_pos();
     }
-    if (n > 1 && ui_slider_int(ctx, 0, &st, n - 1, 1) && st != app_step_pos()) app_set_pos(st);
+    if (n > 1 && app_interp_on()) {
+        /* smooth steps: the position follows the mouse through the increments; let go: the nearest one */
+        static bool drag;
+        float f = (float)app_interp_pos();
+        bool down = nk_input_is_mouse_down(&ctx->input, NK_BUTTON_LEFT);
+        if (down && nk_input_has_mouse_click_down_in_rect(&ctx->input, NK_BUTTON_LEFT, sb, true)) drag = true;
+        uii_test_mark(ctx, "#step slider");
+        if (ui_slider_float(ctx, 0.f, &f, (float)(n - 1), (float)(n - 1) / 400.f) && fabsf(f - (float)app_interp_pos()) > 1e-4f)
+            app_interp_set(f);
+        if (drag && !down) {
+            drag = false;
+            if (G.interp_snap && G.step_t > 0.f) app_interp_set(cv_interp_nearest(app_interp_pos(), n));
+        }
+    } else if (n > 1 && ui_slider_int(ctx, 0, &st, n - 1, 1) && st != app_step_pos()) app_set_pos(st);
     if (n <= 1) nk_spacing(ctx, 1);
     if (n > 1) {
         /* Ticks under the slider: a short one per increment when they fit, a tall
@@ -114,11 +130,21 @@ void panel_timebar(struct nk_context* ctx, float s, float row, float width) {
             } else if (dx >= 4 * s) {
                 nk_stroke_line(cv, x, y1 - sb.h * 0.22f, x, y1, 1.f, mix(P.dim, P.plot_bg, 0.25f));
             }
+            /* the sub-steps Play visits between this position and the next: small and dim */
+            if (G.interp_ticks && app_interp_on() && i + 1 < n && dx / (float)G.interp_n >= 3 * s && app_interp_seg_ok(i))
+                for (int j = 1; j < G.interp_n; j++)
+                    nk_stroke_line(cv, x + dx * (float)j / (float)G.interp_n, y1 - sb.h * 0.1f, x + dx * (float)j / (float)G.interp_n, y1, 1.f,
+                                   mix(P.dim, P.plot_bg, 0.6f));
         }
     }
     nk_layout_row_push(ctx, 110 * s);
-    tip(ctx, "Increments per second while playing");
-    nk_property_float(ctx, "#fps", 0.5f, &G.fps, 60.f, 1.f, 0.1f);
+    if (app_interp_on()) {
+        tip(ctx, "Seconds per increment while playing (smooth steps)");
+        nk_property_float(ctx, "#s/inc", 0.1f, &G.interp_sec, 10.f, 0.1f, 0.05f);
+    } else {
+        tip(ctx, "Increments per second while playing");
+        nk_property_float(ctx, "#fps", 0.5f, &G.fps, 60.f, 1.f, 0.1f);
+    }
     nk_layout_row_push(ctx, 260 * s);
     nk_label(ctx, info, NK_TEXT_LEFT);
     nk_layout_row_end(ctx);

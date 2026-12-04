@@ -55,6 +55,7 @@ static int  g_faces(void) { return G.faces_mode; }
 static void a_contact(void) { app_contact_refresh(); }
 static void a_mesh(void) { mesh_changed(); }
 static void a_t0(void) { app_t0_changed(); }
+static void a_smooth(void) { if (!G.smooth_steps) app_interp_set(app_step_pos()); }
 static void a_en(void) { app_en_changed(); }
 static void a_hl(void) { deck_refresh_highlight(); }
 static int  g_rv(void) { return G.render_view; }
@@ -320,6 +321,12 @@ const cv_cmd cv_cmds[] = {
     ACT("legend_reset", "Reset legend and gizmo positions", "move default corner", "Back to the defaults: legend top-right, gizmo bottom-left", x_lreset, VW("Colours & legend", CV_TREE_COLOURS)),
     ACT("units", "Units...", "length stress force input display convert mm mpa", "Input units (what the model was built in) and display units", x_units, VW("Colours & legend", CV_TREE_COLOURS)),
     ACT("goto_min_max", "Go to max in a box", "maximum find extreme", "Drag a box in the view: the probe goes to the field's max inside it", x_boxmax, VW("Colours & legend", CV_TREE_COLOURS)),
+    BOOLP("smooth_steps", "Smooth steps", "interpolate between increments in-between sub-steps play scrub step bar", "Play and the step bar run between the increments: shape and field blended (static runs). Off: whole increments", G.smooth_steps, a_smooth, SET("Display")),
+    INTP("interp_n", "Steps between increments", "smooth sub-steps interpolation frames export", "The sub-steps Play visits between two increments. 1: none", G.interp_n, 1, 60, 1, NULL, SET("Display")),
+    FLT("interp_sec", "Seconds per increment", "smooth play speed interpolation", "How long smooth Play takes from one increment to the next", G.interp_sec, 0.1f, 10.f, 0.1f, NULL, SET("Display")),
+    BOOLP("interp_snap", "Snap to an increment on release", "smooth step bar slider scrub", "Letting go of the step bar's slider moves to the nearest increment", G.interp_snap, NULL, SET("Display")),
+    BOOLP("interp_ticks", "Sub-step ticks", "smooth step bar", "Small dim ticks under the step bar for the sub-steps", G.interp_ticks, NULL, SET("Display")),
+    BOOLP("interp_modes", "Blend between mode shapes", "smooth step frequency eigen mode morph", "Smooth steps between two mode shapes of a frequency step too: a morph from one to the next (no physical meaning, a view aid); off: mode shapes step", G.interp_modes, NULL, SET("Display")),
     INTP("max_fps", "FPS limit", "frame rate energy battery", "The most frames a second, to save energy. 0: as the display goes", G.max_fps, 0, 1000, 10, NULL, SET("Display")),
     ENUMG("gizmo_style", "Gizmo style", "view cube orientation gizmo axes balls navigation triad corner", "The corner gizmo: the axes, the view cube (click a face, edge or corner to look from there; drag to turn the model), both, Blender-like balls, or off. Right-click it for its menu", it_gizmo, g_gstyle, s_gstyle, SET("Display")),
     BOOLG("axes", "Gizmo shown", "triad axes corner view cube hide", "The corner gizmo on or off (the style is kept); the axes and balls move by a drag, the cube by its grip or Shift+drag", g_axes, s_axes, SET("Display")),
