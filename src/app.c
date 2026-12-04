@@ -167,7 +167,7 @@ static void init(void) {
     G.render_samples = 64;
     G.look_ao_radius = 0.04f; G.look_ao_strength = 0.8f; G.look_exposure = 1.f;
     G.fps = 8;
-    G.smooth_steps = G.interp_snap = G.interp_ticks = true; G.interp_n = 8; G.interp_sec = 0.5f;
+    G.smooth_steps = G.interp_snap = G.interp_ticks = G.interp_modes = true; G.interp_n = 8; G.interp_sec = 0.5f;
     G.cam.fovy = 30.f * 3.14159265f / 180.f;
     G.cam.dist = 3;
     G.legend_decimals = 3;
@@ -383,7 +383,8 @@ static void tick_anim(void) {
     bool by_step = (G.playing && G.loaded && G.frd.n_steps > 1) || (G.seq_left > 0 && G.seq_steps);
     bool swings = G.loaded && G.step < G.frd.n_steps && (G.frd.steps[G.step].modal || G.harmonic);
     if (G.step_t > 0 && !swings) { G.anim_factor = 1.f; G.anim_factor2 = G.step_t; return; }   /* DISP(k) + t (DISP(k+1) - DISP(k)) */
-    if (!G.anim_on || (by_step && !swings)) { G.anim_factor = 1.f; return; }
+    bool morph = G.step_t > 0 && swings && !G.harmonic;   /* between two mode shapes (interp_modes): the blend swings as one */
+    if (!G.anim_on || (by_step && !swings)) { G.anim_factor = 1.f; G.anim_factor2 = morph ? G.step_t : 0.f; return; }
     double ph = fmod(cv_now() - off, (double)CV_MAX(G.anim_period, 0.1f)) / CV_MAX(G.anim_period, 0.1f);
     if (G.seq_left > 0 && !G.seq_steps)     /* exporting the deformation: exact cycles */
         ph = (double)(((G.seq_total - G.seq_left) % G.seq_total + G.seq_total) % G.seq_total) / G.seq_total;
@@ -395,6 +396,7 @@ static void tick_anim(void) {
     }
     G.anim_factor = G.anim_mode == 0 ? (float)(0.5 - 0.5 * cos(two_pi * ph))
                                      : (float)sin(two_pi * ph);
+    if (morph) G.anim_factor2 = G.anim_factor * G.step_t;
 }
 
 /* watching: reopen when the file on disk changed and stopped growing (ccx

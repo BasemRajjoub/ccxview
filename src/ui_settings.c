@@ -128,6 +128,7 @@ static void display_rows(struct nk_context* ctx) {
         uik_float(ctx, "seconds per increment", &G.interp_sec, 0.1f, 10.f, 0.1f, "How long Play takes from one increment to the next");
         uik_check(ctx, "snap to an increment on release", &G.interp_snap, "Letting go of the step bar's slider moves to the nearest increment");
         uik_check(ctx, "sub-step ticks", &G.interp_ticks, "Small dim ticks under the step bar for the sub-steps");
+        uik_check(ctx, "blend mode shapes", &G.interp_modes, "Between two mode shapes of a frequency step too: a morph from one to the next\n(a view aid, no physical meaning); off: mode shapes step");
     }
     static const char* tb[] = { "Title block..." };
     static const char* tb_tip[] = { "The title block's lines, free text, its date (also: right-click the block)" };

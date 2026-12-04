@@ -410,6 +410,7 @@ typedef struct {
     float     interp_sec;    /* setting: seconds per increment while playing smoothly */
     bool      interp_snap;   /* setting: the slider snaps to an increment when let go */
     bool      interp_ticks;  /* setting: the sub-steps drawn under the step bar */
+    bool      interp_modes;  /* setting: blend between two mode shapes of a frequency step too (a morph) */
     float     step_t;        /* the way on from the position shown to the next, 0..1 (0: on a real position) */
 
     /* probe */

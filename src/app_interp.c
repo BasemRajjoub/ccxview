@@ -19,9 +19,7 @@ bool app_interp_on(void) { return G.loaded && G.smooth_steps && G.interp_n >= 2 
 
 double app_interp_pos(void) { return app_step_pos() + (double)G.step_t; }
 
-static bool step_swings(int s) {          /* a mode shape or a steady-state response: no blending */
-    return G.frd.steps[s].modal || find_field(s, "DISPI") >= 0;
-}
+static bool step_harmonic(int s) { return find_field(s, "DISPI") >= 0; }   /* a steady-state response */
 
 bool app_interp_seg_ok(int pos) {
     int cnt = app_step_count();
@@ -29,7 +27,10 @@ bool app_interp_seg_ok(int pos) {
     int s1, s2; bool z1, z2;
     cv_steppos_decode(app_t0_ok(), G.frd.n_steps, pos, &s1, &z1);
     cv_steppos_decode(app_t0_ok(), G.frd.n_steps, pos + 1, &s2, &z2);
-    return !step_swings(s1) && !step_swings(s2);
+    if (step_harmonic(s1) || step_harmonic(s2)) return false;           /* real and imaginary parts: never */
+    bool m1 = !z1 && G.frd.steps[s1].modal, m2 = !z2 && G.frd.steps[s2].modal;
+    if (m1 != m2) return false;                                         /* a static increment and a mode shape */
+    return !m1 || G.interp_modes;                                       /* two mode shapes: a morph, if wanted */
 }
 
 /* the increment the next position shows */
