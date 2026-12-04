@@ -848,6 +848,20 @@ static void refresh_disp(void) {
             }
             G.deform_scale = peak > 0 ? 0.1f * G.diag / peak : 1.f;
         } else {
+            /* The auto scale comes from the last step's DISP (the one decoded at load). A run whose
+               last increment moved less than an earlier one (a nut turned back to its start, an
+               unloading) would blow the earlier one up: once an increment shows more than the
+               target, the scale comes down to it, and stays (never below 1) */
+            if (G.auto_scale > 1.f) {
+                float peak = 0;
+                for (uint32_t i = 0; i < G.frd.n_nodes; i++) {
+                    const float* d = G.disp + 3 * i;
+                    float m = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+                    if (m > peak) peak = m;
+                }
+                peak = sqrtf(peak);
+                if (peak * G.auto_scale > 0.15f * G.diag) G.auto_scale = cv_auto_deform(peak, G.diag);
+            }
             G.deform_scale = G.auto_scale;
         }
     }

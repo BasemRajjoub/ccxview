@@ -70,7 +70,7 @@ typedef struct {
     uint64_t used;           /* LRU stamp */
 } cv_cache_entry;
 
-enum { CV_CACHE_N = 8 };
+enum { CV_CACHE_N = 64 };   /* decoded fields kept (within the byte budget): a played loop of increments stays decoded */
 
 /* Background work: loading a file, or rebuilding the skin after a group change. */
 enum { JOB_NONE, JOB_LOAD, JOB_SKIN };
