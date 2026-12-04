@@ -32,7 +32,7 @@ committed: they come from a synthetic generator, which I can add as a test sampl
 - `src/app_cmds.c`: the `deform_scale` command switches auto off (`x_dscale`).
 - `src/ui_tbar_items.c`: Enter in the scale box always switches auto off.
 - `docs/features.md`: Animate vs Play explained.
-- `make test`: 32131 checks, 0 failed. `make uitest` (Xvfb): see the end of this file.
+- `make test`: 32152 checks, 0 failed (with #60 merged). `make uitest` under Xvfb: 153 cases, 0 failed (run before #60 was merged).
 
 ### Not done; recommended follow-ups (bigger)
 
