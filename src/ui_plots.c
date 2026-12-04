@@ -23,7 +23,7 @@ static void lin_quantity(struct nk_context* ctx, float s, float row) {
     const char* items[9];
     for (int c = 0; c < 6; c++) {
         if (!d) { snprintf(names[2 + c], 16, "%d", c + 1); continue; }
-        if (G.csys > 0) cv_cyl_comp_name(d, c, names[2 + c]); else snprintf(names[2 + c], 16, "%s", d->comp[c]);
+        if (G.csys > 0) cv_cyl_comp_name(d, c, G.csys - 1, names[2 + c]); else snprintf(names[2 + c], 16, "%s", d->comp[c]);
     }
     snprintf(names[8], 16, "S1+S2+S3");
     for (int k = 0; k < 9; k++) items[k] = names[k];

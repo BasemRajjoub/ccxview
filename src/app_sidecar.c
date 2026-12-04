@@ -127,7 +127,7 @@ static void view_get(const cv_cfg* c) {
     const char* calc = cv_cfg_get(c, "calc", "");
     if (calc[0]) app_calc_set(calc);
     G.elem_mode = cv_cfg_get_bool(c, "elem_mode", G.elem_mode);
-    G.csys = geti(c, "csys", G.csys, 0, 3);
+    G.csys = geti(c, "csys", G.csys, 0, 4);
     G.csys_o[0] = getf(c, "csys_x", G.csys_o[0]); G.csys_o[1] = getf(c, "csys_y", G.csys_o[1]); G.csys_o[2] = getf(c, "csys_z", G.csys_o[2]);
     G.deform = cv_cfg_get_bool(c, "deform", G.deform);
     G.deform_scale = getf(c, "deform_scale", G.deform_scale);

@@ -179,7 +179,7 @@ static const char* const it_exp[]    = { "deformation cycle", "every step" };
 static const char* const it_fam[]    = { "S1 (max)", "S3 (min)", "S1 + S3" };
 static const char* const it_enavg[]  = { "not averaged", "average scalars", "average components" };
 static const char* const it_enside[] = { "both: top and bottom faces", "top on both faces", "bottom on both faces" };
-static const char* const it_csys[]   = { "global x y z", "cylindrical about X", "cylindrical about Y", "cylindrical about Z" };
+static const char* const it_csys[]   = { "global x y z", "cylindrical about X", "cylindrical about Y", "cylindrical about Z", "spherical about a point" };
 const char* const cv_faces_mode_names[] = { "field", "by type", "by material", "by group", "plain", "by set", "by section" };
 
 const cv_cmd cv_cmds[] = {
@@ -230,7 +230,7 @@ const cv_cmd cv_cmds[] = {
     BOOLP("en_on", "Element-nodal results", "irtype 3 femaster stress strpos strneg shell top bottom per element", "Offer and show results written per element and node (FRD IRTYPE 3: FEMaster's STRESS, STRPOS, STRNEG), each element with its own value", G.en_on, a_select, FLD("Fields", -1)),
     ENUMP("en_avg", "Element-nodal averaging", "elem avg average irtype 3 smooth jump discontinuity scalars components", "Average an element-nodal result at the nodes: not at all (the jumps between elements stay), the scalars, or the components first. Only visible elements of one section and material, solids apart from shells, a shell's normals alike; needs the .inp", G.en_avg, it_enavg, a_en, FLD("Fields", -1)),
     ENUMP("en_side", "Shell side", "shell top bottom both pos neg strpos strneg surface", "Which surface of a shell element-nodal stress shows: both (STRPOS on the face its normal leaves, STRNEG on the reverse), or top or bottom on both faces", G.en_side, it_enside, a_en, FLD("Fields", -1)),
-    ENUMP("csys", "Results in", "coordinate system cylindrical spherical local global", "The coordinate system the vectors and tensors are shown in", G.csys, it_csys, a_select, FLD(NULL, -1)),
+    ENUMP("csys", "Results in", "coordinate system cylindrical spherical local global", "The coordinate system (spherical: r, t polar from +Z, p azimuth) the vectors and tensors are shown in", G.csys, it_csys, a_select, FLD(NULL, -1)),
     BOOLP("diff_mode", "Difference to the comparison", "compare minus delta", "Show this field minus the same field of the comparison run", G.diff_mode, a_select, FLD(NULL, -1)),
     BOOLP("vec_colored", "Arrows coloured", "vectors paint", "Colour the arrows by the selected scalar (else white)", G.vec_colored, NULL, FLD("Fields", -1)),
     FLT("vec_pct", "Arrow size %", "vectors length", "Longest arrow, percent of the model's diagonal", G.vec_pct, 0.2f, 50.f, 0.5f, a_vec, FLD("Fields", -1)),

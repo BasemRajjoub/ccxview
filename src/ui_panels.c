@@ -583,12 +583,12 @@ void section_fields(struct nk_context* ctx, float s, float row) {
             if (uik_check(ctx, "Per element (flat)", &em, "One value per element (mean of its nodes) instead of a smooth nodal field")) app_set_elem_mode(em);
             faces_note(ctx, s, row);
             {   /* components of vectors and tensors in a cylindrical system */
-                static const char* cs[] = { "coordinates: global x y z", "cylindrical about X", "cylindrical about Y", "cylindrical about Z" };
-                bool ch = uik_combo(ctx, NULL, cs, 4, &G.csys,
-                                    "Vector and tensor components in a cylindrical system: r radial, t hoop, a axial (.frd fields; invariants stay)");
+                static const char* cs[] = { "coordinates: global x y z", "cylindrical about X", "cylindrical about Y", "cylindrical about Z", "spherical about a point" };
+                bool ch = uik_combo(ctx, NULL, cs, 5, &G.csys,
+                                    "Vector and tensor components in a cylindrical system: cylindrical r radial, t hoop, a axial; spherical r radial, t polar from +Z, p azimuth (.frd fields; invariants stay)");
                 if (G.csys) {
                     float st = G.diag * 0.01f + 1e-30f;
-                    static const char* const tp[3] = { "A point on the axis", "A point on the axis", "A point on the axis" };
+                    static const char* const tp[3] = { "A point on the axis (the centre for spherical)", "A point on the axis (the centre for spherical)", "A point on the axis (the centre for spherical)" };
                     if (uik_nums(ctx, "axis point", 3, G.csys_o, -1e30f, 1e30f, st, tp)) ch = true;
                 }
                 if (ch) app_select(G.field_name, G.comp);

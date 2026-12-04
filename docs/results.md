@@ -13,7 +13,7 @@ number of components and their names:
 
 | The block has | What is offered |
 |---|---|
-| 3 components (any name) | the magnitude `\|NAME\|`, the components, arrows (Layers > Vectors), the components in a cylindrical system (r, t, a) |
+| 3 components (any name) | the magnitude `\|NAME\|`, the components, arrows (Layers > Vectors), the components in a cylindrical system (r, t, a), or spherical about a point (r, t polar from +Z, p azimuth) |
 | 6 components named `..xx ..yy ..zz ..xy ..yz ..zx` | a tensor: the principal values (`S1 S2 S3` when the names start with S, `E1 E2 E3` with E, else `P1..P3`), the components, glyphs, principal directions, stress trajectories |
 | 6 such components and the name `STRESS..`, `ZZS..`, `STRPOS`, `STRNEG`, `STRMID` | von Mises as well, the first choice of the list |
 | anything else | its components as they are |

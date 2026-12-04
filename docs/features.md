@@ -147,7 +147,7 @@ to it. Contact is the first subgroup (see Contact and ties).
   A million elements recompute in a fraction of a second on a field, step or
   component change and the slider then applies on release. FEMaster's element
   nodal blocks (IRTYPE=3) are read apart: results.md, Element-nodal blocks.
-- Principal stresses, von Mises, magnitudes; cylindrical coordinate systems.
+- Principal stresses, von Mises, magnitudes; cylindrical and spherical coordinate systems.
 - Results CalculiX wrote in local systems (`*TRANSFORM`, `*ORIENTATION`, shells)
   are turned back to global with the deck beside them.
 - Units: say what the file was written in, choose what to see, per quantity.

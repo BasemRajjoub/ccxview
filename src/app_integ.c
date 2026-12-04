@@ -229,7 +229,7 @@ void refresh_integ(void) {
     int nv = calc ? 1 : ncomp + derived;                     /* values per node handed to integ.c */
     for (int c = 0; c < ncomp; c++) {
         char nm[12];
-        if (cyl) cv_cyl_comp_name(d, c, nm); else snprintf(nm, sizeof nm, "%s", d->comp[c]);
+        if (cyl) cv_cyl_comp_name(d, c, G.csys - 1, nm); else snprintf(nm, sizeof nm, "%s", d->comp[c]);
         add_q(nm, GI.kind == CV_IK_NODES ? CV_IQ_SUM : CV_IQ_INTEG);
     }
     if (derived) {

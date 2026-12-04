@@ -75,7 +75,7 @@ int app_field_options(const cv_field_desc* d, cv_scalar_opt* out, int max) {
     if (G.csys > 0 && cv_cyl_applies(d))
         for (int i = 0; i < n; i++) if (out[i].comp >= 0) {
             char nm[12];
-            cv_cyl_comp_name(d, out[i].comp, nm);
+            cv_cyl_comp_name(d, out[i].comp, G.csys - 1, nm);
             snprintf(out[i].label, sizeof out[i].label, "%s", nm);
         }
     return n;
