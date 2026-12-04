@@ -12,7 +12,7 @@
 
 static float *bufA, *bufB, *elA, *elB;     /* the scalar of position k and k+1 (nodes), their element means */
 static size_t cap_n, cap_e;
-static float lo_u, hi_u;                   /* the union range of the two */
+static float loA, hiA, loB, hiB;           /* the ranges of the two: the legend slides from one to the other */
 static bool have;                          /* bufA / bufB match the shown segment and field */
 
 bool app_interp_on(void) { return G.loaded && G.smooth_steps && G.interp_n >= 2 && app_step_count() >= 2; }
@@ -79,12 +79,14 @@ static bool grow(void) {
     return bufA && bufB && elA && elB;
 }
 
-/* G.scalar (and the element means) at the shown t, from the two buffers; the range stays the union's */
+/* G.scalar (and the element means) at the shown t, from the two buffers. The legend's range slides
+   from increment k's to k+1's with t, so the colours glide with no jump at either end. */
 static void blend_fill(void) {
     cv_interp_blend(bufA, bufB, G.step_t, G.scalar, G.frd.n_nodes);
     if (G.elem_val) cv_elem_mean(&G.frd, G.scalar, G.elem_val);
     app_refresh_range();                        /* the extremes and their markers of what is shown */
-    app_range_union(lo_u, hi_u);                /* the legend over both increments, unless locked */
+    float t = G.step_t;
+    app_range_union(loA + t * (loB - loA), hiA + t * (hiB - hiA));   /* unless locked */
 }
 
 bool app_interp_field(void) {
@@ -96,10 +98,12 @@ bool app_interp_field(void) {
     bool ok;
     if (G.elem_mode && G.elem_val) {            /* the legend of an element-mean view covers the means */
         cv_elem_mean(&G.frd, bufA, elA); cv_elem_mean(&G.frd, bufB, elB);
-        ok = cv_interp_range(elA, elB, NULL, G.frd.n_elems, &lo_u, &hi_u);
+        ok = cv_interp_range(elA, elA, NULL, G.frd.n_elems, &loA, &hiA) && cv_interp_range(elB, elB, NULL, G.frd.n_elems, &loB, &hiB);
     } else {
         const bool sub = !G.elem_mode && G.skin.n_pt;
-        ok = cv_interp_range(bufA, bufB, sub ? G.skin.pt : NULL, sub ? G.skin.n_pt : G.frd.n_nodes, &lo_u, &hi_u);
+        const uint32_t* ids = sub ? G.skin.pt : NULL;
+        size_t n = sub ? G.skin.n_pt : G.frd.n_nodes;
+        ok = cv_interp_range(bufA, bufA, ids, n, &loA, &hiA) && cv_interp_range(bufB, bufB, ids, n, &loB, &hiB);
     }
     if (!ok) return false;
     have = true;
