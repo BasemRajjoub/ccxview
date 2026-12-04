@@ -385,6 +385,7 @@ void ui_frame(struct nk_context* ctx, int fw, int fh) {
     window_deck(ctx, s, row, fw, fh);
     uii_window_contact(ctx, s, row, fw, fh);
     window_menu(ctx, s, row, fw, fh);                 /* last: over every other window */
+    window_gizmo_menu(ctx, s, row, fw, fh);
     window_messages(ctx, s, row, fw, fh);
     window_calc_help(ctx, s, row, fw, fh);
     window_units(ctx, s, row, fw, fh);

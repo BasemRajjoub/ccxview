@@ -2,6 +2,7 @@
 #include "render.h"
 #include "sokol_gfx.h"
 #include "render_ao.h"
+#include "render_vcube.h"
 #include "render_bg.h"
 #include "render_shadow.h"
 #include "gpu.h"
@@ -1089,6 +1090,7 @@ void cv_render_shutdown(void) {
     depth_free();
     cv_ao_free();
     cv_bg_free();
+    cv_vcube_free();
     cv_sh_free();
     cv_render_clear_model();
 }

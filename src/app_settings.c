@@ -9,6 +9,7 @@
    field, sets, paths, kept lines) is in its <model>.ccxview instead (app_sidecar.c). */
 #include <stdarg.h>
 #include <math.h>
+#include <strings.h>
 #include "app_int.h"
 #include "web.h"
 #include "cfg.h"
@@ -122,7 +123,7 @@ static const setting S[] = {
     { "ndof_flip_spin", 'b', &G.ndof_flip[4], 0, 0 }, { "ndof_flip_roll", 'b', &G.ndof_flip[5], 0, 0 },
     B(ndof_lock_rot), B(ndof_lock_pan), B(ndof_dominant), F(ndof_dead, 0, 30),
     SEC("Display"),
-    B(render_view), B(plain_shading), B(shading), B(hide_axes), B(view_cube), B(clip_cap), B(clip_edges),
+    B(render_view), B(plain_shading), B(shading), B(hide_axes), I(gizmo_style, 0, CV_GIZMO_N - 1), F(gizmo_size, 0.5f, 2.5f), F(gizmo_opacity, 0.2f, 1), B(gizmo_cube_axes), B(clip_cap), B(clip_edges),
     I(look, 0, 1), I(render_samples, 1, 4096), B(look_ao), B(look_ao_moving), B(look_smooth), B(look_floor), B(look_shadow), F(look_ao_radius, 0.001f, 0.5f), F(look_ao_strength, 0, 1),
     F(look_exposure, 0.2f, 4), { "look_mats", 's', G.look_mats, 0, sizeof G.look_mats },
     I(bg_mode, 0, 4),
@@ -280,6 +281,10 @@ void settings_load(void) {
     cv_cfg_unset(&C, "pick_kind");
     if (cv_cfg_get_bool(&C, "png_alpha", false) && !cv_cfg_get(&C, "pic_bg", NULL)) G.pic_bg = 1;   /* before the Export picture */
     cv_cfg_unset(&C, "png_alpha");
+    /* before the gizmo had a style: view_cube=1 was the cube, 0 the axes (hide_axes still hides it) */
+    if (cv_cfg_get(&C, "view_cube", NULL) && !cv_cfg_get(&C, "gizmo_style", NULL) && cv_cfg_get_bool(&C, "view_cube", false))
+        G.gizmo_style = CV_GIZMO_CUBE;
+    cv_cfg_unset(&C, "view_cube");
     for (int i = 0; i < NS; i++) if (S[i].kind != '#') get_one(&S[i]);
     ui_set_zoom(cv_cfg_get_float(&C, "ui_zoom", 1.f));
     ui_set_font_size(cv_cfg_get_float(&C, "ui_font", ui_get_font_size()));
@@ -325,7 +330,15 @@ bool settings_apply(const char* kv) {
         G.cel_by = b;
         return true;
     }
-    if (!strcmp(key, "fields_open")) {        /* a subgroup of Fields (CONTACT, STRESS ...) opened and scrolled to */
+    if (!strcmp(key, "gizmo_style")) {        /* by name too: axes, cube, both (axes + cube), balls, off */
+        static const char* const nm[CV_GIZMO_N] = { "axes", "cube", "both", "balls", "off" };
+        for (int i = 0; i < CV_GIZMO_N; i++) if (!strcasecmp(val, nm[i])) { G.gizmo_style = i; return true; }
+    }
+    if (!strcmp(key, "gizmo_menu")) {         /* the gizmo's right-click menu open (screenshots, tests) */
+        G.gizmo_menu = parse_bool(val); G.gizmo_menu_x = 380; G.gizmo_menu_y = 300;
+        return true;
+    }
+    if (!strcmp(key, "fields_open")) {      /* a subgroup of Fields (CONTACT, STRESS ...) opened and scrolled to */
         snprintf(G.fields_open, sizeof G.fields_open, "%s", val);
         G.tree[CV_TREE_FIELDS] = 1;
         return true;

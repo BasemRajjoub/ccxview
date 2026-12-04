@@ -59,10 +59,10 @@ static void a_en(void) { app_en_changed(); }
 static void a_hl(void) { deck_refresh_highlight(); }
 static int  g_rv(void) { return G.render_view; }
 static void s_rv(int v) { app_render_view(v != 0); }
-static int  g_axes(void) { return !G.hide_axes; }
-static void s_axes(int v) { G.hide_axes = !v; }
-static int  g_vcube(void) { return G.view_cube; }
-static void s_vcube(int v) { G.view_cube = v; }
+static int  g_axes(void) { return !G.hide_axes && G.gizmo_style != CV_GIZMO_OFF; }
+static void s_axes(int v) { G.hide_axes = !v; if (v && G.gizmo_style == CV_GIZMO_OFF) G.gizmo_style = CV_GIZMO_AXES; }
+static int  g_gstyle(void) { return G.gizmo_style; }
+static void s_gstyle(int v) { G.gizmo_style = v; if (v != CV_GIZMO_OFF) G.hide_axes = false; }
 static int  g_legend(void) { return !G.hide_legend; }
 static void s_legend(int v) { G.hide_legend = !v; }
 static int  g_flight(void) { return G.flight; }
@@ -166,6 +166,8 @@ static void x_deck(void) { G.show_deck = !G.show_deck; }
 static void x_cmore(void) { G.show_contact = !G.show_contact; }
 static void x_forget(void) { if (app_sidecar_on()) app_sidecar_forget(); }
 static void x_lreset(void) { G.legend_pos.set = G.gizmo_pos.set = false; }
+static void x_ghome(void) { app_home_go(); }
+static void x_gsethome(void) { app_home_set(); }
 static void x_boxmax(void) { G.box_arm = !G.box_arm; }
 static void x_lmoved(void) { app_label_moved_clear(); }
 static void x_nopick(void) { app_pick_cancel(); }
@@ -176,6 +178,7 @@ static const char* const it_picq[]  = { "quick (as on screen)", "rendered" };
 static const char* const it_picbg[] = { "as shown", "transparent", "white" };
 static const char* const it_axis[]   = { "X", "Y", "Z" };
 static const char* const it_up[]     = { "Y", "Z" };
+static const char* const it_gizmo[]  = { "axes", "cube", "axes + cube", "balls", "off" };
 static const char* const it_anim[]   = { "0..1", "-1..1" };
 static const char* const it_fmt[]    = { "auto", "fixed", "scientific" };
 static const char* const it_eye[]    = { "no cut", "cuts", "hides elements" };
@@ -318,8 +321,13 @@ const cv_cmd cv_cmds[] = {
     ACT("units", "Units...", "length stress force input display convert mm mpa", "Input units (what the model was built in) and display units", x_units, VW("Colours & legend", CV_TREE_COLOURS)),
     ACT("goto_min_max", "Go to max in a box", "maximum find extreme", "Drag a box in the view: the probe goes to the field's max inside it", x_boxmax, VW("Colours & legend", CV_TREE_COLOURS)),
     INTP("max_fps", "FPS limit", "frame rate energy battery", "The most frames a second, to save energy. 0: as the display goes", G.max_fps, 0, 1000, 10, NULL, SET("Display")),
-    BOOLG("view_cube", "View cube", "orientation cube faces corners edges views", "The corner gizmo as a cube (Front, Top, Right ... ; its 6 faces, 12 edges and 8 corners look from there); off: the axes", g_vcube, s_vcube, SET("Display")),
-    BOOLG("axes", "Axes gizmo", "triad axes corner", "The gizmo (the view cube or the axes) in the corner; drag it to move it", g_axes, s_axes, SET("Display")),
+    ENUMG("gizmo_style", "Gizmo style", "view cube orientation gizmo axes balls navigation triad corner", "The corner gizmo: the axes, the view cube (click a face, edge or corner to look from there; drag to turn the model), both, Blender-like balls, or off. Right-click it for its menu", it_gizmo, g_gstyle, s_gstyle, SET("Display")),
+    BOOLG("axes", "Gizmo shown", "triad axes corner view cube hide", "The corner gizmo on or off (the style is kept); the axes and balls move by a drag, the cube by its grip or Shift+drag", g_axes, s_axes, SET("Display")),
+    FLT("gizmo_size", "Gizmo size", "view cube axes scale bigger smaller orientation", "The gizmo's scale, for every style (0.5 .. 2.5)", G.gizmo_size, 0.5f, 2.5f, 0.1f, NULL, SET("Display")),
+    FLT("gizmo_opacity", "Gizmo opacity", "view cube transparency transparent alpha orientation", "How solid the gizmo is (0.2 .. 1). 0.7 is the cube as designed; axes and balls are full from 0.7 up and fade below it", G.gizmo_opacity, 0.2f, 1.f, 0.05f, NULL, SET("Display")),
+    BOOLP("gizmo_cube_axes", "Cube: axes triad", "view cube x y z corner axes", "A small X, Y, Z triad on the cube's corner", G.gizmo_cube_axes, NULL, SET("Display")),
+    ACT("gizmo_home", "Home view", "gizmo view cube house reset", "Back to the model's home view (set with Set current view as home); none set: the iso view fitted", x_ghome, SET("Display")),
+    ACT("gizmo_set_home", "Set current view as home", "gizmo view cube house save", "Keep the current camera as this model's home view (in its .ccxview file)", x_gsethome, SET("Display")),
     BOOLP("t0_frame", "Start at t = 0", "time zero unloaded initial first increment step bar playback", "The step bar and playback get one more position before increment 1: the unloaded model, zero field (static runs)", G.t0_frame, a_t0, SET("Display")),
     BOOLP("title_on", "Title block", "caption header file name date", "A title block in the view: file, solver, analysis, step, date (also in exports)", G.title_on, NULL, SET("Display")),
     ACT("title_edit", "Title block...", "caption header text lines date", "The title block's lines, free text, its date", x_title, SET("Display")),

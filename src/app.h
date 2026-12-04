@@ -18,6 +18,7 @@
 #include "fbd.h"
 #include "sta.h"
 #include "anchor.h"
+#include "viewcube.h"
 #include "units.h"
 #include "selset.h"
 #include "selfilter.h"
@@ -542,7 +543,13 @@ typedef struct {
     bool      browser_open;
     char      browse_dir[1024];
     bool      show_help;
-    bool      hide_legend, hide_axes, view_cube; /* View: legend and gizmo off; the gizmo a view cube, not the axes */
+    bool      hide_legend, hide_axes, view_cube; /* View: legend and gizmo off; view_cube: only the old ini key, read once (-> gizmo_style) */
+    int       gizmo_style;           /* the corner gizmo: CV_GIZMO_* (axes, cube, axes + cube, balls, off) */
+    float     gizmo_size, gizmo_opacity;   /* its scale 0.5..2.5; its opacity 0.2..1 (0.7: the cube as designed, axes and balls full) */
+    bool      gizmo_cube_axes;       /* a small axes triad on the cube's corner */
+    bool      gizmo_menu;            /* its right-click menu is open, at gizmo_menu_x, y */
+    float     gizmo_menu_x, gizmo_menu_y;
+    cv_vc_home home;                 /* the model's home view (sidecar); set = false: the iso fit */
     bool      legend_box;            /* a white box with a border behind the legend, for pictures on a page */
     bool      hide_panels;           /* H: the 3D view alone, for screenshots */
     bool      ui_glass;              /* glass panels: the view drawn behind the panels too */
@@ -905,6 +912,10 @@ void app_sidecar_flush(void);                /* written now if it changed (befor
 void app_sidecar_forget(void);               /* delete the file, open the model afresh */
 void app_view(int preset);
 void app_view_dir(v3 eye_dir);                 /* look from that world direction, zoom kept (the view cube) */
+bool app_gizmo_on(void);                         /* the corner gizmo is shown: a model, not hidden, style not off */
+void app_view_arrow(int kind);                   /* CV_VC_TURN_L .. CV_VC_ROLL_CW: 90 degrees, as the cube's arrows */
+void app_home_set(void);                         /* the current camera as the model's home view (sidecar) */
+void app_home_go(void);                          /* to it; none set: the iso view, fitted */
 void app_view_nohist(int preset);             /* the same, not kept for undo (report pictures) */
 enum { CV_NAV_NONE, CV_NAV_ROTATE, CV_NAV_PAN, CV_NAV_ZOOM, CV_NAV_ROLL, CV_NAV_BOX, CV_NAV_LOOK, CV_NAV_LASSO };
 void cam_orbit_about(float yaw, float pitch, bool on, v3 pivot);   /* cam_orbit, the pivot (if on) keeping its place in the view */

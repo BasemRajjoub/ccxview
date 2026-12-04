@@ -138,7 +138,8 @@ ccxview model.frd --select set:EHOLE --select add:ids:1-20 --selection-window
                                             #   --opt sel_filters=1: the tab's filter rows open;
                                             #   sel_open_pick / _names / _use / _named=0|1: its other parts
 ccxview model.frd --find 120 --details      # probe node 120, the Inspector shown on its Inspect tab
-ccxview model.frd --opt view_cube=0         # the corner gizmo as the axes triad; 1 (default): the view cube
+ccxview model.frd --opt gizmo_style=cube    # the corner gizmo: axes (default), cube, both (axes + cube), balls, off; with --opt gizmo_size=1.5 gizmo_opacity=0.8 gizmo_cube_axes=0
+ccxview model.frd --opt gizmo_style=balls --opt gizmo_menu=1   # Blender-like balls; the gizmo's right-click menu open (views, Set current view as home, Reset position)
 ccxview --about                             # who made it, its licence, the libraries it uses
 ccxview model.frd --menu 0.5,0.5            # the context menu at that point of the view (fractions)
 ccxview model.frd --range 50,150 --opt oor_above=3  # the legend locked to 50 .. 150; values above it hidden (oor_above / oor_below: 0 the map's end colour, 1 grey, 2 a colour, 3 hidden)

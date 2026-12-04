@@ -982,7 +982,7 @@ the bar lacks (range, reverse, greyscale, number format) stay.
 
 The gear at the end of the tab strip (or "Settings..." in the search) opens the
 **Settings** window for what is set once: Interface (theme, font, pixel font, UI size,
-tooltips), Display (fps limit, view cube, axes gizmo, title block and its window), Background (the
+tooltips), Display (fps limit, gizmo style / size / opacity, title block and its window), Background (the
 plain colour used when the Render view is off), Mouse (rotate about and zoom toward the
 cursor, invert the wheel, show the rotation centre), the 3D mouse, and Keys and mouse
 (the controls in words). `--settings` opens it at start. With every item removed from the
@@ -1039,12 +1039,37 @@ sections, window size and recent files are remembered. Should the viewer itself
 crash, it writes `ccxview-crash.txt` (beside it, else in the temp folder) with
 the version, the stack and the last log lines; attach it to an issue.
 
-## View cube
+## The corner gizmo and the view cube
 
-The gizmo in the corner of the view (bottom-left, drag it to move it) is a cube
-that turns with the camera, its faces named Front, Back, Top, Bottom, Left and Right
-for the model's up axis (Settings > Display > View cube, or `view_cube` in the
-search). Click a face to look straight at it, an edge to look from between two
-faces, a corner to look from between three: 26 views. The part under the mouse is
-lit. The zoom and the centre stay; the up axis stays up. Off: the axes triad,
-whose tips look along an axis (ini `view_cube`).
+The gizmo in the corner of the view (bottom-left until you move it) has a **style**:
+the axes (the default), the view cube, the axes with the cube, Blender-like balls, or
+off. Settings > Display > Gizmo, the right-click menu on the gizmo, or `gizmo_style`
+in the search; ini `gizmo_style`, `--opt gizmo_style=cube`. Its **size** (0.5 to 2.5)
+and **opacity** (0.2 to 1) apply to every style; 0.7 is the cube as designed, the axes
+and balls are full from 0.7 up and fade below it.
+
+**The cube** is a real 3D solid, chamfered, drawn with its own little GL pass: the six
+faces carry their names (Front, Back, Left, Right, Top, Bottom) printed on them, so a
+name tilts and foreshortens with its face and the faces turned away are hidden. The
+names follow the model's up axis, are upright when you look at their face, and Top and
+Bottom read upright from the Front. X faces are soft red, Y green, Z blue as on the
+axes; edges and corners are darker, the part under the mouse is lit. Click a face to
+look straight at it, an edge to look from between two faces, a corner from between three:
+26 views, the zoom and centre kept. A small X, Y, Z triad stands beside it (Settings >
+Display > Cube: axes triad, ini `gizmo_cube_axes`).
+**Drag on the cube** (or the balls) to turn the model, as a drag in the view does; a
+click without moving is the click above. To **move the gizmo** drag its grip (the dots
+at its lower left) or Shift+drag anywhere on it; the axes style moves by a drag
+anywhere, as before. Round the cube: arrows turn the view 90 degrees left or right
+(about the model's up axis, or the screen's vertical in free rotation) and roll it
+90 degrees either way; a Home button goes to the model's home view. They are faint
+until the mouse is over the gizmo.
+**Balls**: coloured balls with a letter for +X, +Y, +Z and hollow dark ones for the
+negative ends, drawn far to near; click a ball to look from that side, drag to turn.
+**Axes + cube**: the cube smaller, the positive axes standing out of it.
+
+**Right-click the gizmo** for its menu: the style, size and opacity, Perspective or
+Orthographic, the standard views, **Set current view as home** and **Home** (the home
+view is kept per model in its `.ccxview` file; none set: the iso view fitted), and
+**Reset position**. Old settings: `view_cube=1` in the ini is read as the cube; the
+"Gizmo shown" switch (`axes`, ini `hide_axes`) still hides it whatever the style.

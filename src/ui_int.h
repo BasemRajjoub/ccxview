@@ -5,6 +5,8 @@
 #ifndef CV_UI_INT_H
 #define CV_UI_INT_H
 
+#include "label.h"
+
 #define U                       uii_U
 #define P                       uii_P
 #define themes                  uii_themes
@@ -29,7 +31,17 @@
 #define window_legend           uii_window_legend
 #define window_legend_settings  uii_window_legend_settings
 #define window_axes             uii_window_axes
+#define overlay_drag_h          uii_overlay_drag_h
 #define viewcube_draw           uii_viewcube_draw
+#define viewcube_geo            uii_viewcube_geo
+#define viewcube_hit            uii_viewcube_hit
+#define vcube_font              uii_vcube_font
+#define vcube_font_free         uii_vcube_font_free
+#define gizmo_btn_on            uii_gizmo_btn_on
+#define gizmo_btn_rect          uii_gizmo_btn_rect
+#define gizmo_btn_at            uii_gizmo_btn_at
+#define gizmo_btn_draw          uii_gizmo_btn_draw
+#define window_gizmo_menu       uii_window_gizmo_menu
 #define ov_drag                 uii_ov_drag
 #define overlay_drag            uii_overlay_drag
 #define view_box                uii_view_box
@@ -258,12 +270,30 @@ void panel_status(struct nk_context* ctx, float s, float row, float width);
 void window_legend(struct nk_context* ctx, float s, float row);
 void window_legend_settings(struct nk_context* ctx, float s, float row);
 void window_axes(struct nk_context* ctx, float s);
-/* ui_viewcube.c: the view cube in the gizmo's box; the region clicked, else -1 */
-int viewcube_draw(struct nk_context* ctx, struct nk_command_buffer* cv, struct nk_rect box, float s, bool dragging);
+/* ui_viewcube.c: the cube in the gizmo's box, into the GL batch (render_vcube.h); the region under a pixel.
+   both: the smaller cube of "axes + cube". ui_vcube_font.c: the words' font, baked for a size */
+void viewcube_geo(struct nk_rect box, bool both, float* cx, float* cy, float* k);
+int  viewcube_hit(struct nk_rect box, bool both, float x, float y);
+void viewcube_draw(struct nk_context* ctx, struct nk_command_buffer* cv, struct nk_rect box, float s, float alpha, bool both, int hot);
+const cv_label_metrics* vcube_font(float px);
+void vcube_font_free(void);
+/* ui_gizmo_btn.c: the buttons round the cube; GB_TURN_L .. GB_ROLL_CW are CV_VC_TURN_L .. CV_VC_ROLL_CW */
+enum { GB_TURN_L, GB_TURN_R, GB_ROLL_CCW, GB_ROLL_CW, GB_HOME, GB_GRIP, GB_N };
+bool gizmo_btn_on(int style, int b);
+struct nk_rect gizmo_btn_rect(struct nk_rect box, float s, int b);
+int  gizmo_btn_at(struct nk_rect box, float s, int style, float x, float y);   /* the button under a pixel, or -1 */
+void gizmo_btn_draw(struct nk_context* ctx, struct nk_command_buffer* cv, struct nk_rect box, float s, int style, float alpha);
+/* ui_gizmo_menu.c: the gizmo's right-click menu */
+void window_gizmo_menu(struct nk_context* ctx, float s, float row, int fw, int fh);
+/* the corner gizmo (ui_gizmo.c); its box this frame, the window on top at a point (ui_bars.c) */
+cv_box uii_gizmo_box(float s);
+struct nk_window* uii_window_at(struct nk_context* ctx, float x, float y);
 /* overlays on the 3D view (legend, gizmo, title block): moved by a drag from any
    point of them, kept as a view corner (anchor.h); text in the legend's ink */
 typedef struct { bool down, moving, dropped, clicked; float px, py, ox, oy; } ov_drag;   /* clicked: let go unmoved */
 cv_box view_box(void);
+void overlay_drag_h(struct nk_context* ctx, ov_drag* d, const char* name, cv_box at, cv_box handle, float keep_right,
+                    cv_anchor* pos, float s);
 void overlay_drag(struct nk_context* ctx, ov_drag* d, const char* name, cv_box at, float keep_right,
                   cv_anchor* pos, float s);
 void ink_text(struct nk_command_buffer* cv, const struct nk_user_font* f, float x, float y, float w,

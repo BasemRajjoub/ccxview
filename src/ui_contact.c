@@ -423,7 +423,8 @@ void uii_window_contact_key(struct nk_context* ctx, float s, float row) {
     }
     tw = CV_MAX(tw, 150 * s);
     float w = tw + sw + 26 * s, h = (n + 1) * lh + 14 * s;
-    cv_anchor a = G.ckey_pos.set ? G.ckey_pos : (cv_anchor){ true, CV_BL, 10, 112 };   /* above the axes gizmo */
+    float above = app_gizmo_on() && !G.gizmo_pos.set ? uii_gizmo_box(s).h / s + 22 : 112;   /* above the gizmo, where that sits */
+    cv_anchor a = G.ckey_pos.set ? G.ckey_pos : (cv_anchor){ true, CV_BL, 10, above };
     overlay_drag(ctx, &key_drag, "Contact key", cv_anchor_place(a, view_box(), w, h, s), 0, &G.ckey_pos, s);
     if (G.ckey_pos.set) a = G.ckey_pos;
     cv_box b = cv_anchor_place(a, view_box(), w, h, s);

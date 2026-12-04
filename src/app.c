@@ -7,6 +7,7 @@
 #include "failure.h"
 #include "gpu.h"
 #include "render_bg.h"
+#include "render_vcube.h"
 #include "web.h"
 #include "log.h"
 #include "export.h"
@@ -112,7 +113,8 @@ static void init(void) {
     G.path_lin = true;                   /* the Path window opens on the linearization */
     G.idle_redraw = true;   /* G.max_fps 0: as the display goes */
     G.ndof_on = true; G.ndof_speed = 1.f; G.ndof_dead = 3.f;
-    G.ui_glass = true; G.ui_glass_alpha = 0.7f; G.ui_float = true; G.view_cube = true; G.ui_palette = true;
+    G.ui_glass = true; G.ui_glass_alpha = 0.7f; G.ui_float = true; G.ui_palette = true;
+    G.gizmo_style = CV_GIZMO_AXES; G.gizmo_size = 1.f; G.gizmo_opacity = 0.7f; G.gizmo_cube_axes = true;
     G.ui_rail = G.ui_field_picker = G.ui_modern = true;
     G.ui_glass_boxes = 0.6f; G.ui_glass_buttons = 1.f; G.ui_glass_headers = 0.5f;
     G.sidecar = true;                    /* each model's post-processing kept beside it */
@@ -693,6 +695,7 @@ static void frame(void) {
         sg_apply_scissor_rect(0, 0, sapp_width(), sapp_height(), true);
     }
     if (rend) { sg_end_pass(); app_render_present(&sp); }
+    cv_vcube_draw(sapp_width(), sapp_height());   /* the gizmo's cube: under the UI that draws next */
     snk_render(sapp_width(), sapp_height());
     sg_end_pass();
     app_picture_tick();                  /* the Export picture: its settings a few frames, then read back */
