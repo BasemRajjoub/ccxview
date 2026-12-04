@@ -168,6 +168,7 @@ typedef struct {
     /* active field: name + option, looked up again in every step */
     int       step;
     bool      t0_frame;      /* setting: a static run's step bar starts at t = 0, the unloaded state */
+    bool      t0_session;    /* --at-t0: t = 0 offered for this session only, the t0_frame preference untouched */
     bool      at_t0;         /* showing that state now (step is 0, the field and displacement are zeroed) */
     char      field_name[64];   /* .frd names are short; .dat names are phrases */
     int       comp;
@@ -610,6 +611,7 @@ void app_open_dialog(int kind);      /* native dialog for a CV_DLG_* kind, else 
 void app_start_dir(char* out, size_t n);
 void app_set_step(int step);
 void app_set_step_t0(int step, bool t_zero);
+void app_step_refresh(void);                      /* the shown increment again (decode), t = 0 kept */
 bool app_t0_ok(void);                 /* the t = 0 position exists for this model */
 int  app_step_pos(void);              /* the step bar position (0 = t = 0 when it exists) */
 int  app_step_count(void);

@@ -225,7 +225,7 @@ void gp_build_nodal(void) {
     /* the field's components, when the scalar shown is an invariant of them */
     const float* comp = NULL;
     int nc = 0;
-    if (val && G.field_src == 0 && G.comp < 0 && !(G.diff_mode && G.cmp_on)) {
+    if (val && !G.at_t0 && G.field_src == 0 && G.comp < 0 && !(G.diff_mode && G.cmp_on)) {
         int fi = find_field(G.step, G.field_name);
         if (fi >= 0) { nc = G.frd.steps[G.step].fields[fi].ncomp; comp = nc > 1 && nc <= CV_MAX_COMP ? cache_get(G.step, fi) : NULL; }
     }

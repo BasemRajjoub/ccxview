@@ -579,7 +579,7 @@ static void apply_load(cv_job* j) {
         app_groups_changed();
     }
     if (O.step) { app_set_step(O.step < 0 ? G.frd.n_steps - 1 : O.step - 1); app_fit(); }
-    if (O.at_t0) { G.t0_frame = true; app_set_step_t0(G.step, true); app_fit(); }
+    if (O.at_t0) { G.t0_session = true; app_set_step_t0(G.step, true); app_fit(); }
     if (O.conv) G.show_conv = true;
     if (O.look >= 0) app_view(O.look);
     if (O.target_set) G.cam.target = v3_make(O.target[0], O.target[1], O.target[2]);

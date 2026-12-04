@@ -112,7 +112,7 @@ static void cross_bar(cv_fvec* in, const float c[3], const float dir[3], float h
 
 void refresh_tensors(void) {
     clear_layers();
-    if (!G.show_tensor || !G.has_field || !app_field_is_tensor()) return;
+    if (!G.show_tensor || !G.has_field || G.at_t0 || !app_field_is_tensor()) return;   /* t = 0: no stress yet */
     int fi = find_field(G.step, G.field_name);
     const cv_field_desc* fd = &G.frd.steps[G.step].fields[fi];
     const float* v = cache_get(G.step, fi);

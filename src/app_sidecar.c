@@ -172,7 +172,7 @@ static void view_get(const cv_cfg* c) {
     int cpk = cpn[0] ? cv_pal_find(cpn) : -1;
     app_colormap(cpk >= 0 ? CV_CMAP_N + cpk : geti(c, "cmap", G.cmap < CV_CMAP_N ? G.cmap : CV_CMAP_FAST, 0, CV_CMAP_N - 1));
     G.bands = geti(c, "bands", G.bands, 0, 64);
-    app_set_step(G.step);
+    G.at_t0 = false; app_set_step_t0(G.step, false);   /* a saved view opens on an increment */
     const char* gf = cv_cfg_get(c, "gauss_field", "");   /* the fields that are not an .frd one */
     cv_field_desc gd;
     if (gf[0] && gp_desc(gf, &gd)) app_select_src(gf, cv_cfg_get_int(c, "comp", G.comp), 1);
@@ -874,6 +874,7 @@ void app_sidecar_tick(void) {
 void app_sidecar_load(bool reload) {
     if (!reload) {                          /* another model: nothing of the last one's carries over */
         SC.armed = false;
+        G.clip_free = false;                /* a plane through the last model's nodes means nothing here */
         free(SC.last); SC.last = NULL;
         free(SC.pending); SC.pending = NULL;
         SC.said = false;

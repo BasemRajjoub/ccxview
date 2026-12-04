@@ -140,7 +140,7 @@ void app_units_changed(void) {
     G.hist_key[0] = G.lin_key[0] = 0;
     integ_stale();
     G.range_lock = false;
-    app_set_step(G.step);                  /* decodes again: shape, field, plots */
+    app_step_refresh();                   /* decodes again: shape, field, plots */
 }
 
 /* the one-line label (probe, plots, exports): "STRESS von Mises [MPa]", and the
@@ -886,8 +886,9 @@ void app_set_step_t0(int s, bool t_zero) {
     G.probe_on = false;
 }
 
-/* an increment; the same one again (a refresh) stays at t = 0 when that is where it was */
-void app_set_step(int s) { app_set_step_t0(s, G.at_t0 && s == G.step); }
+/* an increment, leaving t = 0 (a click on a plot, find, history); a refresh of the same one keeps it */
+void app_set_step(int s) { app_set_step_t0(s, false); }
+void app_step_refresh(void) { app_set_step_t0(G.step, G.at_t0); }
 
 void app_select_src(const char* field, int comp, int src) {
     G.field_src = src;

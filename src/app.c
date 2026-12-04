@@ -804,6 +804,12 @@ static bool video_begin(const char* suffix) {
     return G.video != NULL;
 }
 
+/* "step3", or "t0" at t = 0 so that file does not overwrite increment 1's */
+static const char* step_tag(char* b, size_t n) {
+    if (G.at_t0) snprintf(b, n, "t0"); else snprintf(b, n, "step%d", G.step + 1);
+    return b;
+}
+
 /* the Export section's animation export: what to loop through, and whether
    the frames become PNGs, an MP4 or a GIF */
 void app_export_animation(void) {
@@ -817,7 +823,7 @@ void app_export_animation(void) {
         seq_begin(app_step_count() * hold, 1, true);
     } else {                                      /* deformation swing of this step */
         char suffix[32];
-        snprintf(suffix, sizeof suffix, "step%d", G.step + 1);
+        step_tag(suffix, sizeof suffix);
         if (G.exp_video && !video_begin(suffix)) return;
         int per_cycle = CV_MAX(2, (int)(fps * CV_MAX(G.anim_period, 0.5f)));
         G.seq_hold = 1;
@@ -851,12 +857,12 @@ void app_export_cancel(void) {
 
 bool app_export_data(bool vtk) {
     if (!G.loaded) return false;
-    char base[1024], path[1100];
+    char base[1024], path[1100], tag[24];
     snprintf(base, sizeof base, "%s", G.path);
     char* dot = strrchr(base, '.');
     char* sep = strrchr(base, cv_path_sep());
     if (dot && (!sep || dot > sep)) *dot = 0;
-    snprintf(path, sizeof path, "%s_step%d.%s", base, G.step + 1, vtk ? "vtk" : "csv");
+    snprintf(path, sizeof path, "%s_%s.%s", base, step_tag(tag, sizeof tag), vtk ? "vtk" : "csv");
     const float* sc = G.has_field && G.field_src != 1 && !G.elem_mode ? G.scalar : NULL;
     bool ok = vtk ? cv_export_vtk(path, &G.frd, G.disp, sc, G.field_label, G.vis)
                   : cv_export_csv(path, &G.frd, G.disp, sc, G.field_label, G.vis);
@@ -881,6 +887,9 @@ bool app_export_pvd(void) {
     size_t k = strlen(name);
     snprintf(name + k, sizeof name - k, "_paraview");
     uint64_t bytes = 0;
+    /* one call writes every increment (cv_export_pvd): chunking it per frame would mean splitting the
+       exporter, so it stays blocking and only logs what it is doing first */
+    cv_msg_add(&G.msgs, 0, false, "exporting every increment for ParaView (the window waits until done)...");
     int n = cv_export_pvd(dir, name, &G.frd, G.vis, &bytes);
     snprintf(full, sizeof full, "%s%c%s.pvd", dir, cv_path_sep(), name);
     if (n >= 0) snprintf(G.note, sizeof G.note, "saved %s (%d increments, %.1f MB)", full, n, (double)bytes / 1048576.0);
@@ -916,7 +925,7 @@ static bool still_ask(void) {
 /* the view as drawn (panels excluded) as <model>_step<N>.png beside the model, numbered so
    nothing is overwritten, or where the Save dialog says; app_picture.c set it up */
 void export_now(void) {
-    char base[1024], path[1100];
+    char base[1024], path[1100], tag[24];
     snprintf(base, sizeof base, "%s", G.path);
     char* dot = strrchr(base, '.');
     char* sep = strrchr(base, cv_path_sep());
@@ -925,10 +934,10 @@ void export_now(void) {
     if (G.seq_left > 0 && G.seq_steps) {
         snprintf(path, sizeof path, "%s_steps%03d.png", base, app_step_pos() + 1);
     } else if (G.seq_left > 0) {
-        snprintf(path, sizeof path, "%s_step%d_anim%02d.png", base, G.step + 1, G.seq_total - G.seq_left);
+        snprintf(path, sizeof path, "%s_%s_anim%02d.png", base, step_tag(tag, sizeof tag), G.seq_total - G.seq_left);
     } else do {
-        if (k == 0) snprintf(path, sizeof path, "%s_step%d.png", base, G.step + 1);
-        else snprintf(path, sizeof path, "%s_step%d_%d.png", base, G.step + 1, k);
+        if (k == 0) snprintf(path, sizeof path, "%s_%s.png", base, step_tag(tag, sizeof tag));
+        else snprintf(path, sizeof path, "%s_%s_%d.png", base, step_tag(tag, sizeof tag), k);
         k++;
     } while (cv_file_size(path) > 0 && k < 1000);
     /* 2 px in from each side: the neighbouring panels draw their borders on the edge */

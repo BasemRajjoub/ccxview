@@ -480,6 +480,8 @@ void app_cdisp_clear(void) {
 
 void app_cdisp_refresh(void) {
     app_cdisp_clear();
+    D.info.nodes = 0;
+    if (G.at_t0) return;                    /* the unloaded model: nothing is in contact yet */
     build();
     if (!G.cel_show || !D.n.n) return;
     uint8_t* shown = NULL;
@@ -504,6 +506,7 @@ void app_cdisp_refresh(void) {
 /* ---- the STATUS of the CONTACT field --------------------------------------------- */
 
 bool app_cdisp_status_field(float* out) {
+    if (G.at_t0) return false;
     cv_cinfo was = D.info;                      /* what is on screen stays so */
     build();
     D.info.draw = was.draw; D.info.balls = was.balls; D.info.by = was.by;

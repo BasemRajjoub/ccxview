@@ -237,7 +237,7 @@ bool app_measure_csv(void) {
             for (int s = 0; s < 2; s++) {
                 cv_fprintf(fp, "%d,%s,%u,%u,", i + 1, kind_names[m->kind], m->id[0], m->id[1]);
                 if (m->kind != CV_MEAS_DIST) cv_fprintf(fp, "%u", m->id[2]);
-                cv_fprintf(fp, ",%s,%d", s ? "deformed" : "undeformed", G.frd.n_steps ? G.step + 1 : 0);
+                cv_fprintf(fp, ",%s,%d", s ? "deformed" : "undeformed", G.frd.n_steps && !G.at_t0 ? G.step + 1 : 0);   /* t = 0 is increment 0 */
                 if (!good || (s && !def)) { cv_fprintf(fp, ",nan,,,,,,\n"); continue; }
                 const double* x = v[s];
                 if (m->kind == CV_MEAS_DIST) cv_fprintf(fp, ",%.9g,%.9g,%.9g,%.9g,,,\n", x[0], x[1], x[2], x[3]);

@@ -111,5 +111,5 @@ void app_rebar_changed(void) {
     if (!G.loaded) return;
     cache_clear();
     G.hist_key[0] = 0;
-    app_set_step(G.step);                  /* decodes again: field, plots */
+    app_step_refresh();                   /* decodes again: field, plots */
 }
