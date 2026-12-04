@@ -671,7 +671,7 @@ static void apply_load(cv_job* j) {
     else if (O.export_kind == 3) app_export_data(false);
     else if (O.export_kind == 4) app_export_data(true);
     else if (O.export_kind == 11) {                /* nothing to draw: done, unless a --shot is wanted too */
-        app_export_pvd();
+        if (app_export_pvd()) app_pvd_finish_now();
         if (!O.shot_path) sapp_request_quit();
     }
     else if (O.export_kind >= 5) {                 /* seq / mp4 / seqsteps / mp4steps / gif / gifsteps */

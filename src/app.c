@@ -435,6 +435,7 @@ static void frame(void) {
     if ((was_busy && !app_busy()) || (was_dlg && !G.dlg_running)) app_wake();     /* a load or dialog finished */
     poll_watch();
     seq_prepare();
+    app_pvd_tick();
     update_title();
     tick_anim();
     tick_flight();
@@ -835,6 +836,8 @@ void app_export_animation(void) {
 }
 
 int app_export_progress(int* done, int* total) {
+    const char* file;
+    if (app_pvd_progress(done, total, &file)) return 2;      /* the ParaView export: increments, not frames */
     int all = G.video ? G.seq_total * G.seq_cycles : G.seq_total;
     if (G.seq_left <= 0 || all <= 0) return 0;
     *done = all - G.seq_left;
@@ -843,6 +846,7 @@ int app_export_progress(int* done, int* total) {
 }
 
 void app_export_cancel(void) {
+    if (app_pvd_running()) { app_pvd_cancel(); return; }
     if (G.seq_left <= 0) return;
     G.seq_left = 0;
     seq_end();
@@ -874,33 +878,6 @@ bool app_export_data(bool vtk) {
     cv_msg_add(&G.msgs, 0, false, G.note);
     if (ok) CV_EXPORTED(path);
     return ok;
-}
-
-/* Every increment as .vtu + a .pvd beside the model (<model>_paraview/, <model>_paraview.pvd): all
-   nodal fields of each, visible elements only. Runs on this thread, one step decoded at a time. */
-bool app_export_pvd(void) {
-    if (!G.loaded) return false;
-    char dir[1024], name[256], full[1100];
-    snprintf(dir, sizeof dir, "%s", G.path);
-    char* sep = strrchr(dir, cv_path_sep());
-    snprintf(name, sizeof name, "%s", sep ? sep + 1 : dir);
-    if (sep) *sep = 0; else snprintf(dir, sizeof dir, ".");
-    char* dot = strrchr(name, '.');
-    if (dot) *dot = 0;
-    size_t k = strlen(name);
-    snprintf(name + k, sizeof name - k, "_paraview");
-    uint64_t bytes = 0;
-    /* one call writes every increment (cv_export_pvd): chunking it per frame would mean splitting the
-       exporter, so it stays blocking and only logs what it is doing first */
-    cv_msg_add(&G.msgs, 0, false, "exporting every increment for ParaView (the window waits until done)...");
-    int n = cv_export_pvd(dir, name, &G.frd, G.vis, &bytes);
-    snprintf(full, sizeof full, "%s%c%s.pvd", dir, cv_path_sep(), name);
-    if (n >= 0) snprintf(G.note, sizeof G.note, "saved %s (%d increments, %.1f MB)", full, n, (double)bytes / 1048576.0);
-    else snprintf(G.note, sizeof G.note, "could not write %s", full);
-    G.note_t = cv_now();
-    cv_msg_add(&G.msgs, 0, false, G.note);
-    if (n >= 0) CV_EXPORTED(full);
-    return n >= 0;
 }
 
 /* "saved <path>" (the status bar's note, a link to the file) or "could not write <path>" */
@@ -1087,6 +1064,7 @@ static void drag_move(float dx, float dy, bool shift) {
 }
 
 static void event(const sapp_event* ev) {
+    if (app_pvd_running() && ui_pvd_event(ev)) return;   /* the progress box alone takes input meanwhile */
     /* any input: a few frames to draw it and let Nuklear settle; a mouse only passing by, fewer of them */
     if (ev->type == SAPP_EVENTTYPE_MOUSE_MOVE && !drag.down && !(ev->modifiers & (SAPP_MODIFIER_LMB | SAPP_MODIFIER_RMB | SAPP_MODIFIER_MMB))) app_wake_hover();
     else app_wake();

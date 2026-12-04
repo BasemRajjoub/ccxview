@@ -463,7 +463,7 @@ void panel_status(struct nk_context* ctx, float s, float row, float width) {
     else snprintf(badge, sizeof badge, "no messages");
     float bw = 120 * s, pw = CV_MIN(360 * s, width * 0.35f);
     int done = 0, total = 0;
-    bool exporting = app_export_progress(&done, &total) != 0;
+    int exporting = app_export_progress(&done, &total);
     bool loading = !G.loaded && app_busy();
     float sw = 14 * s;
     float ub = 150 * s;                    /* the units button */
@@ -481,7 +481,7 @@ void panel_status(struct nk_context* ctx, float s, float row, float width) {
         nk_progress(ctx, &cur, (nk_size)total, NK_FIXED);
         nk_style_pop_style_item(ctx);
         nk_layout_row_push(ctx, midw * 0.35f);
-        snprintf(mid, sizeof mid, "exporting frame %d / %d", done, total);
+        snprintf(mid, sizeof mid, exporting == 2 ? "exporting increment %d / %d" : "exporting frame %d / %d", done, total);
         nk_label(ctx, mid, NK_TEXT_LEFT);
         nk_layout_row_push(ctx, midw * 0.2f - 2 * ctx->style.window.spacing.x);
         if (nk_button_label(ctx, "stop")) app_export_cancel();

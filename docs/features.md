@@ -920,7 +920,7 @@ BE2/BE3).
 ## Export
 
 PNG of the view (quick or rendered, with a transparent or white background when asked), MP4 video or PNG
-sequence of a deformation cycle or of every step, CSV, VTK for ParaView (also every increment at once as .vtu files with a .pvd: the Export tab's "All steps (ParaView)", `--export pvd`; all nodal fields, time per increment, Warp By Vector works on DISP), and a
+sequence of a deformation cycle or of every step, CSV, VTK for ParaView (also every increment at once as .vtu files with a .pvd: the Export tab's "All steps (ParaView)", `--export pvd`; all nodal fields, time per increment, Warp By Vector works on DISP). It runs one increment per frame behind a centred progress box (increment k of n, the file, Cancel or Esc, which deletes what was written; the rest of the window is blocked meanwhile), and a
 view file to reproduce a picture later. All
 available from the command line for scripting ([usage.md](usage.md)).
 

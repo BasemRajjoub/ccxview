@@ -46,6 +46,35 @@ static void test_vtu(void) {
         CHECK(strstr(p, "timestep=\"1\" part=\"0\" file=\"t_vtu/t_vtu_0002.vtu\"") != NULL);
         free(p);
     }
+    /* begin + step x n + finish: the same files as the loop above */
+    {
+        char* whole = t_export_slurp("build/t_vtu.pvd");
+        char* v2 = t_export_slurp("build/t_vtu/t_vtu_0002.vtu");
+        cv_pvd st;
+        CHECK(cv_pvd_begin(&st, "build", "t_vtu_s", &f));
+        CHECK_EQ(st.total, 2);
+        CHECK(cv_pvd_step(&st, &f, NULL));
+        CHECK_EQ(st.done, 1);
+        CHECK(cv_pvd_step(&st, &f, NULL));
+        CHECK(!cv_pvd_step(&st, &f, NULL));              /* nothing left */
+        CHECK_EQ(st.bytes, bytes);
+        CHECK_EQ(cv_pvd_finish(&st), 2);
+        char* sp = t_export_slurp("build/t_vtu_s.pvd");
+        char* s2 = t_export_slurp("build/t_vtu_s/t_vtu_s_0002.vtu");
+        CHECK(whole && sp && v2 && s2);
+        if (whole && sp) {                                /* the names differ, so compare after the name */
+            CHECK(strstr(sp, "timestep=\"0.5\" part=\"0\" file=\"t_vtu_s/t_vtu_s_0001.vtu\"") != NULL);
+            CHECK(strstr(sp, "timestep=\"1\" part=\"0\" file=\"t_vtu_s/t_vtu_s_0002.vtu\"") != NULL);
+        }
+        CHECK(v2 && s2 && strcmp(v2, s2) == 0);
+        /* abort: the increments written go */
+        CHECK(cv_pvd_begin(&st, "build", "t_vtu_a", &f));
+        CHECK(cv_pvd_step(&st, &f, NULL));
+        cv_pvd_abort(&st);
+        CHECK_EQ(cv_file_size("build/t_vtu_a/t_vtu_a_0001.vtu"), 0);
+        CHECK_EQ(cv_file_size("build/t_vtu_a.pvd"), 0);
+        free(whole); free(sp); free(v2); free(s2);
+    }
     /* the appended block starts after "_", each array a UInt64 byte count then its data */
     char* b = t_export_slurp("build/t_vtu/t_vtu_0002.vtu");
     CHECK(b != NULL);

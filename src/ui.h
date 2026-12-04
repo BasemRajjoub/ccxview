@@ -6,6 +6,7 @@
 #include <stdbool.h>
 
 struct nk_context;
+struct sapp_event;
 
 void  ui_init(void);
 void  ui_frame(struct nk_context* ctx, int fb_w, int fb_h);  /* also sets G.vp_* */
@@ -43,6 +44,7 @@ void  ui_fpick_open(const char* q);     /* --field-picker: its list open, q type
 void  ui_fpick_escape(void);            /* ui_fpick.c: Esc closes the field picker's list */
 /* a panel under the mouse keeps the event from the 3D view (legend and hint
    never do; the axes gizmo lets the wheel through) */
+bool  ui_pvd_event(const struct sapp_event* ev);   /* ui_pvd.c: during the ParaView export the box takes every event */
 bool  ui_mouse_captured(struct nk_context* ctx, bool wheel);
 /* a text or number field is being edited: keys are typing, not shortcuts */
 bool  ui_text_focus(struct nk_context* ctx);
