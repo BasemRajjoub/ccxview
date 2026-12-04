@@ -178,7 +178,7 @@ bool app_lin_mb(double m[6], double b[6]) {
     if (!G.lin_n || !cv_linearize(G.lin_s, G.lin_n, G.lin_t, m, b)) return false;
     if (!G.lin_asme) return true;
     float d[3] = { G.lin_p[1][0] - G.lin_p[0][0], G.lin_p[1][1] - G.lin_p[0][1], G.lin_p[1][2] - G.lin_p[0][2] };
-    if (G.csys > 0) {                        /* the samples are in cylindrical components: the line's direction too, at its middle */
+    if (G.csys > 0) {                        /* the samples are in cylindrical/spherical components: the line's direction too, at its middle */
         float mid[3], Q[3][3], l[3];
         for (int k = 0; k < 3; k++) mid[k] = 0.5f * (G.lin_p[0][k] + G.lin_p[1][k]);
         cv_cyl_basis(mid, G.csys_o, G.csys - 1, Q);

@@ -58,7 +58,7 @@ bool  cv_cyl_applies(const cv_field_desc* d);
 /* Values vals[node*ncomp + c] turned in place into the local system at each node. */
 void  cv_cyl_values(const cv_field_desc* d, const float* xyz, uint32_t n, int axis, const float o[3], float* vals);
 /* Component name in the local system: D1 -> Dr, SXY -> Srt, SZX -> Sar. */
-void  cv_cyl_comp_name(const cv_field_desc* d, int c, char out[12]);
+void  cv_cyl_comp_name(const cv_field_desc* d, int c, int axis, char out[12]);
 
 /* Principal values (largest first) and their unit directions vec[k] of a
    symmetric tensor, by Jacobi rotations. false for NaN input. */

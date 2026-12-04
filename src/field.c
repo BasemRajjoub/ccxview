@@ -34,8 +34,18 @@ int cv_tensor_order(const cv_field_desc* d) { return tensor_order(d); }
 
 void cv_cyl_basis(const float p[3], const float o[3], int axis, float Q[3][3]) {
     double A[3] = { 0, 0, 0 }, d[3], r[3];
-    A[axis] = 1;
     for (int k = 0; k < 3; k++) d[k] = (double)p[k] - o[k];
+    if (axis == 3) {                              /* spherical about o: r radial, t polar from +Z, p azimuth */
+        double l = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), h = sqrt(d[0] * d[0] + d[1] * d[1]);
+        if (!(l > 1e-12)) { d[0] = d[1] = 0; d[2] = l = 1; h = 0; }   /* at o: as on the +Z axis */
+        for (int k = 0; k < 3; k++) r[k] = d[k] / l;
+        double e[3] = { 0, 1, 0 };                /* phi = Z x r, or Y on the Z axis */
+        if (h > 1e-12 * l) { e[0] = -d[1] / h; e[1] = d[0] / h; }
+        double t[3] = { e[1] * r[2] - e[2] * r[1], e[2] * r[0] - e[0] * r[2], e[0] * r[1] - e[1] * r[0] };
+        for (int k = 0; k < 3; k++) { Q[0][k] = (float)r[k]; Q[1][k] = (float)t[k]; Q[2][k] = (float)e[k]; }
+        return;
+    }
+    A[axis] = 1;
     double da = d[axis];
     for (int k = 0; k < 3; k++) r[k] = d[k] - da * A[k];
     double l = sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
@@ -129,15 +139,16 @@ void cv_cyl_values(const cv_field_desc* d, const float* xyz, uint32_t n, int axi
     }
 }
 
-void cv_cyl_comp_name(const cv_field_desc* d, int c, char out[12]) {
+void cv_cyl_comp_name(const cv_field_desc* d, int c, int axis, char out[12]) {
+    const char* L = axis == 3 ? "rtp" : "rta";
     const char* s = d->comp[c];
     int k = (int)strlen(s);
     if (d->ncomp == 3 && k >= 1) {
-        snprintf(out, 12, "%.*s%c", k - 1, s, "rta"[c]);
+        snprintf(out, 12, "%.*s%c", k - 1, s, L[c]);
     } else if (tensor_order(d) && k >= 2) {
         char a = (char)tolower((unsigned char)s[k - 2]), b = (char)tolower((unsigned char)s[k - 1]);
-        a = a == 'x' ? 'r' : a == 'y' ? 't' : 'a';
-        b = b == 'x' ? 'r' : b == 'y' ? 't' : 'a';
+        a = a == 'x' ? L[0] : a == 'y' ? L[1] : L[2];
+        b = b == 'x' ? L[0] : b == 'y' ? L[1] : L[2];
         snprintf(out, 12, "%.*s%c%c", k - 2, s, a, b);
     } else {
         snprintf(out, 12, "%s", s);

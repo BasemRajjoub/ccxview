@@ -560,8 +560,27 @@ static void test_field_math(void) {
         CHECK_NEAR(tt[4], -6, 1e-5);                       /* Sta = -SZX */
         CHECK_NEAR(tt[5], 5, 1e-5);                        /* Sar = SYZ */
         char nm[12];
-        cv_cyl_comp_name(&dt, 5, nm); CHECK(!strcmp(nm, "Sar"));
-        cv_cyl_comp_name(&dv, 1, nm); CHECK(!strcmp(nm, "Dt"));
+        cv_cyl_comp_name(&dt, 5, 2, nm); CHECK(!strcmp(nm, "Sar"));
+        cv_cyl_comp_name(&dv, 1, 2, nm); CHECK(!strcmp(nm, "Dt"));
+        cv_cyl_comp_name(&dv, 2, 3, nm); CHECK(!strcmp(nm, "Dp"));
+        /* spherical: a radial field is all r, on the Z axis and at the centre too */
+        float P[5][3] = { { 1, 2, 3 }, { -2, 1, -1 }, { 0, 0, 4 }, { 0, 0, -2 }, { 0, 0, 0 } };
+        for (int i = 0; i < 4; i++) {
+            float w[3] = { 2 * P[i][0], 2 * P[i][1], 2 * P[i][2] };
+            cv_cyl_values(&dv, P[i], 1, 3, o, w);
+            float m = 2 * sqrtf(P[i][0] * P[i][0] + P[i][1] * P[i][1] + P[i][2] * P[i][2]);
+            CHECK_NEAR(w[0], m, 1e-5); CHECK_NEAR(w[1], 0, 1e-5); CHECK_NEAR(w[2], 0, 1e-5);
+        }
+        float w0[3] = { 1, 2, 3 };
+        cv_cyl_values(&dv, P[4], 1, 3, o, w0);
+        CHECK(isfinite(w0[0]) && isfinite(w0[1]) && isfinite(w0[2]));
+        float sp[6] = { 5, 5, 5, 0, 0, 0 };               /* hydrostatic stays so */
+        cv_cyl_values(&dt, P[0], 1, 3, o, sp);
+        CHECK_NEAR(sp[0], 5, 1e-5); CHECK_NEAR(sp[1], 5, 1e-5); CHECK_NEAR(sp[2], 5, 1e-5); CHECK_NEAR(sp[3], 0, 1e-5);
+        float wz[3] = { 0, 0, 1 };
+        float eq[3] = { 3, 0, 0 };
+        cv_cyl_values(&dv, eq, 1, 3, o, wz);              /* +Z at the equator is -theta */
+        CHECK_NEAR(wz[0], 0, 1e-6); CHECK_NEAR(wz[1], -1, 1e-6); CHECK_NEAR(wz[2], 0, 1e-6);
     }
     {   /* linearization: s = 3 + 5x is all membrane + bending; s = x^2 on t = 2 */
         float ls[41 * 6];

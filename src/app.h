@@ -560,8 +560,8 @@ typedef struct {
     int       units;                 /* CV_SYS_*: the unit system the model was built in (0: not set) */
     int       unit_in[CV_Q_N];       /* each quantity in the file: unit index (units.h), -1 the system's */
     int       unit_show[CV_Q_N];     /* each quantity shown in: unit index, -1 as input */
-    int       csys;                  /* results in: 0 global, 1..3 cylindrical about X, Y, Z */
-    float     csys_o[3];             /* ... through this point */
+    int       csys;                  /* results in: 0 global, 1..3 cylindrical about X, Y, Z, 4 spherical */
+    float     csys_o[3];             /* ... through this point (the centre when spherical) */
     bool      legend_edit;           /* the legend settings window is open */
     cv_anchor legend_pos, gizmo_pos;  /* dragged to: view corner + gap (unset: top-right, bottom-left) */
     /* title block: "Label: value" lines in a corner of the view (app_title.c, ui_title.c) */
