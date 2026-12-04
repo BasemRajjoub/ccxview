@@ -26,7 +26,7 @@ static const int kVtkType[] = { 0, 12, 13, 10, 25, 26, 24, 5, 22, 9, 23, 3, 21 }
 /* hex20 and wedge15 keep the .frd node in one place; only these two swap two
    quadruples/triples of mid-edge nodes against VTK's order (see gauss.h). Returns
    the .frd (== f->conn) position that belongs at VTK connectivity slot `i`. */
-static int vtk_src_pos(int etype, int nn, int i) {
+int cv_vtk_src_pos(int etype, int nn, int i) {
     if (etype == 4 && nn == 20) {
         if (i >= 12 && i < 16) return i + 4;   /* vtk top mid <- frd top mid (17-20) */
         if (i >= 16 && i < 20) return i - 4;   /* vtk vertical <- frd vertical (13-16) */
@@ -36,6 +36,10 @@ static int vtk_src_pos(int etype, int nn, int i) {
         if (i >= 12 && i < 15) return i - 3;   /* vtk vertical <- frd vertical (10-12) */
     }
     return i;
+}
+
+int cv_vtk_cell_type(int etype) {
+    return etype >= 0 && etype < (int)CV_COUNT(kVtkType) ? kVtkType[etype] : 0;
 }
 
 /* A float printed as "nan" rather than whatever the platform's printf spells it. */
@@ -122,7 +126,7 @@ bool cv_export_vtk(const char* path, const cv_frd* f, const float* disp, const f
         cv_fprintf(o, "%d", nn);
         uint32_t base = f->eoff[e];
         for (int i = 0; i < nn; i++)
-            cv_fprintf(o, " %u", f->conn[base + (uint32_t)vtk_src_pos(t, nn, i)]);
+            cv_fprintf(o, " %u", f->conn[base + (uint32_t)cv_vtk_src_pos(t, nn, i)]);
         fputc('\n', o);
     }
 

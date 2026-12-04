@@ -131,6 +131,7 @@ static void x_png(void) { app_export_png(); }
 static void x_anim(void) { app_export_animation(); }
 static void x_csv(void) { app_export_data(false); }
 static void x_vtk(void) { app_export_data(true); }
+static void x_pvd(void) { app_export_pvd(); }
 static void x_report(void) { app_export_report(NULL, false); }
 static void x_report_pdf(void) { app_export_report(NULL, true); }
 static void x_report_builder(void) { G.show_report = !G.show_report; }
@@ -399,6 +400,7 @@ const cv_cmd cv_cmds[] = {
     ACT("export_animation", "Export animation", "video mp4 gif movie record frames", "Export the animation as set above", x_anim, EXP("Animation")),
     ACT("export_csv", "Export CSV nodes", "data table spreadsheet excel values", "id, x, y, z, displacement and the field per node, visible elements only", x_csv, EXP("Data")),
     ACT("export_vtk", "Export VTK mesh", "paraview data mesh", "Legacy VTK unstructured grid with the field, for ParaView", x_vtk, EXP("Data")),
+    ACT("export_pvd", "Export all steps for ParaView", "paraview pvd vtu time series increments animation warp", "Every increment as a .vtu with all its nodal fields, and a .pvd that gives each its time, in <model>_paraview", x_pvd, EXP("Data")),
     ACT("export_report", "Export report", "markdown summary model definition document", "The model definition as a Markdown report to <model>_report.md", x_report, EXP("Data")),
     ACT("export_report_pdf", "Export report as PDF", "pdf print summary model definition document", "The model definition as a PDF report to <model>_report.pdf", x_report_pdf, EXP("Data")),
     ACT("report_builder", "Report builder", "report pdf markdown pictures views isometric contents choose document", "Pick the report's parts and pictures of the view (isometric, front, top, right), then create it as PDF or Markdown", x_report_builder, EXP("Data")),

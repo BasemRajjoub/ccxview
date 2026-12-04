@@ -677,6 +677,7 @@ void app_report_build(void);                    /* G.rep_*: the pictures over th
 bool app_report_busy(void);                     /* taking them: the builder window stays out of the view */
 void app_report_tick(void);                     /* each frame, after drawing */
 bool app_export_report(const char* path, bool pdf);   /* the model summary as Markdown or PDF: path (.pdf: PDF), or <model>_report.md / .pdf beside the model when NULL */
+bool app_export_pvd(void);               /* every increment as .vtu + a .pvd beside the model, for ParaView */
 bool app_export_data(bool vtk);          /* nodes + field as CSV, or mesh + field as VTK, beside the model */
 bool app_project(v3 p, float* sx, float* sy);   /* world -> window pixels; false when behind the eye */
 /* app_select.c -- the selection: elements G.sel and nodes G.seln. Every change goes

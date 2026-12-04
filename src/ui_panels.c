@@ -744,11 +744,13 @@ void section_export(struct nk_context* ctx, float s, float row) {
 
     /* data and the view state */
     uik_group(ctx, "Data");
-    static const char* const dl[2] = { "CSV nodes", "VTK mesh" };
-    static const char* const dt[2] = { "id, x, y, z, displacement and the field per node, visible elements only",
-                                       "Legacy VTK unstructured grid with the field, for ParaView" };
-    int hit = uik_buttons(ctx, NULL, 2, dl, dt);
-    if (hit >= 0) app_export_data(hit == 1);
+    static const char* const dl[3] = { "CSV nodes", "VTK mesh", "All steps (ParaView)" };
+    static const char* const dt[3] = { "id, x, y, z, displacement and the field per node, visible elements only",
+                                       "Legacy VTK unstructured grid with the field, for ParaView",
+                                       "Every increment as a .vtu with all its nodal fields, and a .pvd that gives each its time: <model>_paraview.pvd (time series and Warp By Vector in ParaView)" };
+    int hit = uik_buttons(ctx, NULL, 3, dl, dt);
+    if (hit == 2) app_export_pvd();
+    else if (hit >= 0) app_export_data(hit == 1);
     static const char* const rl[3] = { "Report .md", "Report .pdf", "Builder..." };
     static const char* const rt[3] = { "The model definition as a Markdown report (mesh, materials, sections, loads, constraints, steps) to <model>_report.md",
                                        "The same report as a PDF, to <model>_report.pdf",

@@ -36,6 +36,7 @@ ccxview --check-cmds                        # check the feature table behind the
 ccxview model.frd --report model_report.md  # model summary (mesh, materials, sections, loads, constraints, steps) as Markdown, then quit
 ccxview model.frd --report model_report.pdf # the same as a PDF (A4)
 ccxview model.frd --export gif              # the same as an animated GIF (also gifsteps): bigger than MP4 for most
+ccxview model.frd --export pvd              # every increment as .vtu + <model>_paraview.pvd, for ParaView
                                             #   models, useful for slides and chats; 256 fixed colours
 ccxview model.frd --field DISP --vectors    # displacement arrows
 ccxview model.frd --gp                      # Gauss points

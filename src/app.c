@@ -10,6 +10,7 @@
 #include "web.h"
 #include "log.h"
 #include "export.h"
+#include "export_vtu.h"
 #include "video.h"
 #include "gif.h"
 #include "ui.h"
@@ -861,6 +862,30 @@ bool app_export_data(bool vtk) {
     return ok;
 }
 
+/* Every increment as .vtu + a .pvd beside the model (<model>_paraview/, <model>_paraview.pvd): all
+   nodal fields of each, visible elements only. Runs on this thread, one step decoded at a time. */
+bool app_export_pvd(void) {
+    if (!G.loaded) return false;
+    char dir[1024], name[256], full[1100];
+    snprintf(dir, sizeof dir, "%s", G.path);
+    char* sep = strrchr(dir, cv_path_sep());
+    snprintf(name, sizeof name, "%s", sep ? sep + 1 : dir);
+    if (sep) *sep = 0; else snprintf(dir, sizeof dir, ".");
+    char* dot = strrchr(name, '.');
+    if (dot) *dot = 0;
+    size_t k = strlen(name);
+    snprintf(name + k, sizeof name - k, "_paraview");
+    uint64_t bytes = 0;
+    int n = cv_export_pvd(dir, name, &G.frd, G.vis, &bytes);
+    snprintf(full, sizeof full, "%s%c%s.pvd", dir, cv_path_sep(), name);
+    if (n >= 0) snprintf(G.note, sizeof G.note, "saved %s (%d increments, %.1f MB)", full, n, (double)bytes / 1048576.0);
+    else snprintf(G.note, sizeof G.note, "could not write %s", full);
+    G.note_t = cv_now();
+    cv_msg_add(&G.msgs, 0, false, G.note);
+    if (n >= 0) CV_EXPORTED(full);
+    return n >= 0;
+}
+
 /* "saved <path>" (the status bar's note, a link to the file) or "could not write <path>" */
 static void saved_note(const char* path, bool ok) {
     snprintf(G.note, sizeof G.note, ok ? "saved %s" : "could not write %s", path);
@@ -1481,7 +1506,7 @@ sapp_desc sokol_main(int argc, char* argv[]) {
         else if (!strcmp(argv[i], "--export")) {
             const char* k = i + 1 < argc ? argv[i + 1] : "";
             O.export_kind = !strcmp(k, "csv") ? 3 : !strcmp(k, "vtk") ? 4 : !strcmp(k, "seq") ? 5 : !strcmp(k, "mp4") ? 6
-                          : !strcmp(k, "seqsteps") ? 7 : !strcmp(k, "mp4steps") ? 8 : !strcmp(k, "gif") ? 9 : !strcmp(k, "gifsteps") ? 10 : 1;
+                          : !strcmp(k, "seqsteps") ? 7 : !strcmp(k, "mp4steps") ? 8 : !strcmp(k, "gif") ? 9 : !strcmp(k, "gifsteps") ? 10 : !strcmp(k, "pvd") ? 11 : 1;
             if (O.export_kind != 1 || !strcmp(k, "png")) i++;
         }
         else if (!strcmp(argv[i], "--opt") && i + 1 < argc && O.nopts < 32) O.opts[O.nopts++] = argv[++i];

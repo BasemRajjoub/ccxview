@@ -702,6 +702,17 @@ static bool pic_saved(struct nk_context* ctx) {
     if (!ok) fprintf(stderr, "export picture: note '%s', legend %d axes %d bg %d\n", G.note, G.hide_legend, G.hide_axes, G.bg_mode);
     return ok;
 }
+static bool pvd_saved(struct nk_context* ctx) {
+    (void)ctx;
+    const char* p = strstr(G.note, "saved ");
+    const char* e = p ? strstr(p, ".pvd") : NULL;
+    char path[1100];
+    if (e) snprintf(path, sizeof path, "%.*s", (int)(e + 4 - (p + 6)), p + 6);
+    bool ok = e && cv_file_size(path) > 100;
+    if (!ok) fprintf(stderr, "export pvd: note '%s'\n", G.note);
+    return ok;
+}
+static void note_clear(struct nk_context* ctx) { (void)ctx; G.note[0] = 0; }
 static void pic_rendered(struct nk_context* ctx) { (void)ctx; G.pic_quality = 1; G.render_samples = 16; G.note[0] = 0; }
 static bool pic_rendering(struct nk_context* ctx) { (void)ctx; return app_picture_busy() && app_render_active() && G.hide_legend && G.hide_axes; }
 static void pic_end(struct nk_context* ctx) {
@@ -2122,6 +2133,9 @@ static const step script[] = {
     DO(pic_rendered), WAIT(3), AT_TIP("Export picture", "Take the picture"), CLICK, WAIT(6), EXPECT(pic_rendering, "Rendered: the samples, the overlays left out meanwhile"),
     WAIT(60), EXPECT(pic_saved, "its average saved, the view put back"),
     DO(pic_end), DO(sections_open), WAIT(2), PANELS_ANSWER,
+    CASE("export: the All steps (ParaView) button writes the .pvd and a .vtu per increment"),
+    DO(close_all), DO(note_clear), AT_TIP(NULL, "Export: pictures"), CLICK, WAIT(3), AT_TIP(NULL, "Every increment as a .vtu"), CLICK, WAIT(10),
+    EXPECT(pvd_saved, "the .pvd saved beside the model"), PANELS_ANSWER,
     CASE("inspect: the pick boxes: a face ticked and clicked, then the same click's edge with the node, the element alone, back"),
     DO(close_all), DO(fit_view), WAIT(2), AT_TIP("Inspector", "A click picks a face"), CLICK, WAIT(2), AT_MODEL, CLICK, WAIT(3),
     EXPECT(face_picked, "a face: its nodes, the status bar"),
