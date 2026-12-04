@@ -9,6 +9,7 @@
    field, sets, paths, kept lines) is in its <model>.ccxview instead (app_sidecar.c). */
 #include <stdarg.h>
 #include <math.h>
+#include <strings.h>
 #include "app_int.h"
 #include "web.h"
 #include "cfg.h"
@@ -329,7 +330,15 @@ bool settings_apply(const char* kv) {
         G.cel_by = b;
         return true;
     }
-    if (!strcmp(key, "fields_open")) {        /* a subgroup of Fields (CONTACT, STRESS ...) opened and scrolled to */
+    if (!strcmp(key, "gizmo_style")) {        /* by name too: axes, cube, both (axes + cube), balls, off */
+        static const char* const nm[CV_GIZMO_N] = { "axes", "cube", "both", "balls", "off" };
+        for (int i = 0; i < CV_GIZMO_N; i++) if (!strcasecmp(val, nm[i])) { G.gizmo_style = i; return true; }
+    }
+    if (!strcmp(key, "gizmo_menu")) {         /* the gizmo's right-click menu open (screenshots, tests) */
+        G.gizmo_menu = parse_bool(val); G.gizmo_menu_x = 380; G.gizmo_menu_y = 300;
+        return true;
+    }
+    if (!strcmp(key, "fields_open")) {      /* a subgroup of Fields (CONTACT, STRESS ...) opened and scrolled to */
         snprintf(G.fields_open, sizeof G.fields_open, "%s", val);
         G.tree[CV_TREE_FIELDS] = 1;
         return true;

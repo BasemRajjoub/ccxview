@@ -910,22 +910,26 @@ void app_probe_keep(float px, float py) { probe_px(px, py, true); }
 
 bool app_gizmo_on(void) { return G.loaded && !G.hide_axes && G.gizmo_style != CV_GIZMO_OFF; }
 
-/* an arrow beside the cube: turn 90 degrees about the screen's vertical or roll about the
-   line of sight (viewcube.h). Done on the free orientation; a turntable takes its angles back
-   after a turn (a roll switches the free rotation on, as cam_roll does) */
+/* an arrow beside the cube: turn 90 degrees or roll about the line of sight (viewcube.h).
+   A turntable turns about the model's up axis, keeping its tilt (the way it is dragged);
+   the free orientation about the screen's vertical. A roll switches the free rotation on,
+   as cam_roll does. */
 void app_view_arrow(int kind) {
     if (!G.loaded) return;
+    bool roll = kind == CV_VC_ROLL_CW || kind == CV_VC_ROLL_CCW;
+    app_view_push();
+    G.orbit_pivot_on = false;
+    if (!roll && !G.orbit_free) {
+        cam_turn(cam_up_axis(), kind == CV_VC_TURN_L ? 1.57079633f : -1.57079633f, G.cam.target);
+        return;
+    }
     v3 eye, fwd, right, up;
     cam_basis(&G.cam, &eye, &fwd, &right, &up);
     float e[3] = { -fwd.x, -fwd.y, -fwd.z }, u[3] = { up.x, up.y, up.z }, e2[3], u2[3];
     cv_vc_arrow(kind, e, u, e2, u2);
-    bool tt = !G.orbit_free, roll = kind == CV_VC_ROLL_CW || kind == CV_VC_ROLL_CCW;
-    app_view_push();
-    if (tt) app_set_orbit_free(true);
+    if (!G.orbit_free) app_set_orbit_free(true);
     G.cam.fdir = v3_norm(v3_make(e2[0], e2[1], e2[2]));
     G.cam.fup = v3_norm(v3_make(u2[0], u2[1], u2[2]));
-    G.orbit_pivot_on = false;
-    if (tt && !roll) app_set_orbit_free(false);
 }
 
 /* the current camera as the model's home (kept in its sidecar) */

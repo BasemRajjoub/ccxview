@@ -634,10 +634,19 @@ static struct nk_window* window_at(struct nk_context* ctx, float x, float y) {
     return top;
 }
 
+/* the window on top at (x, y), for the other overlays' presses */
+struct nk_window* uii_window_at(struct nk_context* ctx, float x, float y) { return window_at(ctx, x, y); }
+
 /* at: where the overlay is this frame; keep_right: a strip on its right that
    is not a handle (the group legend's scrollbar) */
 void overlay_drag(struct nk_context* ctx, ov_drag* d, const char* name, cv_box at, float keep_right,
                   cv_anchor* pos, float s) {
+    overlay_drag_h(ctx, d, name, at, at, keep_right, pos, s);
+}
+
+/* the same, a press starts the move only inside handle (a grip, or all of at) */
+void overlay_drag_h(struct nk_context* ctx, ov_drag* d, const char* name, cv_box at, cv_box handle, float keep_right,
+                    cv_anchor* pos, float s) {
     const struct nk_input* in = &ctx->input;
     const struct nk_mouse_button* lb = &in->mouse.buttons[NK_BUTTON_LEFT];
     float mx = in->mouse.pos.x, my = in->mouse.pos.y;
@@ -645,7 +654,7 @@ void overlay_drag(struct nk_context* ctx, ov_drag* d, const char* name, cv_box a
     if (!d->down && lb->down && lb->clicked) {
         float cx = lb->clicked_pos.x, cy = lb->clicked_pos.y;
         struct nk_window* w = window_at(ctx, cx, cy);
-        if (w && !strcmp(w->name_string, name) && cx >= at.x && cy >= at.y && cx < at.x + at.w - keep_right && cy < at.y + at.h) {
+        if (w && !strcmp(w->name_string, name) && cx >= handle.x && cy >= handle.y && cx < handle.x + handle.w - keep_right && cy < handle.y + handle.h) {
             d->down = true; d->moving = false;
             d->px = cx; d->py = cy; d->ox = cx - at.x; d->oy = cy - at.y;
         }
@@ -656,16 +665,7 @@ void overlay_drag(struct nk_context* ctx, ov_drag* d, const char* name, cv_box a
     if (d->moving) *pos = cv_anchor_from_box((cv_box){ mx - d->ox, my - d->oy, at.w, at.h }, view_box(), s);
 }
 
-static ov_drag legend_drag, gizmo_drag;
-
-/* the gizmo's box this frame; by default bottom-left, as in ParaView, out of the legend's way */
-#define GIZMO_PX 90                      /* the gizmo's square, before UI scale */
-
-static cv_box gizmo_box(float s) {
-    cv_anchor a = G.gizmo_pos.set ? G.gizmo_pos : (cv_anchor){ true, CV_BL, 12, 12 };
-    float px = (G.view_cube ? 1.35f : 1.f) * GIZMO_PX * s;      /* the cube's names need room */
-    return cv_anchor_place(a, view_box(), px, px, s);
-}
+static ov_drag legend_drag;
 
 /* ---- legend: the field's colour bar or the group list, in a corner of the view */
 void window_legend(struct nk_context* ctx, float s, float row) {
@@ -693,7 +693,7 @@ void window_legend(struct nk_context* ctx, float s, float row) {
             if (G.legend_pos.set) la = G.legend_pos;
             cv_box lb = cv_anchor_place(la, view_box(), lw, lh, s);
             /* a small screen: shorter, rather than over the gizmo; the gizmo never moves */
-            if (!G.hide_axes) lb = cv_legend_fit(lb, gizmo_box(s), 10 * s, 160 * s);
+            if (app_gizmo_on()) lb = cv_legend_fit(lb, uii_gizmo_box(s), 10 * s, 160 * s);
             cv_box tb;
             if (title_box(&tb)) lb = cv_legend_fit(lb, tb, 10 * s, 160 * s);   /* the title block does not move either */
             lh = lb.h;
@@ -726,95 +726,4 @@ void window_legend(struct nk_context* ctx, float s, float row) {
             nk_style_pop_style_item(ctx);
         }
     }
-}
-
-/* ---- gizmo: the view cube (G.view_cube) or the axes (bottom-left of the view, or where it was dragged) ---------------
-   World X/Y/Z projected with the camera's rotation only, so it turns with the
-   view. Far axes are drawn first. Clicking a tip looks from that direction;
-   clicking the centre returns to the iso view. */
-void window_axes(struct nk_context* ctx, float s) {
-    if (!G.loaded || G.hide_axes) return;
-    float size = gizmo_box(s).w, r = size * 0.33f, tip_r = 9 * s;
-    overlay_drag(ctx, &gizmo_drag, "axes", gizmo_box(s), 0, &G.gizmo_pos, s);
-    cv_box gb = gizmo_box(s);
-    struct nk_rect wr = nk_rect(gb.x, gb.y, gb.w, gb.h);
-    bool dragging = gizmo_drag.moving || gizmo_drag.dropped;    /* a drag that ends on a tip is no click */
-    nk_style_push_style_item(ctx, &ctx->style.window.fixed_background, nk_style_item_color(nk_rgba(0, 0, 0, 0)));
-    nk_style_push_float(ctx, &ctx->style.window.border, 0);
-    if (begin_background(ctx, "axes", wr, NK_WINDOW_NO_SCROLLBAR)) {
-        nk_window_set_bounds(ctx, "axes", wr);
-        struct nk_command_buffer* cv = nk_window_get_canvas(ctx);
-        nk_push_scissor(cv, wr);                  /* the whole box, not the padded content region */
-        if (G.view_cube) {                        /* the cube in place of the triad */
-            int reg = viewcube_draw(ctx, cv, wr, s, dragging);
-            if (reg >= 0) {
-                float d[3];
-                cv_vc_region_dir(reg, d);
-                app_view_push();
-                app_view_dir(v3_make(d[0], d[1], d[2]));
-            }
-            nk_end(ctx);
-            nk_style_pop_float(ctx);
-            nk_style_pop_style_item(ctx);
-            return;
-        }
-        const struct nk_user_font* font = ctx->style.font;
-        const struct nk_input* in = &ctx->input;
-        v3 eye, fwd, right, up;
-        cam_basis(&G.cam, &eye, &fwd, &right, &up);
-        float cx = wr.x + size * 0.5f, cy = wr.y + tip_r + r + 1 * s;   /* a tip straight up still fits */
-
-        typedef struct { float x, y, depth; int axis; bool neg; } tip_t;
-        tip_t tips[6];
-        static const struct nk_color col[3] = { {230, 80, 80, 255}, {110, 200, 90, 255}, {80, 140, 240, 255} };
-        static const char* names[3] = { "X", "Y", "Z" };
-        static const int view_pos[3] = { CV_VIEW_PX, CV_VIEW_PY, CV_VIEW_PZ };
-        static const int view_neg[3] = { CV_VIEW_NX, CV_VIEW_NY, CV_VIEW_NZ };
-        for (int a = 0; a < 3; a++) {
-            v3 e = v3_make(a == 0, a == 1, a == 2);
-            float sx = v3_dot(e, right), sy = -v3_dot(e, up), d = v3_dot(e, fwd);
-            tips[2 * a]     = (tip_t){ cx + sx * r, cy + sy * r, d, a, false };
-            tips[2 * a + 1] = (tip_t){ cx - sx * r, cy - sy * r, -d, a, true };
-        }
-        /* painter's order: largest depth (furthest along the view direction) first */
-        for (int i = 1; i < 6; i++)
-            for (int j = i; j > 0 && tips[j].depth > tips[j - 1].depth; j--) {
-                tip_t t = tips[j]; tips[j] = tips[j - 1]; tips[j - 1] = t;
-            }
-        int clicked_view = -1;
-        for (int i = 0; i < 6; i++) {
-            const tip_t* t = &tips[i];
-            struct nk_color c = col[t->axis];
-            struct nk_rect hit = nk_rect(t->x - tip_r, t->y - tip_r, 2 * tip_r, 2 * tip_r);
-            bool hover = nk_input_is_mouse_hovering_rect(in, hit);
-            if (t->neg) {
-                struct nk_color f = nk_rgba(c.r, c.g, c.b, hover ? 200 : 90);
-                nk_fill_circle(cv, nk_rect(t->x - tip_r * 0.6f, t->y - tip_r * 0.6f, tip_r * 1.2f, tip_r * 1.2f), f);
-            } else {
-                nk_stroke_line(cv, cx, cy, t->x, t->y, 2.5f * s, c);
-                nk_fill_circle(cv, hit, hover ? nk_rgb(255, 255, 255) : c);
-                float tw = font->width(font->userdata, font->height, names[t->axis], 1);
-                nk_draw_text(cv, nk_rect(t->x - tw * 0.5f, t->y - font->height * 0.5f, tw + 1, font->height),
-                             names[t->axis], 1, font, nk_rgba(0, 0, 0, 0), nk_rgb(20, 20, 20));
-            }
-            if (!dragging && nk_input_is_mouse_click_in_rect(in, NK_BUTTON_LEFT, hit))
-                clicked_view = t->neg ? view_neg[t->axis] : view_pos[t->axis];
-        }
-        struct nk_rect centre = nk_rect(cx - 5 * s, cy - 5 * s, 10 * s, 10 * s);
-        nk_fill_circle(cv, centre, uii_on_bg());
-        if (!dragging && clicked_view < 0 && nk_input_is_mouse_click_in_rect(in, NK_BUTTON_LEFT, centre)) clicked_view = CV_VIEW_ISO;
-        const char* proj = G.cam.ortho ? "ortho" : "persp";
-        float pw = font->width(font->userdata, font->height, proj, (int)strlen(proj));
-        ink_text(cv, font, cx - pw * 0.5f, wr.y + size - font->height - 2 * s, pw + 1, proj, uii_on_bg());
-        if (clicked_view >= 0) {
-            float d = G.cam.dist;                      /* snap the direction, keep the zoom */
-            v3 t = G.cam.target;
-            app_view(clicked_view);
-            G.cam.dist = d;
-            G.cam.target = t;
-        }
-    }
-    nk_end(ctx);
-    nk_style_pop_float(ctx);
-    nk_style_pop_style_item(ctx);
 }

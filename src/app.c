@@ -7,6 +7,7 @@
 #include "failure.h"
 #include "gpu.h"
 #include "render_bg.h"
+#include "render_vcube.h"
 #include "web.h"
 #include "log.h"
 #include "export.h"
@@ -694,6 +695,7 @@ static void frame(void) {
         sg_apply_scissor_rect(0, 0, sapp_width(), sapp_height(), true);
     }
     if (rend) { sg_end_pass(); app_render_present(&sp); }
+    cv_vcube_draw(sapp_width(), sapp_height());   /* the gizmo's cube: under the UI that draws next */
     snk_render(sapp_width(), sapp_height());
     sg_end_pass();
     app_picture_tick();                  /* the Export picture: its settings a few frames, then read back */
