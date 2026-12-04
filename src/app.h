@@ -694,6 +694,12 @@ void app_report_build(void);                    /* G.rep_*: the pictures over th
 bool app_report_busy(void);                     /* taking them: the builder window stays out of the view */
 void app_report_tick(void);                     /* each frame, after drawing */
 bool app_export_report(const char* path, bool pdf);   /* the model summary as Markdown or PDF: path (.pdf: PDF), or <model>_report.md / .pdf beside the model when NULL */
+bool app_pvd_running(void);              /* app_pvd.c: the ParaView export is in progress (one increment a frame) */
+bool app_pvd_progress(int* done, int* total, const char** file);   /* file: the .vtu last written */
+void app_pvd_tick(void);                 /* each frame: write the next increments */
+void app_pvd_cancel(void);               /* stop, delete what was written */
+void app_pvd_finish_now(void);           /* headless: write the rest at once */
+void app_pvd_hold(bool on);              /* tests: pause it so the box can be seen */
 bool app_export_pvd(void);               /* every increment as .vtu + a .pvd beside the model, for ParaView */
 bool app_export_data(bool vtk);          /* nodes + field as CSV, or mesh + field as VTK, beside the model */
 bool app_project(v3 p, float* sx, float* sy);   /* world -> window pixels; false when behind the eye */

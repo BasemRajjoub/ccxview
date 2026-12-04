@@ -4,6 +4,11 @@
 #include "export_vtu.h"
 #include "export.h"
 #include <sys/stat.h>
+#include <stdlib.h>
+#include <string.h>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 #ifdef _WIN32
 #include <direct.h>
 #endif
@@ -118,24 +123,75 @@ static uint64_t file_size(const char* path) {
     return n > 0 ? (uint64_t)n : 0;
 }
 
-int cv_export_pvd(const char* dir, const char* name, const cv_frd* f, const uint8_t* vis, uint64_t* bytes) {
-    char sub[1200], path[1300], pvd[1300];
-    snprintf(sub, sizeof sub, "%s/%s", dir, name);
-    snprintf(pvd, sizeof pvd, "%s/%s.pvd", dir, name);
+static void rm_dir(const char* p) {
+#ifdef _WIN32
+    _rmdir(p);
+#else
+    rmdir(p);
+#endif
+}
+
+bool cv_pvd_begin(cv_pvd* p, const char* dir, const char* name, const cv_frd* f) {
+    memset(p, 0, sizeof *p);
+    snprintf(p->dir, sizeof p->dir, "%s", dir);
+    snprintf(p->name, sizeof p->name, "%s", name);
+    p->total = f->n_steps;
+    p->times = (double*)calloc((size_t)CV_MAX(f->n_steps, 1), sizeof(double));
+    if (!p->times) return false;
+    char sub[1300];
+    snprintf(sub, sizeof sub, "%s/%s", p->dir, p->name);
     make_dir(sub);
-    if (bytes) *bytes = 0;
+    return true;
+}
+
+bool cv_pvd_step(cv_pvd* p, const cv_frd* f, const uint8_t* vis) {
+    if (p->done >= p->total) return false;
+    int s = p->done;
+    snprintf(p->file, sizeof p->file, "%s_%04d.vtu", p->name, s + 1);
+    char path[1700];
+    snprintf(path, sizeof path, "%s/%s/%s", p->dir, p->name, p->file);
+    if (!cv_export_vtu(path, f, s, vis)) { p->failed = true; return false; }
+    p->bytes += file_size(path);
+    p->times[s] = (double)f->steps[s].time;
+    p->done++;
+    return true;
+}
+
+int cv_pvd_finish(cv_pvd* p) {
+    int n = p->failed ? -1 : p->done;
+    char pvd[1300];
+    snprintf(pvd, sizeof pvd, "%s/%s.pvd", p->dir, p->name);
     FILE* o = fopen(pvd, "wb");
-    if (!o) return -1;
-    fprintf(o, "<?xml version=\"1.0\"?>\n<VTKFile type=\"Collection\" version=\"0.1\" byte_order=\"LittleEndian\">\n<Collection>\n");
-    int n = 0;
-    for (int s = 0; s < f->n_steps; s++) {
-        snprintf(path, sizeof path, "%s/%s_%04d.vtu", sub, name, s + 1);
-        if (!cv_export_vtu(path, f, s, vis)) { n = -1; break; }
-        if (bytes) *bytes += file_size(path);
-        fprintf(o, "<DataSet timestep=\"%.9g\" part=\"0\" file=\"%s/%s_%04d.vtu\"/>\n", (double)f->steps[s].time, name, name, s + 1);
-        n++;
+    if (!o) n = -1;
+    if (o) {
+        fprintf(o, "<?xml version=\"1.0\"?>\n<VTKFile type=\"Collection\" version=\"0.1\" byte_order=\"LittleEndian\">\n<Collection>\n");
+        for (int s = 0; s < p->done; s++)
+            fprintf(o, "<DataSet timestep=\"%.9g\" part=\"0\" file=\"%s/%s_%04d.vtu\"/>\n", p->times[s], p->name, p->name, s + 1);
+        fprintf(o, "</Collection>\n</VTKFile>\n");
+        if (fclose(o) != 0) n = -1;
     }
-    fprintf(o, "</Collection>\n</VTKFile>\n");
-    if (fclose(o) != 0) n = -1;
+    free(p->times);
+    p->times = NULL;
     return n;
+}
+
+void cv_pvd_abort(cv_pvd* p) {
+    char path[1700];
+    for (int s = 0; s <= p->done; s++) {          /* the one being written when it failed, too */
+        snprintf(path, sizeof path, "%s/%s/%s_%04d.vtu", p->dir, p->name, p->name, s + 1);
+        remove(path);
+    }
+    snprintf(path, sizeof path, "%s/%s", p->dir, p->name);
+    rm_dir(path);                                  /* only when empty: never takes anything else */
+    free(p->times);
+    p->times = NULL;
+}
+
+int cv_export_pvd(const char* dir, const char* name, const cv_frd* f, const uint8_t* vis, uint64_t* bytes) {
+    cv_pvd p;
+    if (bytes) *bytes = 0;
+    if (!cv_pvd_begin(&p, dir, name, f)) return -1;
+    while (p.done < p.total && cv_pvd_step(&p, f, vis)) {}
+    if (bytes) *bytes = p.bytes;
+    return cv_pvd_finish(&p);
 }

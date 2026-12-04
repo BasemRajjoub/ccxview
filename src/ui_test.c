@@ -895,6 +895,38 @@ static bool report_pdf_saved(struct nk_context* ctx) {
     if (fp) fclose(fp);
     return ok;
 }
+/* "Export all steps for ParaView": paused after starting so the box can be clicked, then cancelled
+   (button, Esc: no .pvd), and once let run to the end (.pvd written) */
+static void pvd_paths(char* pvd, char* sub, size_t n) {
+    char base[1024];
+    snprintf(base, sizeof base, "%s", G.path);
+    char* dot = strrchr(base, '.');
+    if (dot) *dot = 0;
+    snprintf(pvd, n, "%s_paraview.pvd", base);
+    snprintf(sub, n, "%s_paraview/%s_paraview_0001.vtu", base, cv_basename(base));
+}
+static void pvd_start_held(struct nk_context* ctx) {
+    char a[1100], b[1100];
+    pvd_paths(a, b, sizeof a);
+    remove(a); remove(b);
+    app_pvd_hold(true);
+    app_export_pvd();
+}
+static void pvd_start_free(struct nk_context* ctx) { app_pvd_hold(false); char a[1100], b[1100]; pvd_paths(a, b, sizeof a); remove(a); app_export_pvd(); }
+static bool pvd_box(struct nk_context* ctx) { return app_pvd_running() && find_mark("Exporting for ParaView", "#pvd box") && win_of(ctx, "pvddim"); }
+static bool pvd_cancelled(struct nk_context* ctx) {
+    char a[1100], b[1100];
+    pvd_paths(a, b, sizeof a);
+    return !app_pvd_running() && !find_mark("Exporting for ParaView", "#pvd box") && cv_file_size(a) == 0 && cv_file_size(b) == 0
+           && strstr(G.note, "cancelled");
+}
+static bool pvd_done(struct nk_context* ctx) {
+    char a[1100], b[1100];
+    pvd_paths(a, b, sizeof a);
+    return !app_pvd_running() && cv_file_size(a) > 0 && cv_file_size(b) > 0 && strstr(G.note, "saved");
+}
+static void pvd_end(struct nk_context* ctx) { app_pvd_hold(false); app_pvd_cancel(); }
+
 /* the Report builder: the Mesh part left out, the isometric and three axis views in the PDF */
 static cv_camera rep_cam;
 static void rep_open(struct nk_context* ctx) {
@@ -2499,6 +2531,17 @@ static const step script[] = {
     AT_TIP("Report builder", "Node and element counts, the bounding box"), CLICK, WAIT(1), EXPECT(rep_mesh_off, "Mesh unticked"),
     AT_TIP("Report builder", "To <model>_report.pdf"), CLICK, WAIT(40), EXPECT(rep_pdf_pictures, "the PDF has the four pictures, no Mesh part"),
     DO(rep_end), WAIT(2), PANELS_ANSWER,
+
+    CASE("ParaView export: a progress box, Cancel stops it and leaves no files"),
+    DO(close_all), DO(pvd_start_held), WAIT(4), EXPECT(pvd_box, "the box shows while it runs"),
+    AT_TIP("Exporting for ParaView", "Cancel: stop"), CLICK, WAIT(3), EXPECT(pvd_cancelled, "Cancel: the box is gone, no files"),
+    DO(pvd_start_held), WAIT(4), EXPECT(pvd_box, "started again"),
+    DO(key_esc), WAIT(3), EXPECT(pvd_cancelled, "Esc cancels too"),
+    DO(pvd_end), PANELS_ANSWER,
+
+    CASE("ParaView export: left alone it writes every increment and the .pvd"),
+    DO(close_all), DO(pvd_start_free), WAIT(60), EXPECT(pvd_done, "the .pvd and the first increment exist"),
+    DO(pvd_end), PANELS_ANSWER,
 
     CASE("a window closed by the program (OK, Escape), the panels still answer"),
     DO(open_formula), WAIT(3), AT_TITLE("Formula"), CLICK, DO(close_all), WAIT(1), PANELS_ANSWER,
