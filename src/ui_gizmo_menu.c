@@ -23,13 +23,14 @@ static void view_named(const char* name) {
 
 void window_gizmo_menu(struct nk_context* ctx, float s, float row, int fw, int fh) {
     static bool was_open;
+    if (!G.loaded) return;                       /* opened from the command line before the model is in */
     if (!G.gizmo_menu || !app_gizmo_on()) {
         G.gizmo_menu = false;
         if (was_open) nk_window_show(ctx, "Gizmo menu", NK_HIDDEN);
         was_open = false;
         return;
     }
-    float w = 250 * s, h = 2 * ctx->style.window.padding.y + 4 * s + 15 * (row + ctx->style.window.spacing.y);
+    float w = 250 * s, h = 2 * ctx->style.window.padding.y + 12 * s + 15 * (row + ctx->style.window.spacing.y);
     struct nk_rect r = nk_rect(CV_MAX(CV_MIN(G.gizmo_menu_x, fw - w - 4), 4), CV_MAX(CV_MIN(G.gizmo_menu_y, fh - h - 4), 4), w, h);
     if (!was_open) { nk_window_show(ctx, "Gizmo menu", NK_SHOWN); nk_window_set_focus(ctx, "Gizmo menu"); }
     was_open = true;
@@ -56,7 +57,7 @@ void window_gizmo_menu(struct nk_context* ctx, float s, float row, int fw, int f
         static const char* const views[2][4] = { { "Front", "Back", "Left", "Right" }, { "Top", "Bottom", "Iso", NULL } };
         for (int line = 0; line < 2; line++) {
             nk_layout_row_dynamic(ctx, row, line ? 3 : 4);
-            for (int i = 0; views[line][i]; i++) {
+            for (int i = 0; i < 4 && views[line][i]; i++) {
                 char mk[40];
                 snprintf(mk, sizeof mk, "#gizmo menu %s", views[line][i]);
                 uii_test_mark(ctx, mk);

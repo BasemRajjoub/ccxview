@@ -645,6 +645,12 @@ static bool orbited(struct nk_context* ctx) {
     cam_basis(&G.cam, &eye, &f, &r, &u);
     return v3_dot(v3_scale(f, -1.f), g_e0) < 0.995f && !G.gizmo_menu;           /* the drag on the cube turned the model */
 }
+static bool looks_from_pz(struct nk_context* ctx) {
+    v3 eye, f, r, u;
+    cam_basis(&G.cam, &eye, &f, &r, &u);
+    return f.z < -0.99f;                      /* from +Z */
+}
+static bool gizmo_moved(struct nk_context* ctx) { return G.gizmo_pos.set; }
 static bool home_saved(struct nk_context* ctx) { return G.home.set && !G.gizmo_menu; }
 static bool home_back(struct nk_context* ctx) {
     v3 eye, f, r, u;
@@ -2215,6 +2221,10 @@ static const step script[] = {
     DO(fit_view), AT_WIN("axes", 0.5f, 0.3f), RCLICK, WAIT(3), AT_TIP("Gizmo menu", "#gizmo menu Right"), CLICK, WAIT(3),
     EXPECT(looks_from_px, "the menu's Right view looks from +X"),
     AT_TIP("Gizmo menu", "#gizmo menu reset"), CLICK, WAIT(3), DO(gizmo_axes), WAIT(2), EXPECT(gizmo_is_axes, "the axes back, the menu closed"),
+    CASE("gizmo: an axis tip of the axes looks along it; the cube is moved by its grip, not by a drag on it"),
+    DO(close_all), DO(gizmo_axes), WAIT(3), AT_TIP("axes", "#ball Z"), CLICK, WAIT(3), EXPECT(looks_from_pz, "a click on the +Z tip looks from +Z"),
+    DO(cube_on), WAIT(3), AT_TIP("axes", "#gizmo grip"), PRESS, WAIT(2), AT_VIEW(0.5f, 0.5f), WAIT(3), RELEASE, WAIT(3),
+    EXPECT(gizmo_moved, "a drag on the grip moves the gizmo"), DO(gizmo_axes), WAIT(2),
     CASE("view cube: the arrows turn the view 90 degrees and roll it; a drag on the cube turns the model; Home goes back to the home view set from the menu"),
     DO(close_all), DO(cube_on), DO(go_front), WAIT(3), DO(rec_cam), AT_TIP("axes", "#gizmo turn left"), CLICK, WAIT(3), EXPECT(turned_left, "the left arrow brings the right side to the front"),
     DO(cube_on), WAIT(3), DO(rec_cam), AT_TIP("axes", "#gizmo roll right"), CLICK, WAIT(3), EXPECT(rolled_cw, "the clockwise roll turns the picture a quarter"),
