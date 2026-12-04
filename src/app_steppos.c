@@ -9,7 +9,7 @@ bool app_t0_ok(void) {
     const cv_step* st = &G.frd.steps[0];
     bool harm = false;
     for (int f = 0; f < st->nfields; f++) if (!strcmp(st->fields[f].name, "DISPI")) harm = true;
-    return cv_steppos_has_t0(G.t0_frame, st->modal, harm);
+    return cv_steppos_has_t0(G.t0_frame || G.t0_session, st->modal, harm);
 }
 
 int app_step_count(void) { return cv_steppos_count(app_t0_ok(), G.frd.n_steps); }
@@ -26,6 +26,7 @@ void app_step_by(int d) { app_set_pos(app_step_pos() + d); }
 
 /* the setting was switched (or a model loaded): leave t = 0 when it is gone */
 void app_t0_changed(void) {
+    G.t0_session = false;                  /* the setting decides from here on */
     if (!G.loaded) { G.at_t0 = false; return; }
     if (G.at_t0 || G.t0_frame) app_set_step_t0(G.step, G.at_t0);
 }
