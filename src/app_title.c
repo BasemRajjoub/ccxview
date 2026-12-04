@@ -220,9 +220,9 @@ int app_title_lines(cv_title_line* out, int max, const char* units) {
             kv[kf] = (cv_tb_kv){ keys[kf], v[kf], true, st->time, widths[W_FREQ] };
         } else {
             snprintf(v[K_INC], sizeof v[0], "%d", st->inc);
-            snprintf(v[K_TIME], sizeof v[0], "%.6g", st->time);
+            snprintf(v[K_TIME], sizeof v[0], "%.6g", (G.at_t0 ? 0.0 : st->time));
             kv[K_INC] = (cv_tb_kv){ keys[K_INC], v[K_INC], true, st->inc, widths[W_INC] };
-            kv[K_TIME] = (cv_tb_kv){ keys[K_TIME], v[K_TIME], true, st->time, widths[W_TIME] };
+            kv[K_TIME] = (cv_tb_kv){ keys[K_TIME], v[K_TIME], true, (G.at_t0 ? 0.0 : st->time), widths[W_TIME] };
         }
     }
     static char scale_fmt[16];

@@ -494,7 +494,7 @@ static void frame(void) {
         if (gap < 2.0 * cost) gap = 2.0 * cost;
         if (now - G.last_tick >= gap) {
             G.last_tick = now;
-            app_set_step((G.step + 1) % G.frd.n_steps);
+            app_set_pos((app_step_pos() + 1) % app_step_count());
             cost = CV_MIN(cv_now() - now, 1.0);
         }
     }
@@ -752,7 +752,7 @@ static void video_finish(void) {
 static void seq_begin(int per, int cycles, bool steps) {
     G.seq_anim = G.anim_on;
     G.seq_steps = steps;
-    G.seq_step0 = G.step;
+    G.seq_step0 = app_step_pos();
     G.seq_lock0 = G.range_lock;
     if (G.exp_lock_range) G.range_lock = true;    /* the legend stays put through the clip */
     if (!steps) G.anim_on = true;
@@ -765,7 +765,7 @@ static void seq_begin(int per, int cycles, bool steps) {
 static void seq_end(void) {
     G.anim_on = G.seq_anim;
     G.range_lock = G.seq_lock0;
-    if (G.seq_steps) app_set_step(G.seq_step0);
+    if (G.seq_steps) app_set_pos(G.seq_step0);
     G.seq_steps = false;
     if (!G.range_lock) app_refresh_range();
 }
@@ -774,8 +774,8 @@ static void seq_end(void) {
 static void seq_prepare(void) {
     if (G.seq_left <= 0 || !G.seq_steps || app_busy()) return;
     int all = G.seq_total * G.seq_cycles, done = all - G.seq_left;
-    int want = G.seq_warm > 0 ? 0 : (done / CV_MAX(G.seq_hold, 1)) % CV_MAX(G.frd.n_steps, 1);
-    if (want != G.step) app_set_step(want);
+    int want = G.seq_warm > 0 ? 0 : (done / CV_MAX(G.seq_hold, 1)) % CV_MAX(app_step_count(), 1);
+    if (want != app_step_pos()) app_set_pos(want);
 }
 
 static bool video_begin(const char* suffix) {
@@ -808,7 +808,7 @@ void app_export_animation(void) {
         int hold = G.exp_video ? CV_MAX(1, (int)((float)fps / CV_MAX(G.fps, 0.5f) + 0.5f)) : 1;
         if (G.exp_video && !video_begin("steps")) return;
         G.seq_hold = hold;
-        seq_begin(G.frd.n_steps * hold, 1, true);
+        seq_begin(app_step_count() * hold, 1, true);
     } else {                                      /* deformation swing of this step */
         char suffix[32];
         snprintf(suffix, sizeof suffix, "step%d", G.step + 1);
@@ -893,7 +893,7 @@ void export_now(void) {
     if (dot && (!sep || dot > sep)) *dot = 0;
     int k = 0;
     if (G.seq_left > 0 && G.seq_steps) {
-        snprintf(path, sizeof path, "%s_steps%03d.png", base, G.step + 1);
+        snprintf(path, sizeof path, "%s_steps%03d.png", base, app_step_pos() + 1);
     } else if (G.seq_left > 0) {
         snprintf(path, sizeof path, "%s_step%d_anim%02d.png", base, G.step + 1, G.seq_total - G.seq_left);
     } else do {
@@ -1262,12 +1262,12 @@ static void event(const sapp_event* ev) {
                         else if (k == SAPP_KEYCODE_LEFT || k == SAPP_KEYCODE_RIGHT) cam_orbit(k == SAPP_KEYCODE_RIGHT ? -a : a, 0);
                         else cam_orbit(0, k == SAPP_KEYCODE_UP ? -a : a);
                     }
-                    else if (k == SAPP_KEYCODE_RIGHT) app_set_step(G.step + 1);
-                    else if (k == SAPP_KEYCODE_LEFT) app_set_step(G.step - 1);
+                    else if (k == SAPP_KEYCODE_RIGHT) app_step_by(1);
+                    else if (k == SAPP_KEYCODE_LEFT) app_step_by(-1);
                     break;
                 }
-                case SAPP_KEYCODE_HOME:  app_set_step(0); break;
-                case SAPP_KEYCODE_END:   app_set_step(G.frd.n_steps - 1); break;
+                case SAPP_KEYCODE_HOME:  app_set_pos(0); break;
+                case SAPP_KEYCODE_END:   app_set_pos(app_step_count() - 1); break;
                 default: break;
             }
         key_done:
@@ -1530,6 +1530,7 @@ sapp_desc sokol_main(int argc, char* argv[]) {
         else if (!strcmp(argv[i], "--set") && i + 1 < argc && O.nsets < 8) O.sets[O.nsets++] = argv[++i];
         else if (!strcmp(argv[i], "--hide-set") && i + 1 < argc && O.nhide_sets < 8) O.hide_sets[O.nhide_sets++] = argv[++i];
         else if (!strcmp(argv[i], "--step") && i + 1 < argc) O.step = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--at-t0")) O.at_t0 = true;
         else if (!strcmp(argv[i], "--gp-under")) O.gp_under = true;
         else if (!strcmp(argv[i], "--xray")) O.xray = true;
         else if (!strcmp(argv[i], "--no-faces")) O.no_faces = true;

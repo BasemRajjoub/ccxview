@@ -90,6 +90,7 @@ typedef struct {
     int         nsets;
     const char* hide_sets[8];   /* --hide-set NAME: hide a deck element set */
     int         nhide_sets;
+    bool        at_t0;          /* --at-t0: the step shown is the unloaded state (with the t0_frame setting)  */
     int         step;           /* --step N (1-based, -1 = last) */
     bool        gp_under;       /* --gp-under: Gauss points depth-tested against faces */
     bool        xray;           /* --xray: Gauss points through the faces */

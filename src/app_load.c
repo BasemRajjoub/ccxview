@@ -447,7 +447,7 @@ static void apply_load(cv_job* j) {
         }
     }
     G.show_geo_srf = G.skin.n_tri == 0;  /* a mesh covers its surfaces: they would only fight it */
-    G.step = 0;                          /* open on the first increment */
+    G.step = 0; G.at_t0 = false;                          /* open on the first increment */
     if (G.frd.n_steps > 0) {
         if (G.reload_keep && G.keep_field[0]) {          /* a reload: where the user was */
             snprintf(G.field_name, sizeof G.field_name, "%s", G.keep_field);
@@ -577,6 +577,7 @@ static void apply_load(cv_job* j) {
         app_groups_changed();
     }
     if (O.step) { app_set_step(O.step < 0 ? G.frd.n_steps - 1 : O.step - 1); app_fit(); }
+    if (O.at_t0) { G.t0_frame = true; app_set_step_t0(G.step, true); app_fit(); }
     if (O.conv) G.show_conv = true;
     if (O.look >= 0) app_view(O.look);
     if (O.target_set) G.cam.target = v3_make(O.target[0], O.target[1], O.target[2]);

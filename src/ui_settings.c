@@ -121,6 +121,8 @@ static void display_rows(struct nk_context* ctx) {
     nk_bool ax = !G.hide_axes;
     if (uik_check(ctx, "Axes gizmo", &ax, "The axes gizmo in the corner (click its tips to look from there)")) G.hide_axes = !ax;
     uik_check(ctx, "Title block", &G.title_on, "A title block in the view: file, solver, analysis, step, date ... (also in exports)");
+    if (uik_check(ctx, "Start at t = 0", &G.t0_frame, "The step bar, arrow keys, Play and the step exports get one more position before increment 1:\n"
+                  "the unloaded model, with a zero field (static runs only; not mode shapes or steady state)")) app_t0_changed();
     static const char* tb[] = { "Title block..." };
     static const char* tb_tip[] = { "The title block's lines, free text, its date (also: right-click the block)" };
     if (uik_buttons(ctx, NULL, 1, tb, tb_tip) == 0) G.title_on = G.title_edit = true;

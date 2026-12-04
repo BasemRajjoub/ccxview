@@ -654,6 +654,18 @@ static void ndof_end(struct nk_context* ctx) { G.tree[CV_TREE_NDOF] = 0; G.show_
 static bool ndof_flip_set(struct nk_context* ctx) { return G.ndof_flip[2]; }
 static bool ndof_flip_clear(struct nk_context* ctx) { return !G.ndof_flip[2]; }
 static bool title_shown(struct nk_context* ctx) { return G.title_on && win_of(ctx, "title"); }
+/* Start at t = 0: the Settings check adds a position; there the shape and the field are zero */
+static bool t0_on(struct nk_context* ctx) { return G.t0_frame && (!app_t0_ok() || app_step_count() == G.frd.n_steps + 1); }
+static void t0_go(struct nk_context* ctx) { app_set_pos(0); }
+static bool t0_zero(struct nk_context* ctx) {
+    if (!app_t0_ok()) return true;                     /* a modal or steady-state model has none */
+    if (!G.at_t0 || G.step != 0) return false;
+    for (uint32_t i = 0; G.has_field && G.scalar && i < G.frd.n_nodes; i++) if (G.scalar[i] == G.scalar[i] && G.scalar[i] != 0.f) return false;
+    for (uint32_t i = 0; G.disp && i < 3 * G.frd.n_nodes; i++) if (G.disp[i] != 0.f) return false;
+    return true;
+}
+static void t0_off(struct nk_context* ctx) { G.t0_frame = false; app_t0_changed(); }
+static bool t0_gone(struct nk_context* ctx) { return !G.at_t0 && app_step_count() == G.frd.n_steps; }
 static bool title_settings_shown(struct nk_context* ctx) { return G.title_edit && win_of(ctx, "Title block") && !G.menu_on; }
 static bool title_settings_gone(struct nk_context* ctx) { return !G.title_edit; }
 static void open_title_settings(struct nk_context* ctx) { G.title_edit = true; }
@@ -2035,6 +2047,11 @@ static const step script[] = {
     TYPE("\b\b\b\b\b\b\b\b0.25"), WAIT(2), EXPECT(path_kept, "the keys went to min, the path box is as it was"),
     TYPE("\n"), WAIT(3), EXPECT(range_min_typed, "Enter: min is 0.25"), DO(range_free), DO(close_all), DO(sections_open), WAIT(3),
     PANELS_ANSWER,
+
+    CASE("start at t = 0: the Settings check adds the unloaded position, off takes it away"),
+    DO(settings_open), WAIT(3), AT_TIP("Settings", "The step bar, arrow keys, Play"), CLICK, WAIT(3),
+    EXPECT(t0_on, "the setting adds a position"), DO(t0_go), WAIT(2), EXPECT(t0_zero, "t = 0 shows zero displacement and field"),
+    DO(t0_off), WAIT(2), EXPECT(t0_gone, "off: back to the increments"), DO(settings_close), WAIT(2), PANELS_ANSWER,
 
     CASE("title block: the Display box shows it, a right click on it opens its settings"),
     DO(settings_open), WAIT(3), AT_TIP("Settings", "A title block in the view"), CLICK, WAIT(3), EXPECT(title_shown, "the title block is in the view"), DO(settings_close), WAIT(2),

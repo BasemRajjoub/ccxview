@@ -59,31 +59,32 @@ void cmap_combo(struct nk_context* ctx, float s, float row) {
 }
 
 void panel_timebar(struct nk_context* ctx, float s, float row, float width) {
-    int n = G.frd.n_steps;
+    int n = app_step_count(), o = app_t0_ok() ? 1 : 0;      /* positions; t = 0 is the one before increment 1 */
     char info[160];
     if (n == 0) snprintf(info, sizeof info, "no steps");
+    else if (G.at_t0) snprintf(info, sizeof info, "0/%d  unloaded  t=0", G.frd.n_steps);
     else {
         const cv_step* st = &G.frd.steps[G.step];
-        snprintf(info, sizeof info, "%d/%d  step %d inc %d  t=%g", G.step + 1, n, st->step, st->inc, st->time);
+        snprintf(info, sizeof info, "%d/%d  step %d inc %d  t=%g", G.step + 1, G.frd.n_steps, st->step, st->inc, st->time);
     }
     float fixed = (32 + 84 + 32 + 110 + 260) * s + 8 * ctx->style.window.spacing.x;
     nk_layout_row_begin(ctx, NK_STATIC, row, 6);
     nk_layout_row_push(ctx, 32 * s);
-    if (nk_button_label(ctx, IC_STEP_BACK)) app_set_step(G.step - 1);
+    if (nk_button_label(ctx, IC_STEP_BACK)) app_step_by(-1);
     nk_layout_row_push(ctx, 84 * s);
     tip(ctx, "Step through the increments (Space)");
     if (nk_button_label(ctx, G.playing ? IC_PAUSE "  pause" : IC_PLAY "  play")) { G.playing = !G.playing; G.last_tick = 0; }
     nk_layout_row_push(ctx, 32 * s);
-    if (nk_button_label(ctx, IC_STEP_FORWARD)) app_set_step(G.step + 1);
+    if (nk_button_label(ctx, IC_STEP_FORWARD)) app_step_by(1);
     nk_layout_row_push(ctx, CV_MAX(width - fixed, 60 * s));
     struct nk_rect sb = nk_widget_bounds(ctx);
-    int st = G.step;
+    int st = app_step_pos();
     if (n > 1 && nk_input_is_mouse_hovering_rect(&ctx->input, sb) && ctx->input.mouse.scroll_delta.y != 0) {
-        app_set_step(G.step + (ctx->input.mouse.scroll_delta.y > 0 ? 1 : -1));    /* wheel steps increments */
+        app_step_by(ctx->input.mouse.scroll_delta.y > 0 ? 1 : -1);    /* wheel steps increments */
         ctx->input.mouse.scroll_delta.y = 0;
-        st = G.step;
+        st = app_step_pos();
     }
-    if (n > 1 && ui_slider_int(ctx, 0, &st, n - 1, 1) && st != G.step) app_set_step(st);
+    if (n > 1 && ui_slider_int(ctx, 0, &st, n - 1, 1) && st != app_step_pos()) app_set_pos(st);
     if (n <= 1) nk_spacing(ctx, 1);
     if (n > 1) {
         /* Ticks under the slider: a short one per increment when they fit, a tall
@@ -97,11 +98,12 @@ void panel_timebar(struct nk_context* ctx, float s, float row, float width) {
         float last_label = -1e9f;
         for (int i = 0; i < n; i++) {
             float x = x0 + span * (float)i / (float)(n - 1);
-            bool major = i == 0 || G.frd.steps[i].step != G.frd.steps[i - 1].step;
+            int k = i - o;                         /* the increment this position shows (-1: t = 0) */
+            bool major = k <= 0 || G.frd.steps[k].step != G.frd.steps[k - 1].step;
             if (major) {
                 nk_stroke_line(cv, x, y1 - sb.h * 0.45f, x, y1, 2.f * s, P.accent);
                 char lab[16];
-                snprintf(lab, sizeof lab, "%d", G.frd.steps[i].step);
+                snprintf(lab, sizeof lab, "%d", k < 0 ? 0 : G.frd.steps[k].step);
                 float tw = font->width(font->userdata, font->height, lab, (int)strlen(lab));
                 if (x + 3 * s - last_label > tw + 6 * s && x + 3 * s + tw < sb.x + sb.w) {
                     nk_draw_text(cv, nk_rect(x + 3 * s, y1 - font->height, tw + 2, font->height), lab,
