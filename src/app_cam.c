@@ -905,3 +905,52 @@ static void probe_px(float px, float py, bool keep) {
 
 void do_pick(float px, float py) { probe_px(px, py, false); }
 void app_probe_keep(float px, float py) { probe_px(px, py, true); }
+
+/* ---- the corner gizmo's camera moves (ui_viewcube.c, ui_gizmo_menu.c) ---------------- */
+
+bool app_gizmo_on(void) { return G.loaded && !G.hide_axes && G.gizmo_style != CV_GIZMO_OFF; }
+
+/* an arrow beside the cube: turn 90 degrees about the screen's vertical or roll about the
+   line of sight (viewcube.h). Done on the free orientation; a turntable takes its angles back
+   after a turn (a roll switches the free rotation on, as cam_roll does) */
+void app_view_arrow(int kind) {
+    if (!G.loaded) return;
+    v3 eye, fwd, right, up;
+    cam_basis(&G.cam, &eye, &fwd, &right, &up);
+    float e[3] = { -fwd.x, -fwd.y, -fwd.z }, u[3] = { up.x, up.y, up.z }, e2[3], u2[3];
+    cv_vc_arrow(kind, e, u, e2, u2);
+    bool tt = !G.orbit_free, roll = kind == CV_VC_ROLL_CW || kind == CV_VC_ROLL_CCW;
+    app_view_push();
+    if (tt) app_set_orbit_free(true);
+    G.cam.fdir = v3_norm(v3_make(e2[0], e2[1], e2[2]));
+    G.cam.fup = v3_norm(v3_make(u2[0], u2[1], u2[2]));
+    G.orbit_pivot_on = false;
+    if (tt && !roll) app_set_orbit_free(false);
+}
+
+/* the current camera as the model's home (kept in its sidecar) */
+void app_home_set(void) {
+    if (!G.loaded) return;
+    cv_vc_home* h = &G.home;
+    memset(h, 0, sizeof *h);
+    h->set = true; h->ortho = G.cam.ortho; h->free = G.orbit_free; h->up_z = G.up_z;
+    h->target[0] = G.cam.target.x; h->target[1] = G.cam.target.y; h->target[2] = G.cam.target.z;
+    h->dist = G.cam.dist; h->yaw = G.cam.yaw; h->pitch = G.cam.pitch;
+    h->fdir[0] = G.cam.fdir.x; h->fdir[1] = G.cam.fdir.y; h->fdir[2] = G.cam.fdir.z;
+    h->fup[0] = G.cam.fup.x; h->fup[1] = G.cam.fup.y; h->fup[2] = G.cam.fup.z;
+}
+
+/* the home view; none set (or set for the other up axis): the iso view, fitted */
+void app_home_go(void) {
+    if (!G.loaded) return;
+    const cv_vc_home* h = &G.home;
+    app_view_push();
+    if (!h->set || h->up_z != G.up_z) { app_view_nohist(CV_VIEW_ISO); return; }
+    G.cam.target = v3_make(h->target[0], h->target[1], h->target[2]);
+    G.cam.dist = h->dist; G.cam.yaw = h->yaw; G.cam.pitch = h->pitch;
+    G.cam.fdir = v3_make(h->fdir[0], h->fdir[1], h->fdir[2]);
+    G.cam.fup = v3_make(h->fup[0], h->fup[1], h->fup[2]);
+    G.cam.ortho = h->ortho;
+    G.orbit_free = h->free;
+    G.orbit_pivot_on = false;
+}

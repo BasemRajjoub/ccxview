@@ -58,6 +58,7 @@ static bool in_names(const char* list, const char* name) {
 /* ---- the view: camera, step, field, clip, crop, symmetry, layers, colours --------
    The keys of the view state files, so old ones still load. */
 
+static void home_put(cv_cfg* c);
 static void view_put(cv_cfg* c) {
     cv_cfg_set_float(c, "cam_yaw", G.cam.yaw); cv_cfg_set_float(c, "cam_pitch", G.cam.pitch);
     cv_cfg_set_float(c, "cam_dist", G.cam.dist); cv_cfg_set_bool(c, "cam_ortho", G.cam.ortho);
@@ -65,6 +66,7 @@ static void view_put(cv_cfg* c) {
     cv_cfg_set_bool(c, "cam_free", G.orbit_free);     /* free orbit: the direction and up below rule */
     cv_cfg_set_float(c, "cam_dx", G.cam.fdir.x); cv_cfg_set_float(c, "cam_dy", G.cam.fdir.y); cv_cfg_set_float(c, "cam_dz", G.cam.fdir.z);
     cv_cfg_set_float(c, "cam_ux", G.cam.fup.x); cv_cfg_set_float(c, "cam_uy", G.cam.fup.y); cv_cfg_set_float(c, "cam_uz", G.cam.fup.z);
+    home_put(c);
     cv_cfg_set_float(c, "cam_x", G.cam.target.x); cv_cfg_set_float(c, "cam_y", G.cam.target.y); cv_cfg_set_float(c, "cam_z", G.cam.target.z);
     cv_cfg_set_int(c, "step", G.step + 1);
     cv_cfg_set(c, "field", G.field_src == 0 ? G.field_name : "");
@@ -113,7 +115,16 @@ static void view_put(cv_cfg* c) {
     if (pal) cv_cfg_set(c, "cmap_palette", pal->name); else cv_cfg_unset(c, "cmap_palette");
 }
 
+/* the home view of the corner gizmo: one line, cv_vc_home_format */
+static void home_put(cv_cfg* c) {
+    char t[400];
+    cv_vc_home_format(&G.home, t, sizeof t);
+    if (t[0]) cv_cfg_set(c, "home_view", t); else cv_cfg_unset(c, "home_view");
+}
+
 static void view_get(const cv_cfg* c) {
+    const char* ht = cv_cfg_get(c, "home_view", NULL);
+    if (ht) cv_vc_home_parse(ht, &G.home);                            /* a bad line: unset */
     int step = geti(c, "step", G.step + 1, 1, G.frd.n_steps) - 1;
     if (step >= 0 && step < G.frd.n_steps) G.step = step;
     const char* f = cv_cfg_get(c, "field", "");
@@ -879,6 +890,7 @@ void app_sidecar_load(bool reload) {
         SC.said = false;
         app_scl_clear();
         app_label_moved_clear();
+        memset(&G.home, 0, sizeof G.home);   /* the home view is the model's own */
     }
     if (!app_sidecar_on() || !app_sidecar_path(SC.path, sizeof SC.path)) return;
     cv_cfg c = {0};

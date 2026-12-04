@@ -118,9 +118,16 @@ static void interface_rows(struct nk_context* ctx) {
 
 static void display_rows(struct nk_context* ctx) {
     uik_int(ctx, "fps limit", &G.max_fps, 0, 1000, 10, "The most frames a second, to save energy. 0: as the display goes (its refresh rate)");
-    nk_bool ax = !G.hide_axes;
-    if (uik_check(ctx, "Axes gizmo", &ax, "The gizmo (the view cube or the axes) in the corner; drag it to move it")) G.hide_axes = !ax;
-    uik_check(ctx, "View cube", &G.view_cube, "The gizmo as a cube: click a face, edge or corner to look from there (26 views). Off: the axes");
+    static const char* gz[] = { "axes", "cube", "axes + cube", "balls", "off" };
+    int gs = G.hide_axes ? CV_GIZMO_OFF : G.gizmo_style;
+    if (uik_combo(ctx, "Gizmo", gz, CV_GIZMO_N, &gs, "The corner gizmo: the axes, the view cube (click a face, edge or corner to look from there;\n"
+                  "drag it to turn the model), both, Blender-like balls, or off. Right-click it for its menu")) {
+        G.gizmo_style = gs;
+        if (gs != CV_GIZMO_OFF) G.hide_axes = false;
+    }
+    uik_float(ctx, "gizmo size", &G.gizmo_size, 0.5f, 2.5f, 0.1f, "The gizmo's scale, for every style");
+    uik_float(ctx, "gizmo opacity", &G.gizmo_opacity, 0.2f, 1.f, 0.05f, "How solid the gizmo is. 0.7 is the cube as designed;\naxes and balls are full from 0.7 up and fade below it");
+    uik_check(ctx, "Cube: axes triad", &G.gizmo_cube_axes, "A small X, Y, Z triad on the cube's corner");
     uik_check(ctx, "Title block", &G.title_on, "A title block in the view: file, solver, analysis, step, date ... (also in exports)");
     if (uik_check(ctx, "Start at t = 0", &G.t0_frame, "The step bar, arrow keys, Play and the step exports get one more position before increment 1:\n"
                   "the unloaded model, with a zero field (static runs only; not mode shapes or steady state)")) app_t0_changed();
