@@ -30,7 +30,7 @@ void window_gizmo_menu(struct nk_context* ctx, float s, float row, int fw, int f
         was_open = false;
         return;
     }
-    float w = 250 * s, h = 2 * ctx->style.window.padding.y + 12 * s + 15 * (row + ctx->style.window.spacing.y);
+    float w = 250 * s, h = 2 * ctx->style.window.padding.y + 12 * s + 14 * (row + ctx->style.window.spacing.y);   /* 14 rows: Style + 5, 2 sliders, ortho, 2 view rows, 3 */
     struct nk_rect r = nk_rect(CV_MAX(CV_MIN(G.gizmo_menu_x, fw - w - 4), 4), CV_MAX(CV_MIN(G.gizmo_menu_y, fh - h - 4), 4), w, h);
     if (!was_open) { nk_window_show(ctx, "Gizmo menu", NK_SHOWN); nk_window_set_focus(ctx, "Gizmo menu"); }
     was_open = true;
@@ -46,7 +46,16 @@ void window_gizmo_menu(struct nk_context* ctx, float s, float row, int fw, int f
             nk_layout_row_dynamic(ctx, row, 1);
             uii_test_mark(ctx, mk);
             bool sel = G.gizmo_style == i;          /* nk_select_label gives the new state: a click is a change */
-            if (nk_select_label(ctx, styles[i], NK_TEXT_LEFT, sel) != sel) { G.gizmo_style = i; close = true; }
+            if (sel) {                              /* the style in use: accent text on a marked row */
+                nk_style_push_color(ctx, &ctx->style.selectable.text_normal_active, P.accent);
+                nk_style_push_color(ctx, &ctx->style.selectable.text_hover_active, P.accent);
+            }
+            char lb[40];
+            snprintf(lb, sizeof lb, "%s%s", styles[i], sel ? "   (in use)" : "");
+            bool now = nk_select_label(ctx, lb, NK_TEXT_LEFT, sel);
+            if (sel) { nk_style_pop_color(ctx); nk_style_pop_color(ctx); }
+            if (now != sel && !sel) { G.gizmo_style = i; G.hide_axes = i == CV_GIZMO_OFF ? G.hide_axes : false; close = true; }
+            else if (now != sel) close = true;      /* the one in use clicked again: just close */
         }
         uii_hsep(ctx, s);
         uik_float(ctx, "size", &G.gizmo_size, 0.5f, 2.5f, 0.1f, "The gizmo's scale, every style");

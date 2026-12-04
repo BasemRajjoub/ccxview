@@ -61,7 +61,7 @@ static int  g_rv(void) { return G.render_view; }
 static void s_rv(int v) { app_render_view(v != 0); }
 static int  g_axes(void) { return !G.hide_axes && G.gizmo_style != CV_GIZMO_OFF; }
 static void s_axes(int v) { G.hide_axes = !v; if (v && G.gizmo_style == CV_GIZMO_OFF) G.gizmo_style = CV_GIZMO_AXES; }
-static int  g_gstyle(void) { return G.gizmo_style; }
+static int  g_gstyle(void) { return G.hide_axes ? CV_GIZMO_OFF : G.gizmo_style; }   /* as Settings shows it */
 static void s_gstyle(int v) { G.gizmo_style = v; if (v != CV_GIZMO_OFF) G.hide_axes = false; }
 static int  g_legend(void) { return !G.hide_legend; }
 static void s_legend(int v) { G.hide_legend = !v; }
