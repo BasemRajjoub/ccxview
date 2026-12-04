@@ -598,6 +598,21 @@ it was left, and at first the filters and the kept ones are folded:
   the "every step" exports get one more position before increment 1, labelled
   t = 0: the unloaded model (zero displacement) with a zero field, the legend
   keeping increment 1's range. Not for mode shapes or steady-state responses.
+- Smooth steps (Settings, Display; on by default): Play and the step bar run
+  between the increments of a static run. The shape is blended on the GPU (almost
+  free) and the shown scalar on the CPU from the two decoded increments; the info
+  reads "inc 2 -> 3, 40%". The legend covers both increments (a locked range is
+  kept). Drag the slider: the position follows the mouse, letting go snaps to the
+  nearest increment (setting); the arrow keys step whole increments. Play moves by
+  time, "seconds per increment" (0.5), through "steps between increments" (8)
+  sub-steps, shown as small dim ticks under the bar; a slow frame is skipped, not
+  queued. The every-step export writes those sub-steps (the PNG sequence numbers
+  them). In between, values are linear in the two increments: exact on the real
+  increments, approximate for Mises and principals (blended, not recomputed).
+  Vectors, tensors, trajectories, contact and labels stay on the
+  earlier increment; mode shapes, steady-state steps, element-nodal and calculator
+  fields, a comparison difference or a CONTACT status show the shape blended
+  and the field of the earlier increment. Off: whole increments as before.
 - Probe a node or element, find by id, history of a node over all steps, path
   plots between nodes or through the wall. The Inspector pane (right, `]`) shows
   the probe on its Inspect tab: at the top what is picked and the value, the

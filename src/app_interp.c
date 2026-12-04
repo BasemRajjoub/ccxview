@@ -154,10 +154,11 @@ void app_interp_play(double now) {
     cost = CV_MIN(cv_now() - now, 1.0);
 }
 
+/* the numbers are the ones of the "n/N" the step bar shows (the list's order, not the solver's increment) */
 void app_interp_info(char* out, size_t n) {
     out[0] = 0;
     if (G.step_t <= 0.f) return;
     int s2 = next_step(), pct = (int)(G.step_t * 100.f + 0.5f);
-    if (G.at_t0) snprintf(out, n, "t=0 -> inc %d, %d%%", G.frd.steps[s2].inc, pct);
-    else snprintf(out, n, "inc %d -> %d, %d%%", G.frd.steps[G.step].inc, G.frd.steps[s2].inc, pct);
+    if (G.at_t0) snprintf(out, n, "t=0 -> inc %d, %d%%", s2 + 1, pct);
+    else snprintf(out, n, "inc %d -> %d, %d%%", G.step + 1, s2 + 1, pct);
 }
