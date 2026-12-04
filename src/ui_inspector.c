@@ -170,9 +170,10 @@ static void model_summary(struct nk_context* ctx, float s, float row) {
     }
     if (G.frd.n_steps > 0) {
         const cv_step* st = &G.frd.steps[G.step];
-        snprintf(t, sizeof t, "step %d  increment %d  (%d of %d)", st->step, st->inc, G.step + 1, G.frd.n_steps);
+        if (G.at_t0) snprintf(t, sizeof t, "unloaded state (before increment 1)");
+        else snprintf(t, sizeof t, "step %d  increment %d  (%d of %d)", st->step, st->inc, G.step + 1, G.frd.n_steps);
         nk_label(ctx, t, NK_TEXT_LEFT);
-        snprintf(t, sizeof t, st->modal ? "frequency %g" : "time %g", st->time);
+        snprintf(t, sizeof t, st->modal ? "frequency %g" : "time %g", G.at_t0 ? 0.0 : st->time);
         nk_label(ctx, t, NK_TEXT_LEFT);
     }
     if (G.has_field) {

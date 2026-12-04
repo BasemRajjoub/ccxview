@@ -594,6 +594,10 @@ it was left, and at first the filters and the kept ones are folded:
   true shape, Animate pauses on static increments while they play. A slow increment
   (a big model) leaves at least as much time again to the camera and the panels
   before the next one.
+- Start at t = 0 (Settings, Display): a static run's step bar, arrow keys, Play and
+  the "every step" exports get one more position before increment 1, labelled
+  t = 0: the unloaded model (zero displacement) with a zero field, the legend
+  keeping increment 1's range. Not for mode shapes or steady-state responses.
 - Probe a node or element, find by id, history of a node over all steps, path
   plots between nodes or through the wall. The Inspector pane (right, `]`) shows
   the probe on its Inspect tab: at the top what is picked and the value, the

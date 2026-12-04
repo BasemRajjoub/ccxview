@@ -167,6 +167,8 @@ typedef struct {
 
     /* active field: name + option, looked up again in every step */
     int       step;
+    bool      t0_frame;      /* setting: a static run's step bar starts at t = 0, the unloaded state */
+    bool      at_t0;         /* showing that state now (step is 0, the field and displacement are zeroed) */
     char      field_name[64];   /* .frd names are short; .dat names are phrases */
     int       comp;
     bool      has_field;      /* current step has the selected field */
@@ -601,6 +603,13 @@ void app_open(const char* path);
 void app_open_dialog(int kind);      /* native dialog for a CV_DLG_* kind, else the built-in browser */
 void app_start_dir(char* out, size_t n);
 void app_set_step(int step);
+void app_set_step_t0(int step, bool t_zero);
+bool app_t0_ok(void);                 /* the t = 0 position exists for this model */
+int  app_step_pos(void);              /* the step bar position (0 = t = 0 when it exists) */
+int  app_step_count(void);
+void app_set_pos(int pos);
+void app_step_by(int d);              /* one position on, d = +1 / -1, clamped */
+void app_t0_changed(void);
 void app_hist_open(uint32_t node, uint32_t elem);   /* plot the field at this node over all steps */
 void app_lin_open(const float A[3], const float B[3], uint32_t na, uint32_t nb);  /* linearize the stress on the line A..B */
 /* membrane and bending of the sampled line, the bending masked as lin_asme asks; false if no line */

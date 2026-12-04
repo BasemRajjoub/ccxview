@@ -770,9 +770,13 @@ void refresh_field(void) {
         cv_render_scalar(NULL, 0);
         refresh_markers();
     } else {
+        app_refresh_range();                        /* t = 0 keeps increment 1's range, then shows nothing yet */
+        if (G.at_t0 && !en && G.field_src != 4) {
+            for (uint32_t i = 0; i < G.frd.n_nodes; i++) if (G.scalar[i] == G.scalar[i]) G.scalar[i] = 0.f;
+            if (G.elem_val) for (uint32_t e = 0; e < G.frd.n_elems; e++) if (G.elem_val[e] == G.elem_val[e]) G.elem_val[e] = 0.f;
+        }
         if (en) cv_render_scalar(NULL, 0);          /* no nodal values: nodes and edges go plain */
         else cv_render_scalar(G.scalar, G.frd.n_nodes);
-        app_refresh_range();
     }
     G.field_gen++;
     refresh_tri_values();
@@ -830,7 +834,7 @@ static void refresh_disp(void) {
     for (uint32_t i = 0; i < G.frd.n_nodes; i++)
         for (int k = 0; k < 3; k++) {
             float x = v[(size_t)i * nc + k];
-            G.disp[3 * i + k] = (x == x && !isinf(x)) ? x * raw : 0.f;   /* no data = no motion */
+            G.disp[3 * i + k] = (x == x && !isinf(x) && !G.at_t0) ? x * raw : 0.f;   /* no data = no motion */
         }
     cv_render_displacement(G.disp, G.frd.n_nodes);
     refresh_disp2();
@@ -868,17 +872,22 @@ static void refresh_disp(void) {
 }
 
 
-void app_set_step(int s) {
+/* t_zero: show the unloaded state of increment s's run (zero displacement, zero field) */
+void app_set_step_t0(int s, bool t_zero) {
     if (!G.loaded || G.frd.n_steps == 0) return;
     if (s < 0) s = 0;
     if (s >= G.frd.n_steps) s = G.frd.n_steps - 1;
     G.step = s;
+    G.at_t0 = t_zero && app_t0_ok();
     refresh_disp();
     deck_refresh_highlight();             /* highlights move with the shape */
     view_bounds();                       /* depth range follows the moving shape */
     refresh_field();
     G.probe_on = false;
 }
+
+/* an increment; the same one again (a refresh) stays at t = 0 when that is where it was */
+void app_set_step(int s) { app_set_step_t0(s, G.at_t0 && s == G.step); }
 
 void app_select_src(const char* field, int comp, int src) {
     G.field_src = src;

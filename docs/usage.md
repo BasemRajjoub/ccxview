@@ -107,6 +107,8 @@ ccxview model.frd --opt deform_scale=1 --opt deform=0        # a fixed deformati
 ccxview tie.frd --set GLUE --opt tie_nodes=2 --opt model_alpha=0.4  # a tie's slave nodes: 0 tied and not tied,
                                             #   1 tied only, 2 not tied only, 3 none; the whole model see-through
 ccxview model.frd --step 3 --look +z        # a step, a view direction
+ccxview model.frd --opt t0_frame=1 --at-t0  # a static run at t = 0, the unloaded state (--opt t0_frame=1 alone: the
+                                            #   step bar and Play start there)
 ccxview model.frd --no-panels --shot v.png  # the view alone, as H does
 ccxview model.frd --glass 0.6               # glass panels (on by default): the view behind them too, at this opacity
                                             #   (0.2..1, default 0.7); not saved. --opt ui_glass=0: solid panels as before;

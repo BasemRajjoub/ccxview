@@ -54,6 +54,7 @@ static int  g_cmap(void) { return G.cmap < CV_CMAP_N ? G.cmap : 0; }   /* the us
 static int  g_faces(void) { return G.faces_mode; }
 static void a_contact(void) { app_contact_refresh(); }
 static void a_mesh(void) { mesh_changed(); }
+static void a_t0(void) { app_t0_changed(); }
 static void a_en(void) { app_en_changed(); }
 static void a_hl(void) { deck_refresh_highlight(); }
 static int  g_rv(void) { return G.render_view; }
@@ -140,8 +141,8 @@ static void x_report_builder(void) { G.show_report = !G.show_report; }
 static void x_render(void) { app_picture_window(true); }
 static void x_picture(void) { app_picture_window(false); }
 static void x_mats(void) { app_show_materials(); }
-static void x_prev(void) { app_set_step(G.step - 1); }
-static void x_next(void) { app_set_step(G.step + 1); }
+static void x_prev(void) { app_step_by(-1); }
+static void x_next(void) { app_step_by(1); }
 static void x_play(void) { G.playing = !G.playing; G.last_tick = 0; }
 static void x_stl(void) { app_open_dialog(CV_DLG_STL); }
 static void x_zin(void) { ui_zoom(+1); }
@@ -319,6 +320,7 @@ const cv_cmd cv_cmds[] = {
     INTP("max_fps", "FPS limit", "frame rate energy battery", "The most frames a second, to save energy. 0: as the display goes", G.max_fps, 0, 1000, 10, NULL, SET("Display")),
     BOOLG("view_cube", "View cube", "orientation cube faces corners edges views", "The corner gizmo as a cube (Front, Top, Right ... ; its 6 faces, 12 edges and 8 corners look from there); off: the axes", g_vcube, s_vcube, SET("Display")),
     BOOLG("axes", "Axes gizmo", "triad axes corner", "The gizmo (the view cube or the axes) in the corner; drag it to move it", g_axes, s_axes, SET("Display")),
+    BOOLP("t0_frame", "Start at t = 0", "time zero unloaded initial first increment step bar playback", "The step bar and playback get one more position before increment 1: the unloaded model, zero field (static runs)", G.t0_frame, a_t0, SET("Display")),
     BOOLP("title_on", "Title block", "caption header file name date", "A title block in the view: file, solver, analysis, step, date (also in exports)", G.title_on, NULL, SET("Display")),
     ACT("title_edit", "Title block...", "caption header text lines date", "The title block's lines, free text, its date", x_title, SET("Display")),
     GO("goto_background", "Background colour", "backdrop colour white black grey", "The view's background colour, in exports too", SET("Background")),
