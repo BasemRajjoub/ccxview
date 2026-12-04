@@ -1685,6 +1685,7 @@ static void test_localsys_requests(void) {
 
 #include "t_calc.h"
 #include "t_units.h"
+#include "t_acce.h"
 #include "t_numfmt.h"
 #include "t_nkfmt.h"
 #include "t_loads.h"
@@ -1724,6 +1725,7 @@ int main(void) {
     test_gpu_env();
     test_calc();
     test_units();
+    test_acce();
     test_numfmt();
     test_nkfmt();
     test_loads();

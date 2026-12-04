@@ -770,7 +770,7 @@ static void do_keyword(P* p, const char* s, const char* e) {
         if (kind && p->steps.n) {
             char* f = p->steps.a[p->steps.n - 1].f;
             if (kind == 1 && !p->nodefile) {       /* the first card of a step starts a fresh list */
-                f[CV_OUT_U] = f[CV_OUT_RF] = f[CV_OUT_V] = f[CV_OUT_VF] = ' ';
+                f[CV_OUT_U] = f[CV_OUT_RF] = f[CV_OUT_V] = f[CV_OUT_VF] = f[CV_OUT_A] = ' ';
                 p->nodefile = true;
             }
             if (kind == 2 && !p->elfile) {
@@ -1388,7 +1388,7 @@ static void do_data(P* p, const char* s, const char* e) {
             return;
         }
         case S_OUTREQ: {                      /* the variables, any number per line */
-            static const char* key[CV_OUT_N] = { "U", "RF", "V", "VF", "S", "E", "HFL" };
+            static const char* key[CV_OUT_N] = { "U", "RF", "V", "VF", "A", "S", "E", "HFL" };
             int n = fields(s, e, f, 32);
             char* sys = p->steps.a[p->steps.n - 1].f;
             for (int k = 0; k < n; k++) {

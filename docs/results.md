@@ -49,7 +49,7 @@ not built in: write them as a formula (`S1 - S3`, ...).
 | `ERROR`, `HERROR` | `ERR`, `HER` | the error estimate as written |
 | `CONTACT` | `CDIS`, `CSTR` | `COPEN CSLIP1 CSLIP2 CPRESS CSHEAR1 CSHEAR2` as components: the first three lengths, the others stresses for the units. Written for the slave nodes of the active contact elements only: they colour the slave surface, the rest has no value (grey). `COPEN` is negative where the surfaces overlap (its range is never made symmetric about 0: an overclosure of microns and gaps of tenths would share a colour); `CPRESS` is -3 at open nodes CalculiX writes (c0 > 0), which makes the range symmetric about 0 while Colours > center at zero is on. A last option, `STATUS`, is the contact status worked out per slave node (features.md, Contact and ties) |
 | `VELO`, `V3DF` | `V`, `VF` | magnitude, arrows, velocity units; turned to global from a `*TRANSFORM` |
-| `ACC` | `A` | magnitude, arrows, acceleration units |
+| `ACCE` (also `ACC`) | `A` | magnitude, arrows, acceleration units; CalculiX 2.24 writes it for *DYNAMIC; turned to global from a `*TRANSFORM` (sample: `samples/acceleration`) |
 | `SDV` | `SDV` | the state variables as components |
 | `PS3DF`, `PT3DF`, `TS3DF`, `TT3DF`, `MAXU`, `MAXS`, `PRESS`, `MF` | fluid, maxima | components, with their units |
 | `CELS`, `PCONTAC`, `DEPTH`, `HCRIT`, `SEN`, `THSTRAIN`, ... | | components as written, no units |

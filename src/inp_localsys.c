@@ -319,7 +319,7 @@ static int block_var(const char* name, bool* nodal, bool* turnable) {
     static const struct { const char* name; int var; bool nodal, turnable; } k[] = {
         { "DISP", CV_OUT_U, true, true }, { "DISPI", CV_OUT_U, true, true },
         { "FORC", CV_OUT_RF, true, true }, { "FORCI", CV_OUT_U, true, true },   /* sic: U's flag */
-        { "VELO", CV_OUT_V, true, true }, { "V3DF", CV_OUT_VF, true, true },
+        { "VELO", CV_OUT_V, true, true }, { "V3DF", CV_OUT_VF, true, true }, { "ACCE", CV_OUT_A, true, true },
         { "STRESS", CV_OUT_S, false, true }, { "STRESSI", CV_OUT_S, false, true },
         { "STRNEG", CV_OUT_S, false, true }, { "STRMID", CV_OUT_S, false, true },
         { "STRPOS", CV_OUT_S, false, true }, { "PSTRESS", CV_OUT_S, false, false },
