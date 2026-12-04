@@ -714,6 +714,11 @@ it was left, and at first the filters and the kept ones are folded:
   window puts the rest into a "»" list at its end. The list is the `toolbar_pins`
   setting (empty: the bar as shipped).
 - Compare two runs (A minus B).
+- The clip plane can be put through a node (along the chosen axis), or through three nodes at any angle:
+  the centre and radius of the circle they make are marked in the view and printed in the panel (View >
+  Clip & crop, copy), so three nodes on a hole edge give the hole's centre and a cut across it. Nodes are
+  typed by their file id or picked with a click; the plane is kept in the model's view file. "cut edges"
+  draws the element edges on the filled cut (ParaView's Surface With Edges), "invert" keeps the other side.
 - Clip plane with the cut filled, crop box, mirror symmetry, cyclic symmetry,
   replicate (rows of copies of a periodic model).
 - Labels on the model (Fields > Labels), any mix at once: node or element ids, the field's value at

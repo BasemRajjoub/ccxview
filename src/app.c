@@ -581,6 +581,10 @@ static void frame(void) {
             cam_basis(&G.cam, &eye, &fwd, &right, &up);
             const float e[3] = { eye.x, eye.y, eye.z }, f[3] = { fwd.x, fwd.y, fwd.z };
             cv_cap_eye_plane(e, f, G.fly_clip_depth * G.diag, d.clip_n, &d.clip_d);
+        } else if (G.clip_on && G.clip_free) {  /* through three nodes: any normal, the offset kept */
+            float sgn = G.clip_flip ? -1.f : 1.f;
+            for (int k = 0; k < 3; k++) d.clip_n[k] = sgn * G.clip_fn[k];
+            d.clip_d = sgn * G.clip_fd;
         } else if (G.clip_on) {                /* plane normal along an axis, through clip_pos of the model box */
             const float lo[3] = { G.bmin.x, G.bmin.y, G.bmin.z }, hi[3] = { G.bmax.x, G.bmax.y, G.bmax.z };
             int k = G.clip_axis % 3;
@@ -589,6 +593,7 @@ static void frame(void) {
             d.clip_d = sgn * (lo[k] + (hi[k] - lo[k]) * G.clip_pos);
         }
         eye_caps(eye_clip, &d);
+        app_clip_marker();
         d.hl_size = G.hl_size * ui_scale();
         d.labels = (G.label_kinds != 0 || app_measure_count() > 0) && !app_picture_labels_off();   /* the measurements are labels too */
         d.labels_on_top = G.label_front || G.label_probe_only ||   /* names, Gauss points and the probe's: inside the model */
@@ -1400,6 +1405,9 @@ sapp_desc sokol_main(int argc, char* argv[]) {
             char* end;
             if (i + 1 < argc) { float v = strtof(argv[i + 1], &end); if (end != argv[i + 1] && !*end && v > 0) { O.fly_depth = v; i++; } }
         }
+        else if (!strcmp(argv[i], "--clip-node") && i + 1 < argc) O.clip_node = (uint32_t)strtoul(argv[++i], NULL, 10);
+        else if (!strcmp(argv[i], "--clip-3") && i + 1 < argc)
+            sscanf(argv[++i], "%u,%u,%u", &O.clip3[0], &O.clip3[1], &O.clip3[2]);
         else if (!strcmp(argv[i], "--gauss")) O.gauss = true;
         else if (!strcmp(argv[i], "--cgx")) O.cgx = true;
         else if (!strcmp(argv[i], "--mirror") && i + 1 < argc)

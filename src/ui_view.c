@@ -159,11 +159,7 @@ void section_view(struct nk_context* ctx, float s, float row) {
         static const char* axes[] = { "normal X", "normal Y", "normal Z" };
         uik_check_combo(ctx, "Clip plane", &G.clip_on, axes, 3, &G.clip_axis,
                         "Cut the drawing at a plane (the crop box below removes whole elements instead)", "The axis the plane is normal to");
-        if (G.clip_on) {
-            uik_check2(ctx, "flip", &G.clip_flip, "Keep the other side instead",
-                       "fill", &G.clip_cap, "Fill the cut through solid elements, coloured by the field (off: hollow)");
-            uik_float(ctx, "position", &G.clip_pos, 0.f, 1.f, 0.002f, "Where the plane sits along the axis, as a share of the model's size");
-        }
+        if (G.clip_on) uii_clip_body(ctx);
         /* crop box: elements whose centre is outside are removed, so the cut
            shows real element faces, not a hollow shell */
         if (uik_check(ctx, "Crop box", &G.crop_on, "Remove elements whose centre lies outside the box, so the cut shows real element faces"))

@@ -34,6 +34,7 @@ static int g_fail = 0, g_checks = 0;
 #include "t_match.h"
 #include "t_anchor.h"
 #include "t_measure.h"
+#include "t_clipplane.h"
 #include "t_tbtext.h"
 #include "t_mesh.h"
 #include "t_pyramid.h"
@@ -1738,6 +1739,7 @@ int main(void) {
     test_steps();
     test_load_cards();
     test_cap();
+    test_cap_edges();
     test_label();
     test_glyph();
     test_traj();
@@ -1766,6 +1768,7 @@ int main(void) {
     test_clayer();
     test_anchor();
     test_measure();
+    test_clipplane();
     test_tbtext();
     test_feature_edges();
     test_plane_mask();

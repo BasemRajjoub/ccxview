@@ -85,7 +85,9 @@ static void view_put(cv_cfg* c) {
     if (G.range_lock) { cv_cfg_set_float(c, "rmin", G.rmin); cv_cfg_set_float(c, "rmax", G.rmax); }   /* else they follow the field */
     cv_cfg_set_bool(c, "clip_on", G.clip_on); cv_cfg_set_int(c, "clip_axis", G.clip_axis);
     cv_cfg_set_bool(c, "clip_flip", G.clip_flip); cv_cfg_set_float(c, "clip_pos", G.clip_pos);
-    cv_cfg_set_bool(c, "clip_cap", G.clip_cap);
+    cv_cfg_set_bool(c, "clip_cap", G.clip_cap); cv_cfg_set_bool(c, "clip_edges", G.clip_edges);
+    cv_cfg_set_bool(c, "clip_free", G.clip_free);
+    { char ids[80]; snprintf(ids, sizeof ids, "%u %u %u", G.clip_ids[0], G.clip_ids[1], G.clip_ids[2]); cv_cfg_set(c, "clip_ids", ids); }
     cv_cfg_set_bool(c, "crop_on", G.crop_on);
     for (int k = 0; k < 3; k++) {
         char key[16];
@@ -136,6 +138,10 @@ static void view_get(const cv_cfg* c) {
     G.clip_on = cv_cfg_get_bool(c, "clip_on", G.clip_on); G.clip_axis = geti(c, "clip_axis", G.clip_axis, 0, 2);
     G.clip_flip = cv_cfg_get_bool(c, "clip_flip", G.clip_flip); G.clip_pos = getf(c, "clip_pos", G.clip_pos);
     G.clip_cap = cv_cfg_get_bool(c, "clip_cap", G.clip_cap);
+    G.clip_edges = cv_cfg_get_bool(c, "clip_edges", G.clip_edges);
+    G.clip_free = cv_cfg_get_bool(c, "clip_free", false);
+    if (sscanf(cv_cfg_get(c, "clip_ids", ""), "%u %u %u", &G.clip_ids[0], &G.clip_ids[1], &G.clip_ids[2]) != 3) G.clip_free = false;
+    app_clip_refresh();                  /* the plane and the centre of those nodes in this model */
     G.crop_on = cv_cfg_get_bool(c, "crop_on", G.crop_on);
     for (int k = 0; k < 3; k++) {
         char key[16];

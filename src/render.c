@@ -1675,6 +1675,8 @@ void cv_render_draw(const cv_draw* d) {
         int m = d->edges_color == CV_COLOR_ELEM ? CV_COLOR_NODAL : d->edges_color;
         draw_layer(R.pip_line, mesh, R.ib_edge, (int)(R.n_edge * 2), m, d->edge_rgb, false, d, 1, false, PULL, 0);
     }
+    if (d->clip && A[CV_AUX_CAPLN].n)        /* the cut's element edges, as the mesh edges are */
+        draw_layer(R.pip_line_ni, A[CV_AUX_CAPLN].v, NO_IB, (int)A[CV_AUX_CAPLN].n, CV_COLOR_SOLID, d->edge_rgb, false, d, 1, false, PULL, 0);
     if (A[CV_AUX_SELLN].n) {   /* the box selection: its outer face edges, bright */
         static const float sel_rgb[3] = { 1.0f, 0.92f, 0.15f };
         draw_layer(R.pip_line_ni, A[CV_AUX_SELLN].v, NO_IB, (int)A[CV_AUX_SELLN].n, CV_COLOR_SOLID, sel_rgb, false, d, 1, false, PULL, 0);
@@ -1706,6 +1708,11 @@ void cv_render_draw(const cv_draw* d) {
         draw_layer(R.pip_line_ni, A[CV_AUX_PICKLN].v, NO_IB, (int)A[CV_AUX_PICKLN].n, CV_COLOR_SOLID, pick_rgb, false, d, 1, false, PULL, 0);
         draw_layer(R.pip_pt_ni, A[CV_AUX_PICKDOT].v, NO_IB, (int)A[CV_AUX_PICKDOT].n, CV_COLOR_SOLID, pick_rgb, false, d, d->marker_size * 0.3f, false, PULL, 0);
         draw_layer(R.pip_pt_ni, A[CV_AUX_PICKLN].v, NO_IB, (int)A[CV_AUX_PICKLN].n, CV_COLOR_SOLID, pick_rgb, false, d, d->marker_size * 0.6f, false, PULL, 0);   /* its nodes */
+    }
+    if (A[CV_AUX_CLIPMK].n) {                /* the centre of the circle the clip plane runs through, on top */
+        static const float mk_rgb[3] = { 1.0f, 0.25f, 0.2f };
+        draw_layer(R.pip_line_ni, A[CV_AUX_CLIPMK].v, NO_IB, (int)A[CV_AUX_CLIPMK].n, CV_COLOR_SOLID, mk_rgb, false, d, 1, true, 0.f, 0);
+        draw_layer(R.pip_pt_ni, A[CV_AUX_CLIPMK].v, NO_IB, (int)A[CV_AUX_CLIPMK].n, CV_COLOR_SOLID, mk_rgb, false, d, d->marker_size * 0.25f, true, 0.f, 0);
     }
     if (A[CV_AUX_MEASLN].n) {                /* the measurements' lines, on top: dots along them make them read thicker */
         static const float meas_rgb[3] = { 0.1f, 0.85f, 1.0f };

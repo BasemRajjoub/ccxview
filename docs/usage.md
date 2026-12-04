@@ -124,6 +124,8 @@ ccxview model.frd --look studio           # the faces' light: flat (exact colour
 ccxview model.frd --render-view off       # the plain view: flat / headlight light, the background colour, no floor, shadows, AO (on by default; key V)
 ccxview model.frd --background abaqus    # the backdrop: plain, abaqus, ansys, studio (default), white
 ccxview model.frd --render 64 out.png     # a rendered picture: 64 accumulated samples of the render view (smooth edges, calm AO), as a PNG
+ccxview model.frd --clip-node 233 --opt clip_axis=0   # the clip plane through node 233 (file id), along the axis chosen
+ccxview model.frd --clip-3 17,233,421 --opt clip_edges=1   # through three nodes (any angle; the circle's centre marked), element edges on the cut
 ccxview model.frd --fly-clip 0.01           # free flight, the model cut 1% of its size ahead of the eye
 ccxview model.frd --fly-hide 0.01           # ... or whole elements there hidden
 ccxview model.frd --box 0.5,0.2,0.9,0.8     # box selection (fractions of the view; x0 > x1: crossing)

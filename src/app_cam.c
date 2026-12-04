@@ -867,7 +867,7 @@ static void probe_px(float px, float py, bool keep) {
     if (!keep) app_sel_clear();
     G.probe_ip = G.probe_dip = 0;
     if (!keep && G.probe.hit && G.path_arm) app_path_end(G.probe.node);
-    if (!keep && G.probe.hit) app_measure_pick(G.probe.node);   /* when one waits for its nodes */
+    if (!keep && G.probe.hit && !app_clip_pick(G.probe.node)) app_measure_pick(G.probe.node);   /* when one waits for its nodes */
     if (G.probe.hit) {
         G.probe_value = !G.has_field ? NAN
                       : app_en_active() ? app_en_probe(G.probe.elem, G.probe.node)

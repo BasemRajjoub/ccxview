@@ -302,6 +302,7 @@ void uii_details_body(struct nk_context* ctx, float s, float row);      /* ui_in
 void uii_details_copy(void);                                            /* ... its lines to the clipboard */
 int uii_details_tag(const char* out[], bool hd[], int max);                       /* ... the groups' lines on the tag */
 void uii_measure_body(struct nk_context* ctx, float s, float row);      /* ui_measure.c: the measurements */
+void uii_clip_body(struct nk_context* ctx);                              /* ui_clip.c: the clip plane controls */
 void window_about(struct nk_context* ctx, float s, float row, int fw, int fh);     /* ui_info.c */
 void window_deck(struct nk_context* ctx, float s, float row, int fw, int fh);      /* ui_deck.c */
 void window_menu(struct nk_context* ctx, float s, float row, int fw, int fh);      /* ui_menu.c */
