@@ -61,7 +61,10 @@ static void d_dscale(struct nk_context* ctx, float s, float row) {
     if (ef & (NK_EDIT_COMMITED | NK_EDIT_DEACTIVATED)) {
         char* e;
         double x = strtod(buf, &e);
-        if (e != buf && x >= 0 && x < 1e12) G.deform_scale = (float)x;
+        if (e != buf && x >= 0 && x < 1e12) {
+            G.deform_scale = (float)x;
+            if (ef & NK_EDIT_COMMITED) { G.deform_auto = false; G.deform = true; }   /* Enter on the same number keeps it too */
+        }
         editing = false;
         if (ef & NK_EDIT_COMMITED) nk_edit_unfocus(ctx);
     }

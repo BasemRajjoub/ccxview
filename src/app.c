@@ -373,7 +373,12 @@ static void tick_anim(void) {
     if (still_capture()) { if (paused == 0) paused = cv_now(); return; }
     if (paused != 0) { off += cv_now() - paused; paused = 0; }
     G.anim_factor2 = 0.f;
-    if (!G.anim_on) { G.anim_factor = 1.f; return; }
+    /* playing increments (Play, or a steps export) shows each one's true shape: a swing of
+       each static increment on top would scale the motion, so a turning part would grow and
+       shrink instead of turn. Mode shapes and steady-state steps keep their swing. */
+    bool by_step = (G.playing && G.loaded && G.frd.n_steps > 1) || (G.seq_left > 0 && G.seq_steps);
+    bool swings = G.loaded && G.step < G.frd.n_steps && (G.frd.steps[G.step].modal || G.harmonic);
+    if (!G.anim_on || (by_step && !swings)) { G.anim_factor = 1.f; return; }
     double ph = fmod(cv_now() - off, (double)CV_MAX(G.anim_period, 0.1f)) / CV_MAX(G.anim_period, 0.1f);
     if (G.seq_left > 0 && !G.seq_steps)     /* exporting the deformation: exact cycles */
         ph = (double)(((G.seq_total - G.seq_left) % G.seq_total + G.seq_total) % G.seq_total) / G.seq_total;
@@ -481,10 +486,16 @@ static void frame(void) {
     }
 
     if (G.playing && G.loaded && G.frd.n_steps > 1 && !still_capture()) {   /* a still holds its increment */
-        double now = cv_now();
-        if (now - G.last_tick >= 1.0 / CV_MAX(G.fps, 0.1f)) {
+        /* An increment can cost more than a frame (decoding, a big mesh): changing it on every
+           frame would leave none for the camera, the buttons and typing. So the next change
+           waits at least as long again as the last one took: half the time or more stays free. */
+        static double cost;
+        double now = cv_now(), gap = 1.0 / CV_MAX(G.fps, 0.1f);
+        if (gap < 2.0 * cost) gap = 2.0 * cost;
+        if (now - G.last_tick >= gap) {
             G.last_tick = now;
             app_set_step((G.step + 1) % G.frd.n_steps);
+            cost = CV_MIN(cv_now() - now, 1.0);
         }
     }
 

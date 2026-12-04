@@ -588,7 +588,12 @@ it was left, and at first the filters and the kept ones are folded:
 ## Looking at results
 
 - Animation: mode shapes, steady-state phases, deformation cycles, step
-  playback. Undeformed ghost, min / max markers.
+  playback. Undeformed ghost, min / max markers. Animate swings one increment's
+  displacement (0 to its value, like a scaled warp): a large rotation shows as a
+  stretch there. To see a part turn, play the increments (space): each shows its
+  true shape, Animate pauses on static increments while they play. A slow increment
+  (a big model) leaves at least as much time again to the camera and the panels
+  before the next one.
 - Probe a node or element, find by id, history of a node over all steps, path
   plots between nodes or through the wall. The Inspector pane (right, `]`) shows
   the probe on its Inspect tab: at the top what is picked and the value, the

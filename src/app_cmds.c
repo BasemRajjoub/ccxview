@@ -124,6 +124,9 @@ static void x_vback(void) { app_view_undo(-1); }
 static void x_vfwd(void) { app_view_undo(+1); }
 static void x_true(void) { G.deform_auto = false; G.deform_scale = 1.f; G.deform = true; }
 static void x_auto(void) { G.deform_auto = true; G.deform_scale = G.auto_scale; G.deform = true; }
+/* a scale set by hand (search, palette) is kept: auto off, as the toolbar's box does; else
+   the next increment (Play, arrows) puts the auto scale back over it */
+static void x_dscale(void) { G.deform_auto = false; G.deform = true; }
 static void x_png(void) { app_export_png(); }
 static void x_anim(void) { app_export_animation(); }
 static void x_csv(void) { app_export_data(false); }
@@ -404,7 +407,7 @@ const cv_cmd cv_cmds[] = {
     BOOLP("deform", "Deform", "displacement shape displaced", "Draw the shape displaced by DISP x scale", G.deform, NULL, BAR),
     ACT("deform_true", "Deformation 1:1", "true scale displacement", "True scale: the displacement as computed (scale 1)", x_true, BAR),
     ACT("deform_auto", "Deformation auto scale", "automatic scale exaggerate", "Scale so the largest displacement is ~10% of the model", x_auto, BAR),
-    FLT("deform_scale", "Deformation scale", "displacement multiplier exaggerate magnify", "Displacement multiplier", G.deform_scale, 0.f, 1e6f, 1.f, NULL, BAR),
+    FLT("deform_scale", "Deformation scale", "displacement multiplier exaggerate magnify", "Displacement multiplier", G.deform_scale, 0.f, 1e6f, 1.f, x_dscale, BAR),
     BOOLG("animate", "Animate", "swing oscillate mode shape movie", "Swing the deformation of this increment over time", g_anim, s_anim, BAR),
     ENUMP("anim_mode", "Animation swing", "0..1 -1..1 mode shape", "0..1: grow and relax. -1..1: swing both ways (mode shapes)", G.anim_mode, it_anim, NULL, BAR),
     FLT("anim_period", "Animation seconds per cycle", "speed period", "Seconds per animation cycle", G.anim_period, 0.2f, 20.f, 0.25f, NULL, BAR),
