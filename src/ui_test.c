@@ -658,7 +658,7 @@ static bool home_back(struct nk_context* ctx) {
     return G.home.set && v3_dot(v3_scale(f, -1.f), g_e0) > 0.999f;
 }
 static void go_front(struct nk_context* ctx) { app_view(CV_VIEW_PX); }
-static void iso_clear_home(struct nk_context* ctx) { memset(&G.home, 0, sizeof G.home); app_view(CV_VIEW_ISO); G.gizmo_menu = false; }
+static void iso_clear_home(struct nk_context* ctx) { app_set_orbit_free(false); memset(&G.home, 0, sizeof G.home); app_view(CV_VIEW_ISO); G.gizmo_menu = false; }
 static bool looks_from_px(struct nk_context* ctx) {
     v3 eye, f, r, u;
     cam_basis(&G.cam, &eye, &f, &r, &u);
