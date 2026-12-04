@@ -194,7 +194,7 @@ void cv_cap_edges(const cv_cap_model* m, const cv_cap_prep* p, float d, float ep
         if (!(p->lo[e] <= d && d < p->hi[e])) continue;
         int nc = corners_of(f->etype[e]), kind = nc == 8 ? 0 : nc == 6 ? 1 : 2;
         uint32_t b = f->eoff[e];
-        float q[8 * PW];
+        float q[8 * PW] = { 0 };                        /* PS is read by vertex() too */
         for (int i = 0; i < nc; i++) {                  /* the corners only: a straight outline, curved by the mid nodes in truth */
             uint32_t nd = f->conn[b + i];
             for (int c = 0; c < 3; c++) {

@@ -135,7 +135,7 @@ void refresh_path(void) {
 /* the markers follow the picks: redrawn when one of them (or the model or
    step under them) changes */
 void app_marks_sync(void) {
-    uint64_t k[] = { G.loaded, (uintptr_t)G.frd.xyz, (uintptr_t)G.disp, (uint64_t)G.step,
+    uint64_t k[] = { G.loaded, (uintptr_t)G.frd.xyz, (uintptr_t)G.disp, (uint64_t)G.step, (uint64_t)G.at_t0,
                      G.probe_on && G.probe.hit && app_pk(CV_PK_NODE) ? G.probe.node : UINT32_MAX,
                      G.path_arm ? G.path_a : UINT32_MAX,
                      G.hist_open ? G.hist_node : UINT32_MAX,
