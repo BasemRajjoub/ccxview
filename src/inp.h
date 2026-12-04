@@ -170,10 +170,10 @@ typedef struct { uint32_t id; int32_t ix; } cv_idix;
 typedef struct { uint32_t id, lay0, nlay; } cv_layered;
 
 /* Output variables whose GLOBAL= decides whether the .frd holds local values:
-   U (DISP, also FORCI), RF (FORC), V (VELO), VF (V3DF) in the *TRANSFORM system of
+   U (DISP, also FORCI), RF (FORC), V (VELO), VF (V3DF), A (ACCE) in the *TRANSFORM system of
    their node; S (STRESS), E (TOSTRAIN, MESTRAIN), HFL (FLUX) in the *ORIENTATION
    of their element. */
-enum { CV_OUT_U, CV_OUT_RF, CV_OUT_V, CV_OUT_VF, CV_OUT_S, CV_OUT_E, CV_OUT_HFL, CV_OUT_N };
+enum { CV_OUT_U, CV_OUT_RF, CV_OUT_V, CV_OUT_VF, CV_OUT_A, CV_OUT_S, CV_OUT_E, CV_OUT_HFL, CV_OUT_N };
 
 /* A step's procedure, from its keyword (*STATIC, *FREQUENCY ...) */
 enum { CV_PROC_NONE, CV_PROC_STATIC, CV_PROC_FREQUENCY, CV_PROC_BUCKLE, CV_PROC_DYNAMIC, CV_PROC_MODAL_DYNAMIC,
