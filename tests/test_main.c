@@ -37,6 +37,7 @@ static int g_fail = 0, g_checks = 0;
 #include "t_measure.h"
 #include "t_clipplane.h"
 #include "t_tbtext.h"
+#include "t_cli_help.h"
 #include "t_mesh.h"
 #include "t_pyramid.h"
 #include "t_cpal.h"
@@ -1780,6 +1781,7 @@ int main(void) {
     test_measure();
     test_clipplane();
     test_tbtext();
+    test_cli_help();
     test_feature_edges();
     test_plane_mask();
     test_box_elems();

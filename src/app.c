@@ -3,6 +3,7 @@
 #include "app_int.h"
 #include "cap.h"
 #include "cgx.h"
+#include "cli_help.h"
 #include "quality.h"
 #include "failure.h"
 #include "gpu.h"
@@ -1385,7 +1386,11 @@ sapp_desc sokol_main(int argc, char* argv[]) {
         else if (!strcmp(argv[i], "--look") && i + 1 < argc && O.nopts < 31) {   /* the faces' light: shading + look */
             const char* l = argv[++i];
             int k = !strcmp(l, "flat") ? 0 : !strcmp(l, "headlight") ? 1 : !strcmp(l, "studio") ? 2 : -1;
-            if (k < 0) fprintf(stderr, "ccxview: --look %s: flat, headlight or studio\n", l);
+            static const char* views[] = { "iso", "+x", "-x", "+y", "-y", "+z", "-z" };   /* or a view direction */
+            int d = -1;
+            for (int v = 0; v < 7; v++) if (!strcasecmp(l, views[v])) d = v;
+            if (d >= 0) O.look = d;
+            else if (k < 0) fprintf(stderr, "ccxview: --look %s: flat, headlight, studio or iso, +x, -x, +y, -y, +z, -z\n", l);
             else if (k == 2) { O.opts[O.nopts++] = "render_view=1"; O.opts[O.nopts++] = "shading=1"; O.opts[O.nopts++] = "look=1"; }
             else { O.opts[O.nopts++] = "render_view=0"; O.opts[O.nopts++] = k ? "plain_shading=1" : "plain_shading=0"; }
         }
@@ -1506,7 +1511,8 @@ sapp_desc sokol_main(int argc, char* argv[]) {
             ui_fpick_open(i + 1 < argc && argv[i + 1][0] != '-' && !pf ? argv[++i] : NULL);
         }
         else if (!strcmp(argv[i], "--check-cmds")) { int bad = cv_cmds_check(stdout); printf("%d features, %d problems\n", cv_cmd_count(), bad); exit(bad != 0); }
-        else if (!strcmp(argv[i], "--version")) { printf("ccxview %s\n", CV_VERSION); exit(0); }
+        else if (!strcmp(argv[i], "--version") || !strcmp(argv[i], "-v")) { printf("ccxview %s\n", CV_VERSION); exit(0); }
+        else if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h") || !strcmp(argv[i], "-?")) { cv_help_print(stdout, CV_VERSION); exit(0); }
         else if (!strcmp(argv[i], "--field") && i + 1 < argc) O.field = argv[++i];
         else if (!strcmp(argv[i], "--calc") && i + 1 < argc) O.calc = argv[++i];
         else if (!strcmp(argv[i], "--formula-lib") && i + 1 < argc) O.formula_lib = argv[++i];
@@ -1538,11 +1544,6 @@ sapp_desc sokol_main(int argc, char* argv[]) {
         else if (!strcmp(argv[i], "--linearize") && i + 1 < argc) O.lin_ids = argv[++i];
         else if (!strcmp(argv[i], "--integrate") && i + 1 < argc) O.integ = argv[++i];
         else if (!strcmp(argv[i], "--integrate-csv") && i + 1 < argc) O.integ_csv = argv[++i];
-        else if (!strcmp(argv[i], "--look") && i + 1 < argc) {
-            static const char* names[] = { "iso", "+x", "-x", "+y", "-y", "+z", "-z" };
-            const char* v = argv[++i];
-            for (int k = 0; k < 7; k++) if (!strcasecmp(v, names[k])) O.look = k;
-        }
         else if (!strcmp(argv[i], "--background") && i + 1 < argc && O.nopts < 32) {
             static const char* const opt[CV_BG_N] = { "bg_mode=0", "bg_mode=1", "bg_mode=2", "bg_mode=3", "bg_mode=4" };
             const char* v = argv[++i];
@@ -1596,6 +1597,11 @@ sapp_desc sokol_main(int argc, char* argv[]) {
             static const char* n[FM_N] = { "field", "type", "material", "group", "plain", "set", "section" };
             i++;
             for (int k = 0; k < FM_N; k++) if (!strcmp(argv[i], n[k])) O.faces = k;
+        }
+        else if (argv[i][0] == '-' && argv[i][1] && strncmp(argv[i], "-psn_", 5)) {   /* not a file (-psn_: macOS Finder) */
+            if (cv_help_knows(argv[i])) fprintf(stderr, "ccxview: %s: its value is missing, or it was given too many times (see ccxview --help)\n", argv[i]);
+            else fprintf(stderr, "ccxview: unknown option %s (see ccxview --help)\n", argv[i]);
+            exit(2);
         }
         else O.argv_path = argv[i];
     }

@@ -169,7 +169,9 @@ ccxview model.frd --no-sidecar              # neither read nor write model.ccxvi
 ccxview model.frd --opt key=value           # any setting of ccxview.ini for this run
 ccxview model.frd --software                # CPU rendering
 ccxview --check model.frd                   # headless parse for CI
-ccxview --version
+ccxview --version                           # also -v
+ccxview --help                              # the options and a few examples (also -h), then quit;
+                                            #   an unknown option is an error (exit 2), not a file to open
 ```
 
 `--opt` takes every key of `ccxview.ini`, for example `--opt bands=0`, and a few
