@@ -273,6 +273,23 @@ follow the deformed shape; a bolt's preload sits on its section inside the
 bolt, so it is drawn in front of the faces. [keywords.md](keywords.md) lists every keyword read
 and what is drawn for it; `samples/symbols/` shows them all.
 
+Masses, springs, dashpots, gaps and the spokes of rigid bodies, couplings and
+DCOUP3D elements are coloured by the shown nodal field at their nodes (Layers >
+Symbol sizes > "coloured by the field", `--opt sym_field=0` for the fixed
+colours; on while the field is a nodal one, so not for element means, Gauss
+points or element-nodal values). A spoke goes from its reference node's colour
+to the colour of each driven node. A node the results do not hold (CalculiX
+drops a coupling's reference node when only a constraint uses it) has no value:
+its parts are grey, and its place and shift are estimated from the nodes it is
+tied to. A mass or reference node can carry the extreme of a result, and it is
+in no element, so the legend's automatic range takes in the mass, DCOUP3D and
+reference nodes whose symbols are shown (the switches, the ticked links, the
+crop box and hidden groups count), and the Min / Max markers can land on them.
+A locked range stays as set. A DCOUP3D is drawn as a reference-node marker (three
+bars) with the spokes of its `*DISTRIBUTING COUPLING`, not as a spring to the
+ground. All of it rides on the same displacement as the model: the scale, the
+animation, the second displacement of steady-state steps, smooth steps.
+
 Loads with an `*AMPLITUDE` are drawn and labelled with their value at the time
 of the increment on screen (tabular amplitudes, step or total time). Elements a
 `*MODEL CHANGE` removed are hidden in the steps they are out, and left out of

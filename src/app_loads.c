@@ -269,13 +269,23 @@ static void cross(layer* l, const float p[3], float r, const float d[6]) {
 float deck_stroke(void) { return 0.045f * G.sym_len * CV_MIN(CV_MAX(G.sym_thick, 0.1f), 10.f); }
 
 /* springs, dashpots, masses, gaps and links are built as lines (deck_seg pairs): each as a tube */
-void deck_lines_inst(int which, const cv_fvec* pos, const cv_fvec* disp, float r) {
-    cv_fvec in = {0};
+void deck_lines_inst_s(int which, int whichx, const cv_fvec* pos, const cv_fvec* disp, const cv_fvec* scal, float r) {
+    cv_fvec in = {0}, ex = {0};
     size_t nseg = disp->n == 2 * pos->n ? pos->n / 6 : 0;
-    for (size_t i = 0; i < nseg; i++)       /* each end moves with its own vertex */
-        deck_inst2(&in, pos->a + 6 * i, pos->a + 6 * i + 3, r, r, 0, disp->a + 12 * i, disp->a + 12 * i + 6);
+    if (scal && scal->n != pos->n / 3) scal = NULL;
+    for (size_t i = 0; i < nseg; i++) {      /* each end moves with its own vertex */
+        float s = scal ? 0.5f * (scal->a[2 * i] + scal->a[2 * i + 1]) : 0.f;
+        bool none = s != s;
+        deck_inst2(none ? &ex : &in, pos->a + 6 * i, pos->a + 6 * i + 3, r, r, none ? 0.f : s,
+                   disp->a + 12 * i, disp->a + 12 * i + 6);
+    }
     cv_render_inst(which, in.a, (uint32_t)(in.n / CV_INST_FLOATS));
-    cv_free_vec(in);
+    if (whichx >= 0) cv_render_inst(whichx, ex.a, (uint32_t)(ex.n / CV_INST_FLOATS));
+    cv_free_vec(in); cv_free_vec(ex);
+}
+
+void deck_lines_inst(int which, const cv_fvec* pos, const cv_fvec* disp, float r) {
+    deck_lines_inst_s(which, -1, pos, disp, NULL, r);
 }
 
 /* ---- where things are ------------------------------------------------------------ */

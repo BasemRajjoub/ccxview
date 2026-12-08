@@ -5,6 +5,7 @@
    deck's own mesh, or the .frd's -- CalculiX keeps element and node numbers). */
 #include "app.h"
 #include "inp.h"
+#include "symnodes.h"
 #include "os.h"
 #include <math.h>
 
@@ -454,8 +455,10 @@ static void node_pd(uint32_t i, float p[3], float d[6]) {
    axis nodes are not in the expanded .frd mesh at all. */
 static bool node_visible(uint32_t n) { return !D.nvis || D.nvis[n]; }
 
-bool deck_node_pd(uint32_t id, float p[3], float d[6]) {
+/* the same, and which shown node it is (UINT32_MAX: the results lack it, its place and shift are the deck's / estimated) */
+static bool node_pd_at(uint32_t id, float p[3], float d[6], uint32_t* shown) {
     uint32_t n = shown_node(&G.frd, id);
+    if (shown) *shown = n;
     if (n != UINT32_MAX) { if (!node_visible(n)) return false; node_pd(n, p, d); return true; }
     uint32_t dn = D.d.mesh.n_nodes ? cv_frd_node_index(&D.d.mesh, id) : UINT32_MAX;
     if (dn == UINT32_MAX) return false;
@@ -468,6 +471,24 @@ bool deck_node_pd(uint32_t id, float p[3], float d[6]) {
     if (G.crop_on)                                  /* the crop box applies to these too */
         for (int k = 0; k < 3; k++) if (p[k] < G.job.crop_lo[k] || p[k] > G.job.crop_hi[k]) return false;
     return true;
+}
+
+bool deck_node_pd(uint32_t id, float p[3], float d[6]) { return node_pd_at(id, p, d, NULL); }
+
+/* ---- colour: the shown nodal field at a symbol's nodes ---------------------------------
+   One value per symbol part (the mean of its two ends); NaN where the results have none --
+   the node is not in them (a coupling's reference node: CalculiX drops it, its place is
+   estimated), or the field is undefined there -- and such a part is drawn grey (render.h DISCX). */
+bool deck_sym_colored(void) {
+    return G.sym_field && G.loaded && G.has_field && G.scalar && !G.elem_mode && G.field_src == 0 &&
+           !app_en_active() && !app_nrec_active();
+}
+
+static float node_val(uint32_t shown) { return shown == UINT32_MAX || !G.scalar ? NAN : G.scalar[shown]; }
+
+/* pad the per-vertex scalars to the vertices pushed since (one symbol), all s */
+static void fill_s(cv_fvec* ls, const cv_fvec* lp, float s) {
+    while (ls->n < lp->n / 3) cv_push(*ls, s);
 }
 
 /* unit vector least aligned with u, then made perpendicular to it */
@@ -563,17 +584,32 @@ static void mass_symbol(cv_fvec* pos, cv_fvec* disp, const float p[3], const flo
     }
 }
 
+/* a reference node: three bars through it (a mass is a cube, a spring a zigzag) */
+static void ref_marker(cv_fvec* pos, cv_fvec* disp, const float p[3], const float d[6], float h) {
+    for (int a = 0; a < 3; a++) {
+        float q0[3], q1[3];
+        memcpy(q0, p, sizeof q0); memcpy(q1, p, sizeof q1);
+        q0[a] -= h; q1[a] += h;
+        push3(pos, q0); push6(disp, d); push3(pos, q1); push6(disp, d);
+    }
+}
+
 static void refresh_discrete(void) {
-    cv_fvec lp = {0}, ld = {0};
+    cv_fvec lp = {0}, ld = {0}, ls = {0};
+    const bool col = deck_sym_colored();
     float L = CV_MAX(G.bc_scale, 0.01f) * G.sym_len;
     if (D.on && G.loaded) {
         for (uint32_t i = 0; i < D.d.ndisc; i++) {
             const cv_discrete* q = &D.d.disc[i];
             float a[3], da[6], b[3], db[6];
-            if (!deck_node_pd(q->n[0], a, da)) continue;
-            if (q->kind == CV_DISC_MASS) { mass_symbol(&lp, &ld, a, da, 0.18f * L); continue; }
+            uint32_t sa, sb = UINT32_MAX;
+            if (!node_pd_at(q->n[0], a, da, &sa)) continue;
+            if (q->kind == CV_DISC_MASS) { mass_symbol(&lp, &ld, a, da, 0.18f * L); fill_s(&ls, &lp, node_val(sa)); continue; }
+            if (q->kind == CV_DISC_DCOUP) {     /* a coupling's reference node: no spring, no ground; its spokes are the link's */
+                ref_marker(&lp, &ld, a, da, 0.22f * L); fill_s(&ls, &lp, node_val(sa)); continue;
+            }
             if (q->nn == 2) {
-                if (!deck_node_pd(q->n[1], b, db)) continue;
+                if (!node_pd_at(q->n[1], b, db, &sb)) continue;
             } else {                                      /* grounded: along its dof, ground bar at the end */
                 int k = q->dof ? (q->dof - 1) % 3 : 1;
                 memcpy(b, a, sizeof b); memcpy(db, da, sizeof db);
@@ -591,10 +627,11 @@ static void refresh_discrete(void) {
                     ((r->n[0] == q->n[0] && r->n[1] == q->n[1]) || (r->n[0] == q->n[1] && r->n[1] == q->n[0]))) lane++;
             }
             discrete_symbol(&lp, &ld, q->kind, a, da, b, db, L, lane);
+            fill_s(&ls, &lp, q->nn == 2 ? 0.5f * (node_val(sa) + node_val(sb)) : node_val(sa));
         }
     }
-    deck_lines_inst(CV_INST_DISC, &lp, &ld, deck_stroke());
-    cv_free_vec(lp); cv_free_vec(ld);
+    deck_lines_inst_s(CV_INST_DISC, CV_INST_DISCX, &lp, &ld, col ? &ls : NULL, deck_stroke());
+    cv_free_vec(lp); cv_free_vec(ld); cv_free_vec(ls);
 }
 
 /* nodes (shown indices) of a deck surface: its node list, or the corners of its faces */
@@ -698,13 +735,15 @@ static void estimate_absent(void) {
 
 /* spiders: reference node to every driven node (equation: first term to the others) */
 static void refresh_links(void) {
-    cv_fvec lp = {0}, ld = {0};
+    cv_fvec lp = {0}, ld = {0}, ls = {0};
+    const bool col = deck_sym_colored();
     if (D.on && G.loaded) {
         for (int i = 0; i < D.d.nlinks; i++) {
             const cv_link* l = &D.d.links[i];
             if (!D.link_on[i] || l->kind == CV_LINK_TIE || l->kind == CV_LINK_CONTACT) continue;
             float r[3], rd[6];
-            bool have_ref = l->ref && deck_node_pd(l->ref, r, rd);
+            uint32_t rs = UINT32_MAX;
+            bool have_ref = l->ref && node_pd_at(l->ref, r, rd, &rs);
             u32vec tgt = {0};
             for (uint32_t j = 0; j < l->n; j++) {
                 uint32_t n = shown_node(&G.frd, l->nodes[j]);
@@ -714,9 +753,17 @@ static void refresh_links(void) {
             for (size_t j = 0; j < tgt.n; j++) {
                 float p[3], d[6];
                 node_pd(tgt.a[j], p, d);
-                if (l->kind == CV_LINK_EQUATION && j == 0 && !have_ref) { memcpy(r, p, sizeof r); memcpy(rd, d, sizeof rd); have_ref = true; continue; }
+                if (l->kind == CV_LINK_EQUATION && j == 0 && !have_ref) { memcpy(r, p, sizeof r); memcpy(rd, d, sizeof rd); rs = tgt.a[j]; have_ref = true; continue; }
                 if (!have_ref) continue;
                 if (l->kind == CV_LINK_EQUATION && G.frd.node_id[tgt.a[j]] == l->ref) continue;
+                if (col) {          /* two halves, each in its own end's colour */
+                    float m[3], md[6];
+                    for (int k = 0; k < 3; k++) m[k] = 0.5f * (r[k] + p[k]);
+                    for (int k = 0; k < 6; k++) md[k] = 0.5f * (rd[k] + d[k]);
+                    push3(&lp, r); push6(&ld, rd); push3(&lp, m); push6(&ld, md); fill_s(&ls, &lp, node_val(rs));
+                    push3(&lp, m); push6(&ld, md); push3(&lp, p); push6(&ld, d); fill_s(&ls, &lp, node_val(tgt.a[j]));
+                    continue;
+                }
                 deck_seg(&lp, &ld, r, p, rd);
                 /* the far end carries its own displacement: patch the last vertex */
                 memcpy(ld.a + ld.n - 6, d, 6 * sizeof(float));
@@ -724,8 +771,8 @@ static void refresh_links(void) {
             cv_free_vec(tgt);
         }
     }
-    deck_lines_inst(CV_INST_LINK, &lp, &ld, 0.5f * deck_stroke());    /* spiders have many legs: thinner */
-    cv_free_vec(lp); cv_free_vec(ld);
+    deck_lines_inst_s(CV_INST_LINK, CV_INST_LINKX, &lp, &ld, col ? &ls : NULL, 0.5f * deck_stroke());    /* spiders have many legs: thinner */
+    cv_free_vec(lp); cv_free_vec(ld); cv_free_vec(ls);
 }
 
 /* a surface is highlighted when ticked itself; a tie or contact pair ticked draws its
@@ -759,6 +806,39 @@ static void mark_free_nodes(uint8_t* nvis) {
     free(used);
 }
 
+void deck_refresh_symbols(void) {
+    refresh_discrete();
+    refresh_links();
+}
+
+/* The nodes only symbols stand on that the legend's range takes in: those whose symbols are
+   coloured by the field and shown (switches, ticked links, crop box and hidden groups). */
+const uint32_t* deck_range_nodes(size_t* n) {
+    static uint32_t* buf; static size_t cap;
+    *n = 0;
+    if (!D.on || !G.loaded || !deck_sym_colored()) return NULL;
+    size_t need = (size_t)D.d.ndisc + 2 * (size_t)D.d.nlinks;
+    if (need > cap) { free(buf); buf = malloc(need * sizeof *buf); cap = buf ? need : 0; }
+    if (!buf) return NULL;
+    size_t k = cv_sym_nodes(&D.d, &G.frd, G.show_disc, G.show_links, D.link_on, buf, cap), m = 0;
+    for (size_t i = 0; i < k; i++) if (node_visible(buf[i])) buf[m++] = buf[i];
+    *n = m;
+    return buf;
+}
+
+/* a switch the range depends on moved (the symbols' on / off, a ticked link): colours and range follow */
+void deck_sym_poll(void) {
+    static unsigned last = ~0u;
+    unsigned key = (G.show_disc ? 1u : 0) | (G.show_links ? 2u : 0) | (deck_sym_colored() ? 4u : 0);
+    for (int i = 0; D.on && D.link_on && i < D.d.nlinks && i < 24; i++) key = key * 3u + (D.link_on[i] ? 1u : 0);
+    if (key == last) return;
+    bool first = last == ~0u;
+    last = key;
+    if (first || !G.loaded) return;
+    deck_refresh_symbols();
+    app_refresh_range();
+}
+
 void deck_refresh_highlight(void) {
     /* glyphs only at nodes of visible elements (crop box, unticked groups), and at nodes in no element */
     free(D.nvis); D.nvis = NULL;
@@ -770,8 +850,7 @@ void deck_refresh_highlight(void) {
     if (removed_changed() && !G.show_removed) app_groups_changed();   /* another step: elements out or back */
     estimate_absent();
     loads_refresh();
-    refresh_discrete();
-    refresh_links();
+    deck_refresh_symbols();
     cv_fvec pp = {0}, pd = {0}, tp = {0}, td = {0};
     const cv_frd* f = &G.frd;
     if (D.on && G.loaded) {

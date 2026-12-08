@@ -6,6 +6,7 @@
    segment; the legend covers both increments so the colours do not flicker. What is not
    blended (vectors, tensors, trajectories, contact, labels, probe values) stays on increment k. */
 #include "app_int.h"
+#include "symnodes.h"
 #include "interp.h"
 #include "steppos.h"
 #include <math.h>
@@ -107,6 +108,12 @@ bool app_interp_field(void) {
         ok = cv_interp_range(bufA, bufA, ids, n, &loA, &hiA) && cv_interp_range(bufB, bufB, ids, n, &loB, &hiB);
     }
     if (!ok) return false;
+    if (!G.elem_mode) {                         /* the mass and reference nodes shown count in both ends' ranges */
+        size_t ns;
+        const uint32_t* sn = deck_range_nodes(&ns);
+        cv_sym_fold(bufA, G.frd.n_nodes, sn, ns, &loA, &hiA, NULL, NULL);
+        cv_sym_fold(bufB, G.frd.n_nodes, sn, ns, &loB, &hiB, NULL, NULL);
+    }
     have = true;
     blend_fill();
     return true;
@@ -118,6 +125,7 @@ static void t_changed(bool fill) {
         if (fill) blend_fill();
         cv_render_scalar(G.scalar, G.frd.n_nodes);
         if (G.elem_mode) refresh_tri_values();
+        if (deck_sym_colored()) deck_refresh_symbols();      /* the symbols' colours glide with the field */
     }
     view_bounds();
     G.field_gen++;

@@ -75,6 +75,7 @@ typedef struct {
     float label_rgb[3], label_box_rgba[4];
     float label_px;            /* how far a label reaches from its point, px: the depth pull (app_label_frame) */
     int   vectors_color;       /* CV_COLOR_SOLID or CV_COLOR_NODAL */
+    int   symbols_color;       /* the same, for the springs, masses and spiders (CV_INST_DISC / LINK) */
     float geo_size;
     int   vp_x, vp_y, vp_w, vp_h; /* viewport in framebuffer pixels, origin top-left */
     struct { bool on; float rgb[3], alpha; } mesh[CV_MESH_N];   /* imported geometry: shown, its colour, 0..1 */
@@ -179,12 +180,14 @@ void cv_render_aux2(int which, const float* pos, const float* disp, const float*
 /* CV_INST_TRAJ1 / TRAJ3: principal stress trajectories of S1 / S3 */
 enum { CV_INST_BC, CV_INST_LD, CV_INST_MOM, CV_INST_HEAT, CV_INST_DISC, CV_INST_LINK, CV_INST_VEC,
        CV_INST_TENS, CV_INST_COMP, CV_INST_TRAJ1, CV_INST_TRAJ3, CV_INST_BOLTLD, CV_INST_BOLTBC, CV_INST_SUB,
-       CV_INST_CLINK, CV_INST_CSLN, CV_INST_N };
+       CV_INST_CLINK, CV_INST_CSLN, CV_INST_DISCX, CV_INST_LINKX, CV_INST_N };
 /* BOLTLD / BOLTBC: bolt preloads (load colour) and held bolts (support colour), drawn in
    front of everything: a pretension section lies inside the bolt. SUB: what the global
    model drives in a submodel (*BOUNDARY, SUBMODEL; *DSLOAD, SUBMODEL), in a colour of its own.
    CLINK / CSLN: the contact elements' lines slave -> master and slave face outlines, a
-   couple of pixels wide whatever the zoom (app_contact.c) */
+   couple of pixels wide whatever the zoom (app_contact.c).
+   DISCX / LINKX: the parts of DISC / LINK that have no value of the shown field to be coloured
+   by (a node the results lack: its place is estimated), in grey (app_deck.c) */
 #define CV_INST_FLOATS 21
 void cv_render_inst(int which, const float* inst, uint32_t n);
 

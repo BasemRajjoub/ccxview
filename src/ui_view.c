@@ -49,6 +49,13 @@ static void symbol_sizes(struct nk_context* ctx) {
         ch |= uik_check(ctx, "thin crowded symbols", &G.sym_thin,
                         "Where supports or loads crowd (a plane held at every node of a fine mesh),\n"
                         "draw one of a kind per patch of their own size. Off: one at every node");
+        if (uik_check(ctx, "coloured by the field", &G.sym_field,
+                      "Masses, springs and coupling lines coloured by the shown nodal field at their nodes\n"
+                      "(a mass or reference node can carry the maximum: the legend's automatic range takes the\n"
+                      "ones shown in). Grey: no value there, or its place is estimated (the node is not in the results)")) {
+            deck_refresh_symbols();
+            app_refresh_range();
+        }
         if (G.sym_thick < 0) G.sym_thick = 1.f;
         if (deck_has_bc() || deck_has_discrete()) {
             ch |= scale_slider(ctx, "supports", "Supports, springs and masses, times the symbol size", &G.bc_scale, 0.1f, 10.f);

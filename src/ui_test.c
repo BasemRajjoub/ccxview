@@ -870,6 +870,8 @@ static void symbols_open(struct nk_context* ctx) {
     struct nk_window* w = nk_window_find(ctx, "Scene");
     if (w) w->scrollbar.y = 0;
 }
+static bool symcol_off(struct nk_context* ctx) { return !G.sym_field; }
+static void symcol_on(struct nk_context* ctx) { G.sym_field = true; deck_refresh_symbols(); app_refresh_range(); sections_open(ctx); }
 static bool thin_on(struct nk_context* ctx) { return G.sym_thin; }
 static void thin_off(struct nk_context* ctx) { G.sym_thin = false; sections_open(ctx); }
 static void clip_panel(struct nk_context* ctx) {
@@ -2566,6 +2568,10 @@ static const step script[] = {
     CASE("symbol sizes: thin crowded symbols"),
     DO(symbols_open), WAIT(3), AT_TIP("Scene", "Where supports or loads crowd"), CLICK, EXPECT(thin_on, "thinning turns on"),
     DO(thin_off), WAIT(2), PANELS_ANSWER,
+
+    CASE("symbol sizes: masses and couplings coloured by the field"),
+    DO(symbols_open), WAIT(3), AT_TIP("Scene", "Masses, springs and coupling lines coloured"), CLICK, EXPECT(symcol_off, "the symbols go back to their fixed colours"),
+    DO(symcol_on), WAIT(2), PANELS_ANSWER,
 
     CASE("tips: the status bar's switch turns the tooltips off and on"),
     AT_TIP("Status", "Tooltips like this one"), CLICK, WAIT(2), EXPECT(tips_off, "tooltips are off"),

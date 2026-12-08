@@ -1798,8 +1798,9 @@ void cv_render_draw(const cv_draw* d) {
                 draw_inst_map(CV_INST_TRAJ3, sg ? CV_COLOR_NODAL : CV_COLOR_SOLID, cmp_rgb, sg ? &c : d, px, R.div_view, false);
             }
         }
-        if (d->links) draw_inst(CV_INST_LINK, CV_COLOR_SOLID, link_rgb, d, px);
-        if (d->discrete) draw_inst(CV_INST_DISC, CV_COLOR_SOLID, disc_rgb, d, px);
+        static const float est_rgb[3] = { 0.55f, 0.55f, 0.58f };
+        if (d->links) { draw_inst(CV_INST_LINK, d->symbols_color, link_rgb, d, px); draw_inst(CV_INST_LINKX, CV_COLOR_SOLID, est_rgb, d, px); }
+        if (d->discrete) { draw_inst(CV_INST_DISC, d->symbols_color, disc_rgb, d, px); draw_inst(CV_INST_DISCX, CV_COLOR_SOLID, est_rgb, d, px); }
         if (d->labels) draw_labels(d);
     }
     {

@@ -159,6 +159,7 @@ ccxview model.frd --labels node,value,loads # labels on the model, any mix of: n
 ccxview model.frd --labels node,minmax --label-offset max:1:80,-60 --label-offset node:940:-40,30
                                             # a label moved by hand: KIND:ID:DX,DY px (x right, y down), repeatable;
                                             #   kinds node elem gp min max measure set link load support material
+ccxview model.inp --opt sym_field=0        # masses, springs and couplings in their fixed colours (default: coloured by the shown field)
 ccxview model.inp --opt sym_thin=1          # crowded supports and loads thinned to a pattern
 ccxview model.frd --mesh-window --opt mq_lim_aspect=5 --opt mesh_warn_pct=2   # mesh report, own limits
 ccxview model.frd --deck-window --step 2    # the Deck window: steps, model changes, submodel, amplitudes
