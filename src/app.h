@@ -541,6 +541,7 @@ typedef struct {
     bool      sym_auto;              /* symbol size follows the model's size (else sym_size) */
     float     sym_size;              /* symbol size by hand, model units */
     float     sym_thick;             /* thickness of the symbols' lines, times the default (4.5 % of the symbol size) */
+    bool      sym_field;             /* masses, springs and couplings coloured by the shown nodal field at their nodes (grey: no value) */
     bool      sym_thin;              /* crowded supports and loads: one of a kind per patch of their size (off: every node) */
 
     /* file dialogs */
@@ -1117,6 +1118,10 @@ bool* deck_link_flags(void);         /* per link: drawn (spiders) / highlighted 
 void deck_seg(cv_fvec* pos, cv_fvec* disp, const float* a, const float* b, const float* d);   /* one line, both ends moving by d */
 /* where a deck node is drawn and how it moves; false when it is not shown */
 bool deck_node_pd(uint32_t id, float p[3], float d[6]);
+bool deck_sym_colored(void);                 /* masses, springs and spiders are coloured by the shown field */
+void deck_refresh_symbols(void);             /* their instances rebuilt (a field, step or switch changed) */
+const uint32_t* deck_range_nodes(size_t* n);  /* shown-node indices of the symbol-only nodes the legend's range takes in (may repeat) */
+void deck_sym_poll(void);                    /* every frame: the symbols' switches moved? then colours and range follow */
 uint32_t deck_elem(const cv_frd* f, uint32_t id);    /* the shown element of a deck element id, UINT32_MAX if none */
 void app_symbol_size(void);          /* G.sym_len from the model or the hand-set size; redraws the symbols */
 /* a symbol body (render.h, cv_render_inst) appended to v: from a to b, a radius at either end */
@@ -1126,6 +1131,9 @@ void deck_inst2(cv_fvec* v, const float a[3], const float b[3], float ra, float 
                 const float da[6], const float db[6]);
 /* the lines of pos / disp (deck_seg pairs) as tubes of radius r, uploaded to instance layer `which` */
 void deck_lines_inst(int which, const cv_fvec* pos, const cv_fvec* disp, float r);
+/* the same, each segment with the mean of its two vertices' scalars (scal, one per vertex; NULL: none);
+   a segment whose scalar is NaN goes to layer `whichx` (grey: no value) */
+void deck_lines_inst_s(int which, int whichx, const cv_fvec* pos, const cv_fvec* disp, const cv_fvec* scal, float r);
 float deck_stroke(void);             /* the radius of a symbol's stroke: G.sym_len and G.sym_thick */
 void loads_refresh(void);            /* app_loads.c: the support and load glyphs of the step on screen */
 int  deck_step(void);                 /* app_loads.c: the deck's *STEP on screen (0-based), -1 no deck */

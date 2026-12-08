@@ -48,6 +48,7 @@ static void a_ten(void) { app_tensors_changed(); }
 static void a_traj(void) { app_traj_changed(); }
 static void a_label(void) { app_label_changed(); }
 static void a_range(void) { app_refresh_range(); }
+static void a_symcol(void) { deck_refresh_symbols(); app_refresh_range(); }
 static void a_symsize(void) { app_symbol_size(); }
 static void a_select(void) { app_select(G.field_name, G.comp); }
 static int  g_cmap(void) { return G.cmap < CV_CMAP_N ? G.cmap : 0; }   /* the user's palettes: in the legend's own picker (cmap_combo) */
@@ -358,6 +359,7 @@ const cv_cmd cv_cmds[] = {
     ACT("ui_100", "UI size: 100 %", "zoom scale interface reset ctrl 0", "The whole interface back at 100 % (Ctrl 0)", x_z100, SET("Interface")),
     BOOLP("sym_auto", "Symbols: auto size", "supports loads size", "Symbols sized from the model: 2.5 % of its diagonal", G.sym_auto, a_symsize, VW("Symbol sizes", CV_TREE_SYMBOLS)),
     FLT("sym_thick", "Symbols: thickness", "supports loads line width", "Thickness of the symbols' lines, times the default", G.sym_thick, 0.2f, 5.f, 0.05f, a_hl, VW("Symbol sizes", CV_TREE_SYMBOLS)),
+    BOOLP("sym_field", "Symbols coloured by the field", "masses springs couplings spiders rigid body reference node colour legend range", "Masses, springs and coupling lines coloured by the shown nodal field at their nodes, and the legend's automatic range taking in the reference and mass nodes shown (grey: no value, an estimated place)", G.sym_field, a_symcol, VW("Symbol sizes", CV_TREE_SYMBOLS)),
     BOOLP("sym_thin", "Thin crowded symbols", "supports loads declutter", "Where supports or loads crowd, draw one of a kind per patch of their own size", G.sym_thin, a_hl, VW("Symbol sizes", CV_TREE_SYMBOLS)),
     FLT("bc_scale", "Supports: size", "symbols", "Supports, springs and masses, times the symbol size", G.bc_scale, 0.1f, 10.f, 0.05f, a_hl, VW("Symbol sizes", CV_TREE_SYMBOLS)),
     FLT("load_scale", "Loads: size", "symbols arrows", "Load arrows, times the symbol size", G.load_scale, 0.1f, 10.f, 0.05f, a_hl, VW("Symbol sizes", CV_TREE_SYMBOLS)),

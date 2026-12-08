@@ -5,6 +5,7 @@
    linearization). */
 #include "app_int.h"
 #include "eclass.h"
+#include "symnodes.h"
 #include "label.h"
 #include "calc.h"
 #include "calclib.h"
@@ -383,6 +384,11 @@ void app_refresh_range(void) {
         if (isinf(x)) continue;
         if (x < G.data_min) { G.data_min = x; G.min_at = i; }
         if (x > G.data_max) { G.data_max = x; G.max_at = i; }
+    }
+    if (!en && !G.elem_mode && G.field_src == 0 && G.scalar) {     /* the mass and reference nodes shown: in no element, in no skin */
+        size_t ns;
+        const uint32_t* sn = deck_range_nodes(&ns);
+        if (ns) cv_sym_fold(v, G.frd.n_nodes, sn, ns, &G.data_min, &G.data_max, &G.min_at, &G.max_at);
     }
     if (G.min_at == UINT32_MAX) { G.data_min = 0; G.data_max = 1; }   /* nothing but NaN */
     if (en) {                                /* the elements the extremes are in (the view goes to an element) */
@@ -792,6 +798,7 @@ void refresh_field(void) {
     refresh_vectors();
     refresh_tensors();
     refresh_traj();
+    if (deck_loaded()) deck_refresh_symbols();   /* masses and spiders take the field's colours */
     refresh_lin();
     refresh_path();
     refresh_hist();

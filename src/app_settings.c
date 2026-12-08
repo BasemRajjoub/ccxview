@@ -46,7 +46,7 @@ static const setting S[] = {
     B(show_faces), I(faces_mode, 0, FM_N - 1), B(show_edges), B(edges_field), B(edges_auto), B(show_outline), F(outline_angle, 0.1f, 180), B(mid_faces),
     B(show_nodes), B(nodes_field), F(point_size, 0.5f, 64), B(gp_colored), F(gp_size, 0.5f, 256), B(nodal_recovery), F(avg_pct, 0, 100), B(avg_across_materials), B(en_on), I(en_avg, 0, CV_EN_AVG_N - 1), I(en_side, 0, CV_EN_SIDE_N - 1),
     B(show_bc), B(show_loads), F(bc_scale, 0.01f, 100), F(load_scale, 0.01f, 100),
-    B(sym_auto), F(sym_size, 0, 1e30f), F(sym_thick, 0.1f, 10), B(sym_thin),
+    B(sym_auto), F(sym_size, 0, 1e30f), F(sym_thick, 0.1f, 10), B(sym_thin), B(sym_field),
     B(show_disc), B(show_links), B(show_hl), F(hl_size, 0.5f, 64), B(show_removed), F(model_alpha, 0, 1),
     B(cel_show), B(cel_master), B(cel_surfs), B(cel_front), I(cel_pick, -1, 100000),
     I(cel_draw, 0, CV_CDRAW_N - 1), I(cel_by, 0, CV_CBY_N - 1), B(cel_closed), B(cel_open), B(cel_true),

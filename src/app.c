@@ -136,7 +136,7 @@ static void init(void) {
     G.tensor_scale = 1.f;
     G.traj_spacing = 2.f;
     G.bc_scale = G.load_scale = 1.f;
-    G.sym_auto = true; G.sym_thick = 1.f;
+    G.sym_auto = true; G.sym_thick = 1.f; G.sym_field = true;
     G.bg[0] = 0.33f; G.bg[1] = 0.32f; G.bg[2] = 0.31f;   /* neutral warm grey */
     G.hl_size = 8.f;
     G.scene_on = G.insp_on = true; G.scene_w = 310.f; G.insp_w = 340.f;
@@ -442,6 +442,7 @@ static void frame(void) {
     app_pvd_tick();
     update_title();
     tick_anim();
+    deck_sym_poll();
     tick_flight();
     {   /* a 3D mouse, when there is one (macOS, Linux, Windows backends; elsewhere cv_ndof_open says no) */
         static bool have;
@@ -568,6 +569,7 @@ static void frame(void) {
         d.geo_points = G.show_geo_pts; d.geo_curves = G.show_geo_crv; d.geo_surfaces = G.show_geo_srf;
         d.geo_size = G.geo_size * ui_scale();
         d.supports = G.show_bc; d.loads = G.show_loads; d.discrete = G.show_disc; d.links = G.show_links;
+        d.symbols_color = deck_sym_colored() ? CV_COLOR_NODAL : CV_COLOR_SOLID;
         d.vectors = G.show_vec; d.vectors_color = G.vec_colored && G.has_field ? CV_COLOR_NODAL : CV_COLOR_SOLID;
         d.tensors = G.show_tensor; d.tensors_color = G.tensor_colored && G.has_field ? CV_COLOR_NODAL : CV_COLOR_SOLID;
         d.sign_lim = app_tensor_cross_lim();
