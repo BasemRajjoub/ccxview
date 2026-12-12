@@ -2249,7 +2249,7 @@ static const step script[] = {
     DO(close_all), DO(af_prep), DO(settings_open), WAIT(3), AT_WIN("Settings", 0.5f, 0.5f), WHEEL(-3), WAIT(3), AT_TIP("Settings", "Play shows every sub-step"), CLICK, WAIT(2), EXPECT(af_on, "the setting is on"),
     DO(settings_close), DO(sm_play), WAIT(90), EXPECT(sm_played, "Play advances sub-step by sub-step"), DO(sm_end), DO(af_off), WAIT(2), PANELS_ANSWER,
     CASE("number field: a double click selects all, typing replaces the value (the s/inc box in the time bar)"),
-    DO(close_all), DO(nf_prep), WAIT(3), AT_TIP_X("Timebar", "Seconds per increment while playing", 0.62f), CLICK, WAIT(2), TYPE("77"), WAIT(2),
+    DO(close_all), DO(nf_prep), WAIT(3), AT_TIP_X("Timebar", "Seconds per increment while playing", 0.62f), CLICK, WAIT(2), TYPE("77"), WAIT(90),   /* long enough that the pair below is not a double click with the click above */
     CLICK, CLICK, WAIT(2), TYPE("1.5"), WAIT(2), DO(key_enter), WAIT(3), EXPECT(nf_set, "the typed 1.5 replaced the whole value"), DO(sm_off), WAIT(2), PANELS_ANSWER,
 
     CASE("title block: the Display box shows it, a right click on it opens its settings"),
