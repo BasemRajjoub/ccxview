@@ -21,33 +21,34 @@ static struct {
     float*    ipv;            /* scalar per point, NaN if missing */
     float*    gpos;           /* 3 per point: undeformed position (NaN if unknown) */
     float*    gdisp;          /* 3 per point */
+    float*    gdisp2;         /* 3 per point: between two increments, what the second one adds (G.disp2) */
     uint32_t  n;              /* points */
 } P = { .block = -1 };
 static uint32_t gen;           /* bumped as the .dat changes: the table cache (gp_table) */
 
 /* the points as last uploaded, kept for the labels (app_label.c) */
-static struct { cv_fvec pos, disp, val; CV_VEC(uint32_t) elem; CV_VEC(uint8_t) ip; } K;
-static void keep_clear(void) { K.pos.n = K.disp.n = K.val.n = K.elem.n = K.ip.n = 0; }
-static void keep_point(const float x[3], const float d[3], float v, uint32_t e, int k) {
-    if (!cv_reserve(K.pos, K.pos.n + 3) || !cv_reserve(K.disp, K.disp.n + 3) || !cv_reserve(K.val, K.val.n + 1) ||
+static struct { cv_fvec pos, disp, disp2, val; CV_VEC(uint32_t) elem; CV_VEC(uint8_t) ip; } K;
+static void keep_clear(void) { K.pos.n = K.disp.n = K.disp2.n = K.val.n = K.elem.n = K.ip.n = 0; }
+static void keep_point(const float x[3], const float d[3], const float d2[3], float v, uint32_t e, int k) {
+    if (!cv_reserve(K.pos, K.pos.n + 3) || !cv_reserve(K.disp, K.disp.n + 3) || !cv_reserve(K.disp2, K.disp2.n + 3) || !cv_reserve(K.val, K.val.n + 1) ||
         !cv_reserve(K.elem, K.elem.n + 1) || !cv_reserve(K.ip, K.ip.n + 1)) return;
-    for (int j = 0; j < 3; j++) { K.pos.a[K.pos.n++] = x[j]; K.disp.a[K.disp.n++] = d[j]; }
+    for (int j = 0; j < 3; j++) { K.pos.a[K.pos.n++] = x[j]; K.disp.a[K.disp.n++] = d[j]; K.disp2.a[K.disp2.n++] = d2[j]; }
     K.val.a[K.val.n++] = v; K.elem.a[K.elem.n++] = e; K.ip.a[K.ip.n++] = (uint8_t)k;
 }
 gp_points gp_last(void) {
-    gp_points g = { K.pos.a, K.disp.a, K.val.a, K.elem.a, K.ip.a, (uint32_t)K.val.n };
+    gp_points g = { K.pos.a, K.disp.a, K.disp2.a, K.val.a, K.elem.a, K.ip.a, (uint32_t)K.val.n };
     return g;
 }
 /* the points to the renderer, and to the labels when they show them */
-static void upload(const float* pos, const float* disp, const float* val, uint32_t n) {
-    cv_render_aux(CV_AUX_GP, pos, disp, val, n);
+static void upload(const float* pos, const float* disp, const float* disp2, const float* val, uint32_t n) {
+    cv_render_aux2(CV_AUX_GP, pos, disp, disp2, val, n);
     if (!n) keep_clear();
     if (app_label_on(CV_LABEL_GPVALUE) || app_label_on(CV_LABEL_GPID)) app_label_changed();
 }
 
 static void free_arrays(void) {
-    free(P.epos); free(P.enip); free(P.ipv); free(P.gpos); free(P.gdisp);
-    P.epos = NULL; P.enip = NULL; P.ipv = NULL; P.gpos = NULL; P.gdisp = NULL;
+    free(P.epos); free(P.enip); free(P.ipv); free(P.gpos); free(P.gdisp); free(P.gdisp2);
+    P.epos = NULL; P.enip = NULL; P.ipv = NULL; P.gpos = NULL; P.gdisp = NULL; P.gdisp2 = NULL;
     P.n = 0;
     P.block = -1;
 }
@@ -60,7 +61,7 @@ void gp_clear(void) {
     memset(&P.dat, 0, sizeof P.dat);
     P.on = false;
     P.path[0] = 0;
-    upload(NULL, NULL, NULL, 0);
+    upload(NULL, NULL, NULL, NULL, 0);
 }
 
 void gp_set(cv_dat* d, const char* path) {
@@ -134,29 +135,30 @@ static int find_block(const char* name, bool coord) {
     return -1;
 }
 
-static void elem_point(uint32_t e, const double xi[3], float pos[3], float disp[3]) {
+static void elem_point(uint32_t e, const double xi[3], float pos[3], float disp[3], float disp2[3]) {
     const int t = G.frd.etype[e];
     const uint32_t b = G.frd.eoff[e], nn = G.frd.eoff[e + 1] - b;
     double N[20];
     pos[0] = pos[1] = pos[2] = NAN;
-    disp[0] = disp[1] = disp[2] = 0;
+    disp[0] = disp[1] = disp[2] = disp2[0] = disp2[1] = disp2[2] = 0;
     if (nn > 20 || !cv_shape(t, (int)nn, xi, N)) return;
-    double x[3] = { 0, 0, 0 }, d[3] = { 0, 0, 0 };
+    double x[3] = { 0, 0, 0 }, d[3] = { 0, 0, 0 }, d2[3] = { 0, 0, 0 };
     for (uint32_t i = 0; i < nn; i++) {
         uint32_t nd = G.frd.conn[b + (uint32_t)cv_frd_node_pos(t, (int)nn, (int)i)];
         for (int k = 0; k < 3; k++) {
             x[k] += N[i] * G.frd.xyz[3 * nd + k];
             if (G.disp) d[k] += N[i] * G.disp[3 * nd + k];
+            if (G.disp2) d2[k] += N[i] * G.disp2[3 * nd + k];
         }
     }
-    for (int k = 0; k < 3; k++) { pos[k] = (float)x[k]; disp[k] = (float)d[k]; }
+    for (int k = 0; k < 3; k++) { pos[k] = (float)x[k]; disp[k] = (float)d[k]; disp2[k] = (float)d2[k]; }
 }
 
 /* ---- geometry ------------------------------------------------------------------- */
 
 void gp_refresh_geometry(void) {
     if (!P.on || P.block < 0 || !P.epos) {
-        upload(NULL, NULL, NULL, 0);
+        upload(NULL, NULL, NULL, NULL, 0);
         return;
     }
     /* per-point displacement follows the current increment */
@@ -165,28 +167,28 @@ void gp_refresh_geometry(void) {
         for (int k = 0; k < P.enip[e]; k++) {
             uint32_t i = P.epos[e] + (uint32_t)k;
             double xi[3];
-            float x[3], d[3];
+            float x[3], d[3], d2[3];
             if (!cv_ip_param(G.frd.etype[e], P.enip[e], k, xi)) continue;
-            elem_point(e, xi, x, d);
+            elem_point(e, xi, x, d, d2);
             memcpy(P.gdisp + 3 * i, d, sizeof d);
+            memcpy(P.gdisp2 + 3 * i, d2, sizeof d2);
         }
     }
     /* Gauss points of visible elements */
-    CV_VEC(float) gp = {0}, gd = {0}, gv = {0};
+    CV_VEC(float) gp = {0}, gd = {0}, gd2 = {0}, gv = {0};
     keep_clear();
     for (uint32_t e = 0; e < G.frd.n_elems; e++) {
         if (P.epos[e] == UINT32_MAX || (G.vis && !G.vis[e])) continue;
         for (int k = 0; k < P.enip[e]; k++) {
             uint32_t i = P.epos[e] + (uint32_t)k;
             if (P.gpos[3 * i] != P.gpos[3 * i]) continue;       /* no position */
-            for (int j = 0; j < 3; j++) { cv_push(gp, P.gpos[3 * i + j]); cv_push(gd, P.gdisp[3 * i + j]); }
+            for (int j = 0; j < 3; j++) { cv_push(gp, P.gpos[3 * i + j]); cv_push(gd, P.gdisp[3 * i + j]); cv_push(gd2, P.gdisp2[3 * i + j]); }
             cv_push(gv, P.ipv[i]);
-            keep_point(P.gpos + 3 * i, P.gdisp + 3 * i, P.ipv[i], e, k);
+            keep_point(P.gpos + 3 * i, P.gdisp + 3 * i, P.gdisp2 + 3 * i, P.ipv[i], e, k);
         }
     }
-    upload(gp.a, gd.a, gv.a, (uint32_t)gv.n);
-    cv_free_vec(gp); cv_free_vec(gd); cv_free_vec(gv);
-
+    upload(gp.a, gd.a, G.disp2 ? gd2.a : NULL, gv.a, (uint32_t)gv.n);
+    cv_free_vec(gp); cv_free_vec(gd); cv_free_vec(gd2); cv_free_vec(gv);
 }
 
 /* ---- nodal fields -----------------------------------------------------------------
@@ -214,12 +216,12 @@ static int default_nip(int t) {
 }
 
 void gp_build_nodal(void) {
-    if (!G.loaded || !G.show_gp) { upload(NULL, NULL, NULL, 0); return; }
+    if (!G.loaded || !G.show_gp) { upload(NULL, NULL, NULL, NULL, 0); return; }
     const uint32_t E = G.frd.n_elems;
     size_t total = 0;
     for (uint32_t e = 0; e < E; e++) if (!G.vis || G.vis[e]) total += (size_t)default_nip(G.frd.etype[e]);
     bool one = total > 8000000;          /* huge models: one point per element keeps it drawable */
-    CV_VEC(float) gp = {0}, gd = {0}, gv = {0};
+    CV_VEC(float) gp = {0}, gd = {0}, gd2 = {0}, gv = {0};
     keep_clear();
     const bool val = G.has_field && G.scalar;
     /* the field's components, when the scalar shown is an invariant of them */
@@ -238,12 +240,13 @@ void gp_build_nodal(void) {
         for (int k = 0; k < nip; k++) {
             double xi[3], N[20];
             if (!cv_ip_param(t, nip, k, xi) || nn > 20 || !cv_shape(t, (int)nn, xi, N)) continue;
-            double x[3] = { 0, 0, 0 }, d[3] = { 0, 0, 0 }, v = 0, c[CV_MAX_COMP] = { 0 };
+            double x[3] = { 0, 0, 0 }, d[3] = { 0, 0, 0 }, d2[3] = { 0, 0, 0 }, v = 0, c[CV_MAX_COMP] = { 0 };
             for (uint32_t i = 0; i < nn; i++) {
                 uint32_t nd = G.frd.conn[b + (uint32_t)cv_frd_node_pos(t, (int)nn, (int)i)];
                 for (int j = 0; j < 3; j++) {
                     x[j] += N[i] * G.frd.xyz[3 * nd + j];
                     if (G.disp) d[j] += N[i] * G.disp[3 * nd + j];
+                    if (G.disp2) d2[j] += N[i] * G.disp2[3 * nd + j];
                 }
                 if (comp) for (int j = 0; j < nc; j++) c[j] += N[i] * comp[(size_t)nd * nc + j];
                 else if (val) v += N[i] * G.scalar[nd];
@@ -254,14 +257,14 @@ void gp_build_nodal(void) {
                 cv_field_scalar(cf, nc, 1, G.comp, &out);
                 v = out;
             }
-            if (!cv_reserve(gp, gp.n + 3) || !cv_reserve(gd, gd.n + 3) || !cv_push(gv, val ? (float)v : NAN)) goto done;
-            for (int j = 0; j < 3; j++) { gp.a[gp.n++] = (float)x[j]; gd.a[gd.n++] = (float)d[j]; }
-            keep_point(gp.a + gp.n - 3, gd.a + gd.n - 3, gv.a[gv.n - 1], e, k);
+            if (!cv_reserve(gp, gp.n + 3) || !cv_reserve(gd, gd.n + 3) || !cv_reserve(gd2, gd2.n + 3) || !cv_push(gv, val ? (float)v : NAN)) goto done;
+            for (int j = 0; j < 3; j++) { gp.a[gp.n++] = (float)x[j]; gd.a[gd.n++] = (float)d[j]; gd2.a[gd2.n++] = (float)d2[j]; }
+            keep_point(gp.a + gp.n - 3, gd.a + gd.n - 3, gd2.a + gd2.n - 3, gv.a[gv.n - 1], e, k);
         }
     }
 done:
-    upload(gp.a, gd.a, gv.a, (uint32_t)gv.n);
-    cv_free_vec(gp); cv_free_vec(gd); cv_free_vec(gv);
+    upload(gp.a, gd.a, G.disp2 ? gd2.a : NULL, gv.a, (uint32_t)gv.n);
+    cv_free_vec(gp); cv_free_vec(gd); cv_free_vec(gd2); cv_free_vec(gv);
 }
 
 /* ---- values -------------------------------------------------------------------- */
@@ -295,7 +298,8 @@ bool gp_refresh(void) {
     P.ipv = malloc((size_t)CV_MAX(n, 1) * sizeof(float));
     P.gpos = malloc((size_t)CV_MAX(n, 1) * 3 * sizeof(float));
     P.gdisp = calloc((size_t)CV_MAX(n, 1) * 3, sizeof(float));
-    if (!P.ipv || !P.gpos || !P.gdisp) { free(rec); free_arrays(); return false; }
+    P.gdisp2 = calloc((size_t)CV_MAX(n, 1) * 3, sizeof(float));
+    if (!P.ipv || !P.gpos || !P.gdisp || !P.gdisp2) { free(rec); free_arrays(); return false; }
     for (uint32_t i = 0; i < n; i++) P.ipv[i] = NAN;
     for (uint32_t i = 0; i < 3 * n; i++) P.gpos[i] = NAN;
     for (uint32_t r = 0; r < b->n; r++) {
@@ -326,9 +330,9 @@ bool gp_refresh(void) {
         if (P.epos[e] == UINT32_MAX) continue;
         for (int k = 0; k < P.enip[e]; k++) {
             double xi[3];
-            float x[3], d[3];
+            float x[3], d[3], d2[3];
             if (!cv_ip_param(G.frd.etype[e], P.enip[e], k, xi)) continue;
-            elem_point(e, xi, x, d);
+            elem_point(e, xi, x, d, d2);
             memcpy(P.gpos + 3 * (P.epos[e] + (uint32_t)k), x, sizeof x);
         }
     }
@@ -406,8 +410,8 @@ int gp_nearest(uint32_t e, const float hit[3], float scale) {
     float p[3 * CV_DATIP_MAX];
     for (int r = 0; r < t.n; r++) {
         double xi[3];
-        float x[3] = { NAN, NAN, NAN }, d[3] = { 0, 0, 0 };
-        if (cv_ip_param(G.frd.etype[e], t.ip[t.n - 1], t.ip[r] - 1, xi)) elem_point(e, xi, x, d);
+        float x[3] = { NAN, NAN, NAN }, d[3] = { 0, 0, 0 }, d2[3];
+        if (cv_ip_param(G.frd.etype[e], t.ip[t.n - 1], t.ip[r] - 1, xi)) elem_point(e, xi, x, d, d2);
         for (int k = 0; k < 3; k++) p[3 * r + k] = x[k] + d[k] * scale;
     }
     int r = cv_datip_nearest(p, t.n, hit);

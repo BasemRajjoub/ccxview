@@ -458,7 +458,7 @@ static void build_anchors(void) {
             if (need_val && g.val[k] != g.val[k]) continue;
             if (G.label_probe_only && !(G.probe_on && g.elem[k] == G.probe.elem)) continue;
             if (G.label_sel_only && !(emark && emark[g.elem[k]])) continue;
-            float d6[6] = { g.disp[3 * k], g.disp[3 * k + 1], g.disp[3 * k + 2], 0, 0, 0 }, pc[3], pd[6];
+            float d6[6] = { g.disp[3 * k], g.disp[3 * k + 1], g.disp[3 * k + 2], g.disp2[3 * k], g.disp2[3 * k + 1], g.disp2[3 * k + 2] }, pc[3], pd[6];
             float r = elem_anchor(g.elem[k], pc, pd);
             anchor_ref(g.pos + 3 * k, d6, NULL, SRC_GAUSS, k, 1.2f * r);
         }

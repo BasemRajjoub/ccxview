@@ -252,8 +252,9 @@ void refresh_tri_values(void) {
         size_t nv = G.skin.n_tri * 3;
         float* pos = malloc(nv * 3 * sizeof(float));
         float* disp = G.disp ? malloc(nv * 3 * sizeof(float)) : NULL;
+        float* disp2 = G.disp && G.disp2 ? malloc(nv * 3 * sizeof(float)) : NULL;     /* between two increments */
         float* val = malloc(nv * sizeof(float));
-        if (pos && val && (disp || !G.disp)) {
+        if (pos && val && (disp || !G.disp) && (disp2 || !G.disp2 || !G.disp)) {
             for (size_t t = 0; t < G.skin.n_tri; t++) {
                 uint32_t e = G.skin.tri_elem[t];
                 CV_ASSERT(e < G.frd.n_elems);
@@ -262,15 +263,16 @@ void refresh_tri_values(void) {
                     CV_ASSERT(n < G.frd.n_nodes);
                     memcpy(pos + (3 * t + k) * 3, G.frd.xyz + 3 * n, 3 * sizeof(float));
                     if (disp) memcpy(disp + (3 * t + k) * 3, G.disp + 3 * n, 3 * sizeof(float));
+                    if (disp2) memcpy(disp2 + (3 * t + k) * 3, G.disp2 + 3 * n, 3 * sizeof(float));
                     val[3 * t + k] = nrec ? nrec_value(e, n) : G.elem_val[e];
                 }
             }
-            cv_render_aux(CV_AUX_ELEMTRI, pos, disp, val, (uint32_t)nv);
+            cv_render_aux2(CV_AUX_ELEMTRI, pos, disp, disp2, val, (uint32_t)nv);
             cv_render_tri_values(NULL, 0);
-            free(pos); free(disp); free(val);
+            free(pos); free(disp); free(disp2); free(val);
             return;
         }
-        free(pos); free(disp); free(val);      /* out of memory: the texture path below */
+        free(pos); free(disp); free(disp2); free(val);      /* out of memory: the texture path below */
     }
     cv_render_aux(CV_AUX_ELEMTRI, NULL, NULL, NULL, 0);
     float* t = realloc(G.tri_val, G.skin.n_tri * sizeof(float));
@@ -285,18 +287,23 @@ void refresh_tri_values(void) {
 }
 
 /* the two extreme values as balls: at their node, or the element's centre */
-static bool extreme_pos(uint32_t at, float p[3], float d[3]) {
+static bool extreme_pos(uint32_t at, float p[3], float d[3], float d2[3]) {
     if (at == UINT32_MAX || G.field_src == 1) return false;
     if (!G.elem_mode) {
         memcpy(p, G.frd.xyz + 3 * at, 3 * sizeof(float));
         if (G.disp) memcpy(d, G.disp + 3 * at, 3 * sizeof(float)); else d[0] = d[1] = d[2] = 0;
+        if (G.disp2) memcpy(d2, G.disp2 + 3 * at, 3 * sizeof(float)); else d2[0] = d2[1] = d2[2] = 0;
         return true;
     }
     uint32_t b = G.frd.eoff[at], n = G.frd.eoff[at + 1] - b;
     if (!n) return false;
-    p[0] = p[1] = p[2] = d[0] = d[1] = d[2] = 0;
+    p[0] = p[1] = p[2] = d[0] = d[1] = d[2] = d2[0] = d2[1] = d2[2] = 0;
     for (uint32_t j = b; j < b + n; j++)
-        for (int k = 0; k < 3; k++) { p[k] += G.frd.xyz[3 * G.frd.conn[j] + k] / n; if (G.disp) d[k] += G.disp[3 * G.frd.conn[j] + k] / n; }
+        for (int k = 0; k < 3; k++) {
+            p[k] += G.frd.xyz[3 * G.frd.conn[j] + k] / n;
+            if (G.disp) d[k] += G.disp[3 * G.frd.conn[j] + k] / n;
+            if (G.disp2) d2[k] += G.disp2[3 * G.frd.conn[j] + k] / n;
+        }
     return true;
 }
 
@@ -304,15 +311,16 @@ static bool extreme_pos(uint32_t at, float p[3], float d[3]) {
 void refresh_markers(void) {
     uint32_t cap = 2 * G.ext_n, n = 0;
     float* pos = malloc(CV_MAX(cap, 1) * 3 * sizeof *pos);
-    float* disp = malloc(CV_MAX(cap, 1) * 3 * sizeof *disp);
+    float* disp = malloc(CV_MAX(cap, 1) * 6 * sizeof *disp);     /* DISP, then disp2 */
+    float* disp2 = disp ? disp + 3 * (size_t)CV_MAX(cap, 1) : NULL;
     float* val = malloc(CV_MAX(cap, 1) * sizeof *val);
     const float* v = G.elem_mode ? G.elem_val : G.scalar;
     if (pos && disp && val && G.has_field && v)
         for (uint32_t i = 0; i < cap; i++) {
             uint32_t at = i < G.ext_n ? G.ext_lo[i] : G.ext_hi[i - G.ext_n];
-            if (extreme_pos(at, pos + 3 * n, disp + 3 * n)) val[n++] = v[at];
+            if (extreme_pos(at, pos + 3 * n, disp + 3 * n, disp2 + 3 * n)) val[n++] = v[at];
         }
-    cv_render_aux(CV_AUX_MARK, n ? pos : NULL, disp, val, n);
+    cv_render_aux2(CV_AUX_MARK, n ? pos : NULL, disp, G.disp2 ? disp2 : NULL, val, n);
     free(pos); free(disp); free(val);
 }
 
@@ -737,6 +745,19 @@ static bool refresh_field_en(int fi) {
     return true;
 }
 
+/* What is drawn on top of the mesh at the nodes' places and carries the displacement with it
+   (G.disp, G.disp2). Rebuilt once the shape is set: a step, and again when smooth steps move to
+   another segment (app_interp.c), where the glyphs' own disp2 then follows t on the GPU. */
+void app_shape_overlays_refresh(void) {
+    refresh_gauss();
+    refresh_vectors();
+    refresh_tensors();
+    refresh_traj();
+    refresh_lin();
+    refresh_path();
+    app_label_changed();
+}
+
 void refresh_field(void) {
     app_en_stop();
     if (G.field_src == 1) { refresh_field_dat(); return; }
@@ -794,13 +815,8 @@ void refresh_field(void) {
     }
     G.field_gen++;
     refresh_tri_values();
-    refresh_gauss();
-    refresh_vectors();
-    refresh_tensors();
-    refresh_traj();
+    app_shape_overlays_refresh();
     if (deck_loaded()) deck_refresh_symbols();   /* masses and spiders take the field's colours */
-    refresh_lin();
-    refresh_path();
     refresh_hist();
     refresh_integ();
     app_sel_field_changed();               /* the extremes over the selection, in this field */

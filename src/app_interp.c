@@ -131,6 +131,15 @@ static void t_changed(bool fill) {
     G.field_gen++;
 }
 
+/* The overlays were built with app_set_pos, before G.disp2 existed: once per segment they are
+   built again with it, and the GPU moves them with t as it does the mesh. */
+static void app_shape_follow(void) {
+    refresh_tri_values();                       /* per-element faces, element-nodal faces */
+    refresh_markers();                          /* the min / max balls */
+    deck_refresh_highlight();                   /* loads, supports, discrete elements, links, highlights, selection, contact */
+    app_shape_overlays_refresh();
+}
+
 void app_interp_set(double p) {
     int cnt = app_step_count(), pos; float t;
     if (cnt < 1) return;
@@ -144,6 +153,7 @@ void app_interp_set(double p) {
     app_set_pos(pos);                           /* the full refresh of the lower increment; step_t is 0 */
     G.step_t = t;
     shape_blend();
+    app_shape_follow();                         /* what sits on the shape: on the blend, not on increment k */
     app_interp_field();                         /* blends G.scalar at t; shown by t_changed */
     t_changed(false);
 }
