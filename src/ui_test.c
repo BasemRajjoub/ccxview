@@ -751,6 +751,9 @@ static void sm_off(struct nk_context* ctx) { G.smooth_steps = false; app_interp_
 static bool sm_discrete(struct nk_context* ctx) { return G.step_t == 0.f && !G.disp2; }
 static void sm_play(struct nk_context* ctx) { G.smooth_steps = true; G.interp_n = 60; G.interp_sec = 10.f; app_set_pos(0); sm_start = app_interp_pos(); G.playing = true; G.last_tick = 0; }
 static bool sm_played(struct nk_context* ctx) { return G.playing && app_interp_pos() > sm_start && G.step_t > 0.f; }
+static bool tb_at_first(struct nk_context* ctx) { return app_step_pos() == 0; }
+static bool tb_at_last(struct nk_context* ctx) { return app_step_count() > 1 && app_step_pos() == app_step_count() - 1; }
+static void tb_mid(struct nk_context* ctx) { G.smooth_steps = false; G.playing = false; app_set_pos(1); }
 static void sm_end(struct nk_context* ctx) { G.playing = false; G.interp_n = 8; G.interp_sec = 0.5f; app_set_pos(0); }
 static bool title_settings_shown(struct nk_context* ctx) { return G.title_edit && win_of(ctx, "Title block") && !G.menu_on; }
 static bool title_settings_gone(struct nk_context* ctx) { return !G.title_edit; }
@@ -2212,6 +2215,10 @@ static const step script[] = {
     DO(sm_prep), WAIT(2), AT_TIP_X("Timebar", "#step slider", 0.10f), PRESS, WAIT(2), AT_TIP_X("Timebar", "#step slider", 0.115f), WAIT(2), RELEASE, WAIT(3),
     EXPECT(sm_snapped, "letting go snaps to a real increment"), DO(sm_off), WAIT(2), EXPECT(sm_discrete, "smooth off: whole increments"),
     DO(sm_prep), DO(sm_play), WAIT(90), EXPECT(sm_played, "Play in smooth mode advances between increments"), DO(sm_end), WAIT(2), PANELS_ANSWER,
+
+    CASE("time bar: the first and last buttons jump to the ends"),
+    DO(close_all), DO(tb_mid), WAIT(3), AT_TIP("Timebar", "Last increment"), CLICK, WAIT(2), EXPECT(tb_at_last, "the last position"),
+    AT_TIP("Timebar", "First increment"), CLICK, WAIT(2), EXPECT(tb_at_first, "the first position"), PANELS_ANSWER,
 
     CASE("title block: the Display box shows it, a right click on it opens its settings"),
     DO(settings_open), WAIT(3), AT_TIP("Settings", "A title block in the view"), CLICK, WAIT(3), EXPECT(title_shown, "the title block is in the view"), DO(settings_close), WAIT(2),
