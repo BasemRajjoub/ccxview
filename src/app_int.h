@@ -5,6 +5,7 @@
 #include "app.h"
 #include "contact.h"
 #include "sokol_gfx.h"
+#include "sokol_app.h"
 
 /* command-line options, parsed in app.c, applied when a file has loaded */
 typedef struct {
@@ -223,5 +224,7 @@ void  app_clayer_draw(const uint8_t* shown, cv_cinfo* I);
 void  app_clayer_clear(void);
 float app_cby_value(const cv_cslave* q, int by);
 void  app_cby_colours(cv_cinfo* I, float vmin, float vmax);
+
+void  app_edit_event(const sapp_event* ev);   /* app_idle.c: restart the cursor blink, find a double click */
 
 #endif

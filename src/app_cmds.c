@@ -337,6 +337,7 @@ const cv_cmd cv_cmds[] = {
     ACT("gizmo_home", "Home view", "gizmo view cube house reset", "Back to the model's home view (set with Set current view as home); none set: the iso view fitted", x_ghome, SET("Display")),
     ACT("gizmo_set_home", "Set current view as home", "gizmo view cube house save", "Keep the current camera as this model's home view (in its .ccxview file)", x_gsethome, SET("Display")),
     BOOLP("t0_frame", "Start at t = 0", "time zero unloaded initial first increment step bar playback", "The step bar and playback get one more position before increment 1: the unloaded model, zero field (static runs)", G.t0_frame, a_t0, SET("Display")),
+    BOOLP("edit_blink", "Blinking text cursor", "edit box field typing caret cursor blink", "The cursor of a text box or number field blinks (off: always shown)", G.edit_blink, NULL, SET("Display")),
     BOOLP("title_on", "Title block", "caption header file name date", "A title block in the view: file, solver, analysis, step, date (also in exports)", G.title_on, NULL, SET("Display")),
     ACT("title_edit", "Title block...", "caption header text lines date", "The title block's lines, free text, its date", x_title, SET("Display")),
     GO("goto_background", "Background colour", "backdrop colour white black grey", "The view's background colour, in exports too", SET("Background")),

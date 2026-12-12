@@ -168,6 +168,7 @@ typedef struct {
 
     /* active field: name + option, looked up again in every step */
     int       step;
+    bool      edit_blink;    /* setting: the text cursor of an edit box blinks */
     bool      t0_frame;      /* setting: a static run's step bar starts at t = 0, the unloaded state */
     bool      t0_session;    /* --at-t0: t = 0 offered for this session only, the t0_frame preference untouched */
     bool      at_t0;         /* showing that state now (step is 0, the field and displacement are zeroed) */
@@ -987,6 +988,8 @@ void app_refresh_range(void);
 bool app_busy(void);
 /* app_idle.c -- no redraw while nothing changes */
 void app_wake(void);                         /* draw the next few frames (an event, a change made outside a frame) */
+void app_edit_frame_begin(void);
+void app_edit_frame_end(bool editing);
 void app_wake_hover(void);    /* the mouse moved, no button down: fewer frames (HOVER_FPS) */
 bool app_redraw_needed(void);
 bool app_idle_skip(void);                    /* true: this frame is skipped (slept, no swap); call before any sg_ call */

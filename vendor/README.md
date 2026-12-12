@@ -6,7 +6,7 @@ Single-header libraries, unmodified, fetched from upstream master on 2026-09-25.
 |---|---|---|
 | sokol_app.h, sokol_gfx.h, sokol_glue.h, sokol_log.h | github.com/floooh/sokol | zlib | (sokol_app.h patched: `sapp_skip_present`, used by src/app_idle.c)
 | sokol_nuklear.h | github.com/floooh/sokol (util/) | zlib |
-| nuklear.h | github.com/Immediate-Mode-UI/Nuklear | MIT / public domain | (patched in `nk_property`: a property being typed into sets `win->edit.name` to no edit box's hash, so the window's text box with the stale name does not take the keys, #54)
+| nuklear.h | github.com/Immediate-Mode-UI/Nuklear | MIT / public domain | (patched in `nk_do_edit`: a blinking cursor and double click selecting all, `nk_ccx_edit_input`, fed by src/app_idle.c; patched in `nk_property`: a property being typed into sets `win->edit.name` to no edit box's hash, so the window's text box with the stale name does not take the keys, #54)
 | nuklear_style.c | github.com/Immediate-Mode-UI/Nuklear (demo/common/style.c, fetched 2026-09-29) | MIT / public domain |
 | stb_image_write.h | github.com/nothings/stb | MIT / public domain |
 | stb_sprintf.h (v1.10, fetched 2026-10-02) | github.com/nothings/stb | MIT / public domain |

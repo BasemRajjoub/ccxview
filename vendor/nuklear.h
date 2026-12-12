@@ -4638,6 +4638,8 @@ NK_API void nk_textedit_text(struct nk_text_edit*, const char*, int total_len);
 NK_API void nk_textedit_delete(struct nk_text_edit*, int where, int len);
 NK_API void nk_textedit_delete_selection(struct nk_text_edit*);
 NK_API void nk_textedit_select_all(struct nk_text_edit*);
+/* ccxview: the app tells the edit boxes the blink phase (cursor hidden) and a left double click this frame */
+NK_API void nk_ccx_edit_input(int cursor_hidden, int double_click);
 NK_API nk_bool nk_textedit_cut(struct nk_text_edit*);
 NK_API nk_bool nk_textedit_paste(struct nk_text_edit*, char const*, int len);
 NK_API void nk_textedit_undo(struct nk_text_edit*);
@@ -28470,6 +28472,9 @@ nk_filter_binary(const struct nk_text_edit *box, nk_rune unicode)
  *                          EDIT
  *
  * ===============================================================*/
+/* ccxview: blink phase and double click, set by the app each frame */
+static int nk_ccx_hide_cursor, nk_ccx_dbl_click;
+NK_API void nk_ccx_edit_input(int cursor_hidden, int double_click) { nk_ccx_hide_cursor = cursor_hidden; nk_ccx_dbl_click = double_click; }
 NK_LIB void
 nk_edit_draw_text(struct nk_command_buffer *out,
     const struct nk_style_edit *style, float pos_x, float pos_y,
@@ -28630,6 +28635,9 @@ nk_do_edit(nk_flags *state, struct nk_command_buffer *out,
         is_hovered = (char)nk_input_is_mouse_hovering_rect(in, area);
         if (select_all) {
             nk_textedit_select_all(edit);
+        } else if (is_hovered && nk_ccx_dbl_click && in->mouse.buttons[NK_BUTTON_LEFT].down &&
+            in->mouse.buttons[NK_BUTTON_LEFT].clicked) {
+            nk_textedit_select_all(edit);   /* ccxview: double click selects all */
         } else if (is_hovered && in->mouse.buttons[NK_BUTTON_LEFT].down &&
             in->mouse.buttons[NK_BUTTON_LEFT].clicked) {
             nk_textedit_click(edit, mouse_x, mouse_y, font, row_height);
@@ -29009,7 +29017,7 @@ nk_do_edit(nk_flags *state, struct nk_command_buffer *out,
         }
 
         /* cursor */
-        if (edit->select_start == edit->select_end)
+        if (edit->select_start == edit->select_end && !nk_ccx_hide_cursor)   /* ccxview: blink */
         {
             if (edit->cursor >= nk_str_len(&edit->string) ||
                 (cursor_ptr && *cursor_ptr == '\n')) {
@@ -29499,6 +29507,7 @@ nk_do_property(nk_flags *ws,
         NK_MEMCPY(buffer, dst, (nk_size)*length);
         *cursor = nk_utf_len(buffer, *length);
         *len = *length;
+        *select_begin = 0; *select_end = *length;   /* ccxview: entering a number selects all of it */
         length = len;
         dst = buffer;
         active = 0;
