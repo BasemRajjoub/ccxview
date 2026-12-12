@@ -12,7 +12,7 @@ Fast, portable viewer for CalculiX results and models. One small executable writ
 [macOS](https://github.com/BasemRajjoub/ccxview/releases/latest/download/ccxview-macos-arm64.tar.gz) ·
 [Web, one HTML file](https://github.com/BasemRajjoub/ccxview/releases/latest/download/ccxview-web.zip)
 
-**Website, pricing and support:** https://ccxview.basemrajjoub.com
+**Website, pricing and support:** https://ccxview.com
 
 ## Features
 
@@ -44,8 +44,8 @@ ccxview model.frd --calc "S1 - S3" --export mp4
 
 ## Licence
 
-ccxview is source-available under the [PolyForm Small Business License 1.0.0](LICENSE) with an additional permission. It is free for small businesses (fewer than 100 people and under about USD 1 million revenue), for personal non-commercial use, and for the non-commercial work of educational, research, non-profit and government institutions. Other companies need a commercial licence: [pricing](https://ccxview.basemrajjoub.com/pricing/). The name "ccxview" and the logo are not licensed: a changed version must use a different name, and every copy must keep the `Required Notice:` lines of the LICENSE. Vendored libraries keep their own licences: [vendor/README.md](vendor/README.md). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
+ccxview is source-available under the [PolyForm Small Business License 1.0.0](LICENSE) with an additional permission. It is free for small businesses (fewer than 100 people and under about USD 1 million revenue), for personal non-commercial use, and for the non-commercial work of educational, research, non-profit and government institutions. Other companies need a commercial licence: [pricing](https://ccxview.com/pricing/). The name "ccxview" and the logo are not licensed: a changed version must use a different name, and every copy must keep the `Required Notice:` lines of the LICENSE. Vendored libraries keep their own licences: [vendor/README.md](vendor/README.md). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Support the project
 
-If ccxview is useful to you and you use it for free, you can support its development with a [donation](https://buymeacoffee.com/basem.rajjoub). Companies that need a licence: see [pricing](https://ccxview.basemrajjoub.com/pricing/).
+If ccxview is useful to you and you use it for free, you can support its development with a [donation](https://buymeacoffee.com/basem.rajjoub). Companies that need a licence: see [pricing](https://ccxview.com/pricing/).
