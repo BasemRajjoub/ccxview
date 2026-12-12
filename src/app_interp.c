@@ -157,14 +157,19 @@ void app_interp_play(double now) {
     G.last_tick = now;
     if (fabs(app_interp_pos() - shown) > 1e-6) p = app_interp_pos();       /* moved by hand meanwhile */
     int cnt = app_step_count();
-    p = cv_interp_advance(p, dt, G.interp_sec, cnt);
+    int done;
+    p = cv_interp_play(p, dt, G.interp_sec, cnt, G.play_mode, &G.play_dir, &done);
     double q = cv_interp_quant(CV_MIN(p, (double)(cnt - 1)), G.interp_n);
-    if (fabs(q - target) < 1e-9 || now - last < 2.0 * cost) return;
+    if (fabs(q - target) < 1e-9 || now - last < 2.0 * cost) {
+        if (done && fabs(target - (cnt - 1)) < 1e-9) G.playing = false;      /* once: the end is on screen */
+        return;
+    }
     last = now;
     app_interp_set(q);
     target = q;
     shown = app_interp_pos();
     cost = CV_MIN(cv_now() - now, 1.0);
+    if (done && q >= cnt - 1 - 1e-9) G.playing = false;
 }
 
 /* the numbers are the ones of the "n/N" the step bar shows (the list's order, not the solver's increment) */

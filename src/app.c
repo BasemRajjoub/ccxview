@@ -22,6 +22,7 @@
 #include "sokol_gfx.h"
 #include "sokol_glue.h"
 #include "sokol_log.h"
+#include "interp.h"
 #include "nk.h"
 #include "sokol_nuklear.h"
 #include <ctype.h>
@@ -168,6 +169,7 @@ static void init(void) {
     G.render_samples = 64;
     G.look_ao_radius = 0.04f; G.look_ao_strength = 0.8f; G.look_exposure = 1.f;
     G.fps = 8;
+    G.play_dir = 1;
     G.smooth_steps = G.interp_snap = G.interp_ticks = G.interp_modes = true; G.interp_n = 8; G.interp_sec = 0.5f;
     G.cam.fovy = 30.f * 3.14159265f / 180.f;
     G.cam.dist = 3;
@@ -506,7 +508,9 @@ static void frame(void) {
         if (gap < 2.0 * cost) gap = 2.0 * cost;
         if (now - G.last_tick >= gap) {
             G.last_tick = now;
-            app_set_pos((app_step_pos() + 1) % app_step_count());
+            int done;
+            app_set_pos(cv_play_next(app_step_pos(), app_step_count(), G.play_mode, &G.play_dir, &done));
+            if (done) G.playing = false;
             cost = CV_MIN(cv_now() - now, 1.0);
         }
     }
@@ -1272,7 +1276,7 @@ static void event(const sapp_event* ev) {
                 case SAPP_KEYCODE_F: if (ctrl) G.find_open = true; else { app_view_push(); app_fit(); } break;
                 case SAPP_KEYCODE_E: if (ctrl) app_export_png(); break;
                 case SAPP_KEYCODE_G: if (!ctrl && !ev->key_repeat) app_set_flight(!G.flight); break;
-                case SAPP_KEYCODE_SPACE: G.playing = !G.playing; G.last_tick = 0; break;
+                case SAPP_KEYCODE_SPACE: app_play_toggle(); break;
                 case SAPP_KEYCODE_Z: if (ctrl) app_view_undo((ev->modifiers & SAPP_MODIFIER_SHIFT) ? +1 : -1); break;
                 case SAPP_KEYCODE_Y: if (ctrl) app_view_undo(+1); break;
                 case SAPP_KEYCODE_C:

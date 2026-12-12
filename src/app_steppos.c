@@ -23,6 +23,12 @@ void app_set_pos(int pos) {
 }
 
 /* between two increments (smooth steps) "back" goes to the one just before, not the one before that */
+void app_play_toggle(void) {
+    G.playing = !G.playing;
+    G.last_tick = 0;
+    if (G.playing && G.play_mode == 2 && app_step_count() > 1 && app_step_pos() == app_step_count() - 1) app_set_pos(0);
+}
+
 void app_step_by(int d) { app_set_pos(app_step_pos() + d + (G.step_t > 0 && d < 0 ? 1 : 0)); }
 
 /* the setting was switched (or a model loaded): leave t = 0 when it is gone */

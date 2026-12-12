@@ -754,6 +754,13 @@ static bool sm_played(struct nk_context* ctx) { return G.playing && app_interp_p
 static bool tb_at_first(struct nk_context* ctx) { return app_step_pos() == 0; }
 static bool tb_at_last(struct nk_context* ctx) { return app_step_count() > 1 && app_step_pos() == app_step_count() - 1; }
 static void tb_mid(struct nk_context* ctx) { G.smooth_steps = false; G.playing = false; app_set_pos(1); }
+static void pm_set(struct nk_context* ctx) { G.play_mode = 0; }
+static bool pm_swing(struct nk_context* ctx) { return G.play_mode == 1; }
+static bool pm_once(struct nk_context* ctx) { return G.play_mode == 2; }
+static bool pm_loop(struct nk_context* ctx) { return G.play_mode == 0; }
+static void pm_play_once(struct nk_context* ctx) { G.smooth_steps = false; G.play_mode = 2; G.fps = 60; app_set_pos(0); G.playing = true; G.last_tick = 0; }
+static bool pm_stopped(struct nk_context* ctx) { return !G.playing && tb_at_last(ctx); }
+static void pm_restore(struct nk_context* ctx) { G.play_mode = 0; G.fps = 8; G.smooth_steps = true; app_set_pos(0); }
 static void sm_end(struct nk_context* ctx) { G.playing = false; G.interp_n = 8; G.interp_sec = 0.5f; app_set_pos(0); }
 static bool title_settings_shown(struct nk_context* ctx) { return G.title_edit && win_of(ctx, "Title block") && !G.menu_on; }
 static bool title_settings_gone(struct nk_context* ctx) { return !G.title_edit; }
@@ -2219,6 +2226,12 @@ static const step script[] = {
     CASE("time bar: the first and last buttons jump to the ends"),
     DO(close_all), DO(tb_mid), WAIT(3), AT_TIP("Timebar", "Last increment"), CLICK, WAIT(2), EXPECT(tb_at_last, "the last position"),
     AT_TIP("Timebar", "First increment"), CLICK, WAIT(2), EXPECT(tb_at_first, "the first position"), PANELS_ANSWER,
+
+    CASE("time bar: the mode button cycles loop, swing, once"),
+    DO(pm_set), WAIT(2), AT_TIP("Timebar", "Playback: loop"), CLICK, WAIT(2), EXPECT(pm_swing, "swing"),
+    AT_TIP("Timebar", "Playback: loop"), CLICK, WAIT(2), EXPECT(pm_once, "once"),
+    AT_TIP("Timebar", "Playback: loop"), CLICK, WAIT(2), EXPECT(pm_loop, "back to loop"),
+    DO(pm_play_once), WAIT(120), EXPECT(pm_stopped, "once: Play stops at the last increment"), DO(pm_restore), PANELS_ANSWER,
 
     CASE("title block: the Display box shows it, a right click on it opens its settings"),
     DO(settings_open), WAIT(3), AT_TIP("Settings", "A title block in the view"), CLICK, WAIT(3), EXPECT(title_shown, "the title block is in the view"), DO(settings_close), WAIT(2),

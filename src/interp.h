@@ -18,6 +18,13 @@ double cv_interp_tick(int pos, int j, int n);
 /* Play: p moved on by dt seconds at sec_per positions per second-of-increment; the last position
    is held for one increment time, then it wraps to 0 (so the result is in [0, count)) */
 double cv_interp_advance(double p, double dt, double sec_per, int count);
+/* Play modes */
+enum { CV_PLAY_LOOP, CV_PLAY_SWING, CV_PLAY_ONCE, CV_PLAY_N };
+/* advance by mode: loop as cv_interp_advance; swing bounces between 0 and count-1 (*dir is +1/-1, kept
+   between calls); once stops at count-1 and sets *done (the result is then count-1) */
+double cv_interp_play(double p, double dt, double sec_per, int count, int mode, int* dir, int* done);
+/* the next whole position by mode (same *dir and *done); loop and swing never set *done */
+int    cv_play_next(int pos, int count, int mode, int* dir, int* done);
 /* out = (1-t) a + t b; a node without a value (NaN) in either stays without one */
 void   cv_interp_blend(const float* a, const float* b, float t, float* out, size_t n);
 /* the finite min and max over a and b (over ids[0..n) when ids is not NULL, else 0..n); false when none */

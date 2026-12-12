@@ -118,6 +118,8 @@ static void interface_rows(struct nk_context* ctx) {
 
 static void display_rows(struct nk_context* ctx) {
     uik_int(ctx, "fps limit", &G.max_fps, 0, 1000, 10, "The most frames a second, to save energy. 0: as the display goes (its refresh rate)");
+    static const char* pm[] = { "loop", "swing", "once" };
+    uik_combo(ctx, "Playback", pm, 3, &G.play_mode, "What Play does at the last increment: loop to the first, swing back and forth, or stop (once)");
     uik_check(ctx, "Title block", &G.title_on, "A title block in the view: file, solver, analysis, step, date ... (also in exports)");
     if (uik_check(ctx, "Start at t = 0", &G.t0_frame, "The step bar, arrow keys, Play and the step exports get one more position before increment 1:\n"
                   "the unloaded model, with a zero field (static runs only; not mode shapes or steady state)")) app_t0_changed();
