@@ -71,22 +71,31 @@ void panel_timebar(struct nk_context* ctx, float s, float row, float width) {
         const cv_step* st = &G.frd.steps[G.step];
         snprintf(info, sizeof info, "%d/%d  step %d inc %d  t=%g", G.step + 1, G.frd.n_steps, st->step, st->inc, st->time);
     }
-    float fixed = (32 + 32 + 84 + 32 + 32 + 54 + 110 + 260) * s + 11 * ctx->style.window.spacing.x;
+    /* the info takes what its text needs (at most 260), the slider the rest: with the
+       first / last and mode buttons a narrow time bar must still leave the slider room */
+    const struct nk_user_font* f0 = ctx->style.font;
+    char wide[96];                                        /* the widest it gets, so the slider keeps its length while playing */
+    if (G.frd.n_steps) {
+        const cv_step* ls = &G.frd.steps[G.frd.n_steps - 1];
+        snprintf(wide, sizeof wide, "%d/%d  step %d inc %d  t=-8.88888e-08", G.frd.n_steps, G.frd.n_steps, ls->step, ls->inc);
+    } else snprintf(wide, sizeof wide, "%s", info);
+    float info_w = CV_MIN(f0->width(f0->userdata, f0->height, wide, (int)strlen(wide)) + 12 * s, 260 * s);
+    float fixed = (32 + 32 + 32 + 32 + 32 + 48 + 96) * s + info_w + 11 * ctx->style.window.spacing.x;
     nk_layout_row_begin(ctx, NK_STATIC, row, 9);
     nk_layout_row_push(ctx, 32 * s);
     tip(ctx, "First increment (Home)");
     if (nk_button_label(ctx, "|<")) app_set_pos(0);
     nk_layout_row_push(ctx, 32 * s);
     if (nk_button_label(ctx, IC_STEP_BACK)) app_step_by(-1);
-    nk_layout_row_push(ctx, 84 * s);
-    tip(ctx, "Step through the increments (Space)");
-    if (nk_button_label(ctx, G.playing ? IC_PAUSE "  pause" : IC_PLAY "  play")) app_play_toggle();
+    nk_layout_row_push(ctx, 32 * s);
+    tip(ctx, "Play / pause: step through the increments (Space)");
+    if (nk_button_label(ctx, G.playing ? IC_PAUSE : IC_PLAY)) app_play_toggle();
     nk_layout_row_push(ctx, 32 * s);
     if (nk_button_label(ctx, IC_STEP_FORWARD)) app_step_by(1);
     nk_layout_row_push(ctx, 32 * s);
     tip(ctx, "Last increment (End)");
     if (nk_button_label(ctx, ">|")) app_set_pos(app_step_count() - 1);
-    nk_layout_row_push(ctx, 54 * s);
+    nk_layout_row_push(ctx, 48 * s);
     tip(ctx, "Playback: loop, swing back and forth, or once");
     if (nk_button_label(ctx, (const char* const[]){ "loop", "swing", "once" }[G.play_mode % 3])) G.play_mode = (G.play_mode + 1) % 3;
     nk_layout_row_push(ctx, CV_MAX(width - fixed, 60 * s));
@@ -146,7 +155,7 @@ void panel_timebar(struct nk_context* ctx, float s, float row, float width) {
                                    mix(P.dim, P.plot_bg, 0.6f));
         }
     }
-    nk_layout_row_push(ctx, 110 * s);
+    nk_layout_row_push(ctx, 96 * s);
     if (app_interp_on()) {
         tip(ctx, "Seconds per increment while playing (smooth steps)");
         nk_property_float(ctx, "#s/inc", 0.1f, &G.interp_sec, 10.f, 0.1f, 0.05f);
@@ -154,7 +163,7 @@ void panel_timebar(struct nk_context* ctx, float s, float row, float width) {
         tip(ctx, "Increments per second while playing");
         nk_property_float(ctx, "#fps", 0.5f, &G.fps, 60.f, 1.f, 0.1f);
     }
-    nk_layout_row_push(ctx, 260 * s);
+    nk_layout_row_push(ctx, info_w);
     nk_label(ctx, info, NK_TEXT_LEFT);
     nk_layout_row_end(ctx);
 }

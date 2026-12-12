@@ -2219,7 +2219,7 @@ static const step script[] = {
     PANELS_ANSWER,
 
     CASE("start at t = 0: the Settings check adds the unloaded position, off takes it away"),
-    DO(settings_open), WAIT(3), AT_TIP("Settings", "The step bar, arrow keys, Play"), CLICK, WAIT(3),
+    DO(settings_open), WAIT(3), AT_WIN("Settings", 0.5f, 0.5f), WHEEL(-2), WAIT(3), AT_TIP("Settings", "The step bar, arrow keys, Play"), CLICK, WAIT(3),
     EXPECT(t0_on, "the setting adds a position"), DO(t0_go), WAIT(2), EXPECT(t0_zero, "t = 0 shows zero displacement and field"),
     DO(t0_leave), WAIT(2), EXPECT(t0_left, "picking the same increment leaves t = 0"), DO(t0_go), WAIT(2),
     DO(t0_off), WAIT(2), EXPECT(t0_gone, "off: back to the increments"), DO(settings_close), WAIT(2), PANELS_ANSWER,
