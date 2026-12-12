@@ -1727,6 +1727,7 @@ static void test_localsys_requests(void) {
 #include "t_symnodes.h"
 #include "t_selfilter.h"
 #include "t_elnod.h"
+#include "t_frd_par.h"
 
 int main(void) {
     test_gpu_env();
@@ -1827,6 +1828,7 @@ int main(void) {
     test_shear_order();
     test_femaster_vec();
     test_field_math();
+    test_frd_par();
     test_elnod_decode();
     test_elnod_safe();
     test_elnod_groups();
