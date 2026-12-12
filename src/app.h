@@ -401,6 +401,9 @@ typedef struct {
     /* step playback */
     bool      playing;
     float     fps;
+    int       play_mode;     /* setting: 0 loop, 1 swing (there and back), 2 once (interp.h CV_PLAY_*) */
+    bool      play_all_frames; /* setting: smooth Play shows every sub-step, however slow, never skipping */
+    int       play_dir;      /* +1 / -1: the way Play goes in swing mode (not saved) */
     double    last_tick;
     bool      smooth_steps;  /* setting: Play and the step bar run between the increments (app_interp.c) */
     int       interp_n;      /* setting: sub-steps between two increments (1: none) */
@@ -628,6 +631,7 @@ bool app_t0_ok(void);                 /* the t = 0 position exists for this mode
 int  app_step_pos(void);              /* the step bar position (0 = t = 0 when it exists) */
 int  app_step_count(void);
 void app_set_pos(int pos);
+void app_play_toggle(void);          /* Play / pause (once: from the end it starts again at the first position) */
 void app_step_by(int d);              /* one position on, d = +1 / -1, clamped */
 void app_t0_changed(void);
 /* smooth steps (app_interp.c): positions between the increments */

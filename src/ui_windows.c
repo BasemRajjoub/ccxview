@@ -319,14 +319,14 @@ void drop_hint(struct nk_context* ctx, float s, float row) {
     int rows = 2 + (nr ? 2 + nr : 0);          /* + a gap, "Recent files" and one button each */
     float w = 420 * s, h = rows * row + 2 * ctx->style.window.padding.y + rows * ctx->style.window.spacing.y;
     struct nk_rect r = nk_rect(G.vp_x + (G.vp_w - w) / 2, G.vp_y + (G.vp_h - h) / 2, w, h);
-    /* input only with buttons in it: an empty hint must not keep a drag from the view.
-       With buttons it is a normal window, a background one loses its clicks to the overlay. */
-    nk_flags fl = NK_WINDOW_NO_SCROLLBAR | (nr ? 0 : NK_WINDOW_BACKGROUND | NK_WINDOW_NO_INPUT);
-    if (nk_begin(ctx, "hint", r, fl)) {
+    /* always a normal window: it has the Open button (a background one loses its clicks to the
+       overlay); a drag in the empty view outside this box still orbits */
+    if (nk_begin(ctx, "hint", r, NK_WINDOW_NO_SCROLLBAR)) {
         nk_window_set_bounds(ctx, "hint", r);
         uik_cols(ctx, 1);
         nk_label(ctx, "Drop a .frd, .inp, .fbd or .stl file here", NK_TEXT_CENTERED);
-        nk_label_colored(ctx, "or Open... (Ctrl+O)", NK_TEXT_CENTERED, P.dim);
+        uii_test_mark(ctx, "#hint open");
+        if (nk_button_label(ctx, "or Open... (Ctrl+O)")) app_open_dialog(CV_DLG_MODEL);
         if (nr) { nk_label(ctx, "", NK_TEXT_LEFT); recent_buttons(ctx, row); }
     }
     nk_end(ctx);

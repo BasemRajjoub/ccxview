@@ -32,6 +32,34 @@ double cv_interp_advance(double p, double dt, double sec_per, int count) {
     return p < 0 ? 0 : p;
 }
 
+double cv_interp_play(double p, double dt, double sec_per, int count, int mode, int* dir, int* done) {
+    *done = 0;
+    if (mode == CV_PLAY_LOOP || count < 2) { *dir = 1; return cv_interp_advance(p, dt, sec_per, count); }
+    if (sec_per < 0.01) sec_per = 0.01;
+    double end = count - 1, d = dt / sec_per;
+    if (mode == CV_PLAY_ONCE) {
+        p += d;
+        if (p >= end) { p = end; *done = 1; }
+        return p < 0 ? 0 : p;
+    }
+    /* swing: unfold the bounce onto one line of length 2 end, move, fold back */
+    double u = *dir >= 0 ? p : 2 * end - p;
+    u = fmod(u + d, 2 * end);
+    if (u <= end) { *dir = 1; return u < 0 ? 0 : u; }
+    *dir = -1;
+    return 2 * end - u;
+}
+
+int cv_play_next(int pos, int count, int mode, int* dir, int* done) {
+    *done = 0;
+    if (count < 2) return 0;
+    if (mode == CV_PLAY_LOOP) { *dir = 1; return (pos + 1) % count; }
+    if (mode == CV_PLAY_ONCE) { *done = pos + 1 >= count - 1; return pos + 1 < count ? pos + 1 : count - 1; }
+    if (pos >= count - 1) *dir = -1;                /* at an end the way turns */
+    else if (pos <= 0) *dir = 1;
+    return pos + (*dir >= 0 ? 1 : -1);
+}
+
 void cv_interp_blend(const float* a, const float* b, float t, float* out, size_t n) {
     const float s = 1.f - t;
     for (size_t i = 0; i < n; i++) out[i] = (a[i] != a[i] || b[i] != b[i]) ? a[i] + b[i] : s * a[i] + t * b[i];

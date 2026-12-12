@@ -17,6 +17,23 @@ static void test_interp(void) {
     CHECK_NEAR(cv_interp_advance(1.0, 0.25, 0.5, 4), 1.5, 1e-9);
     CHECK_NEAR(cv_interp_advance(3.5, 0.5, 0.5, 4), 0.5, 1e-9);
     CHECK(cv_interp_advance(3.9, 0.0, 0.5, 4) < 4.0);
+    /* play modes: swing bounces, once stops at the end and says so */
+    int dir = 1, done;
+    CHECK_NEAR(cv_interp_play(2.0, 0.5, 0.5, 4, CV_PLAY_SWING, &dir, &done), 3.0, 1e-9); CHECK(dir == 1 && !done);
+    CHECK_NEAR(cv_interp_play(3.0, 0.25, 0.5, 4, CV_PLAY_SWING, &dir, &done), 2.5, 1e-9); CHECK(dir == -1);
+    CHECK_NEAR(cv_interp_play(0.25, 0.5, 0.5, 4, CV_PLAY_SWING, &dir, &done), 0.75, 1e-9); CHECK(dir == 1);   /* turned at 0 */
+    dir = 1; CHECK_NEAR(cv_interp_play(0.0, 7.0, 1.0, 4, CV_PLAY_SWING, &dir, &done), 1.0, 1e-9);   /* 3 up, 3 down, 1 up */
+    CHECK_NEAR(cv_interp_play(2.5, 1.0, 1.0, 4, CV_PLAY_ONCE, &dir, &done), 3.0, 1e-9); CHECK(done);
+    CHECK_NEAR(cv_interp_play(1.0, 0.25, 0.5, 4, CV_PLAY_ONCE, &dir, &done), 1.5, 1e-9); CHECK(!done);
+    CHECK_NEAR(cv_interp_play(3.5, 0.5, 0.5, 4, CV_PLAY_LOOP, &dir, &done), 0.5, 1e-9); CHECK(dir == 1);
+    dir = 1;
+    CHECK(cv_play_next(2, 4, CV_PLAY_SWING, &dir, &done) == 3 && dir == 1);
+    CHECK(cv_play_next(3, 4, CV_PLAY_SWING, &dir, &done) == 2 && dir == -1);
+    CHECK(cv_play_next(1, 4, CV_PLAY_SWING, &dir, &done) == 0 && dir == -1);
+    CHECK(cv_play_next(0, 4, CV_PLAY_SWING, &dir, &done) == 1 && dir == 1);
+    CHECK(cv_play_next(3, 4, CV_PLAY_LOOP, &dir, &done) == 0 && !done);
+    CHECK(cv_play_next(1, 4, CV_PLAY_ONCE, &dir, &done) == 2 && !done);
+    CHECK(cv_play_next(2, 4, CV_PLAY_ONCE, &dir, &done) == 3 && done);
     /* the blend, with a node that has no value in one of the two */
     float a[3] = { 0.f, 10.f, NAN }, b[3] = { 10.f, 20.f, 1.f }, o[3];
     cv_interp_blend(a, b, 0.25f, o, 3);

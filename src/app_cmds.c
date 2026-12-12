@@ -145,7 +145,7 @@ static void x_picture(void) { app_picture_window(false); }
 static void x_mats(void) { app_show_materials(); }
 static void x_prev(void) { app_step_by(-1); }
 static void x_next(void) { app_step_by(1); }
-static void x_play(void) { G.playing = !G.playing; G.last_tick = 0; }
+static void x_play(void) { app_play_toggle(); }
 static void x_stl(void) { app_open_dialog(CV_DLG_STL); }
 static void x_zin(void) { ui_zoom(+1); }
 static void x_zout(void) { ui_zoom(-1); }
@@ -181,6 +181,7 @@ static const char* const it_picbg[] = { "as shown", "transparent", "white" };
 static const char* const it_axis[]   = { "X", "Y", "Z" };
 static const char* const it_up[]     = { "Y", "Z" };
 static const char* const it_gizmo[]  = { "axes", "cube", "axes + cube", "balls", "off" };
+static const char* const it_play[]   = { "loop", "swing", "once" };
 static const char* const it_anim[]   = { "0..1", "-1..1" };
 static const char* const it_fmt[]    = { "auto", "fixed", "scientific" };
 static const char* const it_eye[]    = { "no cut", "cuts", "hides elements" };
@@ -440,6 +441,8 @@ const cv_cmd cv_cmds[] = {
     ACT("step_prev", "Previous step", "increment back time frame", "Step back one increment", x_prev, BAR),
     ACT("step_next", "Next step", "increment forward time frame", "Step forward one increment (arrows)", x_next, BAR),
     ACT("play", "Play / pause", "animate steps increments space", "Step through the increments (Space)", x_play, BAR),
+    ENUMP("play_mode", "Playback mode", "loop swing once repeat back forth bounce stop end play", "What Play does at the last increment: loop to the first, swing back and forth, or stop (once)", G.play_mode, it_play, NULL, BAR),
+    BOOLP("play_all_frames", "Play every frame (slower on big models)", "smooth playback skip sub-steps slow big model all frames", "Smooth Play shows every sub-step instead of skipping some when the model is slow: the playback takes longer but never jumps", G.play_all_frames, NULL, SET("Display")),
     FLT("play_fps", "Play speed", "fps increments per second", "Increments per second while playing", G.fps, 0.1f, 60.f, 0.1f, NULL, BAR),
     ACT("selection", "Selection...", "select box pick nodes elements add remove intersect", "Select elements and nodes: box, click, by set or id, add / remove / intersect, invert (S)", x_sel, BAR),
     ACT("select_cancel", "Cancel the pick", "escape abort", "Cancel what the next click was going to do (Esc)", x_nopick, BAR),

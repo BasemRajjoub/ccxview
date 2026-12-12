@@ -118,6 +118,8 @@ static void interface_rows(struct nk_context* ctx) {
 
 static void display_rows(struct nk_context* ctx) {
     uik_int(ctx, "fps limit", &G.max_fps, 0, 1000, 10, "The most frames a second, to save energy. 0: as the display goes (its refresh rate)");
+    static const char* pm[] = { "loop", "swing", "once" };
+    uik_combo(ctx, "Playback", pm, 3, &G.play_mode, "What Play does at the last increment: loop to the first, swing back and forth, or stop (once)");
     uik_check(ctx, "Title block", &G.title_on, "A title block in the view: file, solver, analysis, step, date ... (also in exports)");
     uik_check(ctx, "Smooth view transitions", &G.view_anim, "The view cube and the axis / iso views turn the camera to the new view instead of jumping. Any mouse or key input ends it at once");
     if (G.view_anim) uik_float(ctx, "transition (s)", &G.view_anim_sec, 0.1f, 1.5f, 0.05f, "How long the camera takes to turn to the new view");
@@ -128,6 +130,7 @@ static void display_rows(struct nk_context* ctx) {
     if (G.smooth_steps) {
         uik_int(ctx, "steps between increments", &G.interp_n, 1, 60, 1, "The sub-steps Play visits between two increments (also the frames per increment of the every-step export). 1: none");
         uik_float(ctx, "seconds per increment", &G.interp_sec, 0.1f, 10.f, 0.1f, "How long Play takes from one increment to the next");
+        uik_check(ctx, "Play every frame (slower on big models)", &G.play_all_frames, "Play shows every sub-step, never skipping one: on a big model it runs slower than the seconds per increment, but never jumps");
         uik_check(ctx, "snap to an increment on release", &G.interp_snap, "Letting go of the step bar's slider moves to the nearest increment");
         uik_check(ctx, "sub-step ticks", &G.interp_ticks, "Small dim ticks under the step bar for the sub-steps");
         uik_check(ctx, "blend mode shapes", &G.interp_modes, "Between two mode shapes of a frequency step too: a morph from one to the next\n(a view aid, no physical meaning); off: mode shapes step");
