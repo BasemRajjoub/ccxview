@@ -528,10 +528,64 @@ void app_fit_element(uint32_t e) {
 
 void app_view(int p) { app_view_push(); app_view_nohist(p); }
 
+/* ---- animated view changes -------------------------------------------------------- */
+
+/* A view change sets the final camera as always, then (view_anim_begin) hands the
+   camera back to its start and blends to the final one over G.view_anim_sec. The
+   blend runs on the free orientation, so the turntable flag is held on meanwhile. */
+static struct { bool on; cv_camera a, b, last; bool free_b; double t0; } VA;
+
+bool ui_test_on(void);                   /* ui.h; no GUI headers here */
+
+static bool view_anim_wanted(void) {
+    return G.view_anim && G.view_anim_sec > 0.f && G.loaded && !G.video && G.seq_left <= 0 && !O.shot_path && !O.export_anim &&
+           !ui_test_on() && !app_render_active() && !app_picture_busy() && !app_report_busy();
+}
+
+bool app_view_animating(void) { return VA.on; }
+
+/* jump to the final camera (any input, or something that needs it: history, a load) */
+void app_view_anim_finish(void) {
+    if (!VA.on) return;
+    VA.on = false;
+    G.cam = VA.b;
+    G.orbit_free = VA.free_b;
+}
+
+void app_view_anim_tick(void) {
+    if (!VA.on) return;
+    if (memcmp(&VA.last, &G.cam, sizeof G.cam)) {          /* the camera was moved by something else: that wins */
+        VA.on = false;
+        G.orbit_free = VA.free_b;
+        return;
+    }
+    float u = (float)((cv_now() - VA.t0) / G.view_anim_sec);
+    if (u >= 1.f) { app_view_anim_finish(); return; }
+    u = u * u * (3.f - 2.f * u);                           /* smoothstep */
+    cv_cam_blend(&VA.a, &VA.b, u, &G.cam);
+    VA.last = G.cam;
+}
+
+/* G.cam is the final camera, a the one before it (fa: its turntable flag) */
+static void view_anim_begin(cv_camera a, bool fa) {
+    app_view_anim_finish();
+    if (!view_anim_wanted() || !memcmp(&a, &G.cam, sizeof a)) return;
+    cv_camera b = G.cam;
+    bool fb = G.orbit_free;
+    if (!fa || !(v3_dot(a.fdir, a.fdir) > 0.5f)) { G.cam = a; free_from_turntable(); a = G.cam; G.cam = b; }
+    VA.a = a; VA.b = b; VA.free_b = fb; VA.t0 = cv_now(); VA.on = true;
+    G.cam = a; G.orbit_free = true;
+    VA.last = G.cam;
+    app_wake();
+}
+
 /* look from a world direction (the view cube's 26 regions): the same as an axis
    view, along the up axis with yaw 0, the zoom and target kept */
 void app_view_dir(v3 w) {
     const float lim = 89.9f * 3.14159265f / 180.f;
+    app_view_anim_finish();
+    cv_camera a = G.cam;
+    bool fa = G.orbit_free;
     v3 f = to_frame(v3_norm(w));
     float d = G.cam.dist;
     v3 t = G.cam.target;
@@ -541,10 +595,14 @@ void app_view_dir(v3 w) {
     free_from_turntable();
     G.cam.dist = d;
     G.cam.target = t;
+    view_anim_begin(a, fa);
 }
 
 void app_view_nohist(int p) {
     const float d2r = 3.14159265f / 180.f, lim = 89.9f * d2r;
+    app_view_anim_finish();
+    cv_camera a = G.cam;
+    bool fa = G.orbit_free;
     G.orbit_pivot_on = false;                    /* a preset view: turn about its centre again */
     /* eye direction of each axis view, in world coordinates */
     static const float D[6][3] = { {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1} };
@@ -558,6 +616,7 @@ void app_view_nohist(int p) {
     }
     free_from_turntable();                     /* presets set the free orientation too */
     app_fit();
+    view_anim_begin(a, fa);
 }
 
 /* ---- navigation, as CAD and FE pre-processors have it ------------------------------ */
@@ -696,12 +755,14 @@ static void hist_add(cv_camera* s, int* n, const cv_camera* c) {
 }
 
 void app_view_push(void) {
+    app_view_anim_finish();                       /* the history keeps the final camera */
     if (VH.nb && !memcmp(&VH.back[VH.nb - 1], &G.cam, sizeof G.cam)) return;
     hist_add(VH.back, &VH.nb, &G.cam);
     VH.nf = 0;
 }
 
 bool app_view_undo(int dir) {
+    app_view_anim_finish();
     cv_camera* from = dir < 0 ? VH.back : VH.fwd;
     int* nfrom = dir < 0 ? &VH.nb : &VH.nf;
     if (!*nfrom) return false;

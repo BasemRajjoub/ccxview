@@ -336,6 +336,7 @@ const cv_cmd cv_cmds[] = {
     BOOLP("gizmo_cube_axes", "Cube: axes triad", "view cube x y z corner axes", "A small X, Y, Z triad on the cube's corner", G.gizmo_cube_axes, NULL, SET("Display")),
     ACT("gizmo_home", "Home view", "gizmo view cube house reset", "Back to the model's home view (set with Set current view as home); none set: the iso view fitted", x_ghome, SET("Display")),
     ACT("gizmo_set_home", "Set current view as home", "gizmo view cube house save", "Keep the current camera as this model's home view (in its .ccxview file)", x_gsethome, SET("Display")),
+    BOOLP("view_anim", "Smooth view transitions", "animate camera gizmo view cube turn preset smooth transition", "The view cube and the axis / iso views turn the camera to the new view instead of jumping", G.view_anim, NULL, SET("Display")),
     BOOLP("t0_frame", "Start at t = 0", "time zero unloaded initial first increment step bar playback", "The step bar and playback get one more position before increment 1: the unloaded model, zero field (static runs)", G.t0_frame, a_t0, SET("Display")),
     BOOLP("title_on", "Title block", "caption header file name date", "A title block in the view: file, solver, analysis, step, date (also in exports)", G.title_on, NULL, SET("Display")),
     ACT("title_edit", "Title block...", "caption header text lines date", "The title block's lines, free text, its date", x_title, SET("Display")),
