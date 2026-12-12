@@ -114,6 +114,7 @@ static void init(void) {
     G.label_box_rgba[0] = G.label_box_rgba[1] = G.label_box_rgba[2] = 0.f; G.label_box_rgba[3] = 0.65f;
     G.path_lin = true;                   /* the Path window opens on the linearization */
     G.view_anim = true; G.view_anim_sec = 0.3f;
+    G.edit_blink = true;
     G.idle_redraw = true;   /* G.max_fps 0: as the display goes */
     G.ndof_on = true; G.ndof_speed = 1.f; G.ndof_dead = 3.f;
     G.ui_glass = true; G.ui_glass_alpha = 0.7f; G.ui_float = true; G.ui_palette = true;
@@ -523,7 +524,9 @@ static void frame(void) {
     G.title_frames++;                    /* the title's FPS counts drawn frames */
     ui_test_frame(g_nk);                 /* --ui-test: the script's next step, as events */
     g_nk = snk_new_frame();
+    app_edit_frame_begin();
     ui_frame(g_nk, sapp_width(), sapp_height());
+    app_edit_frame_end(ui_text_focus(g_nk));
 
     cv_draw d = {0};
     bool rend = false;                   /* a Render image sample: the scene goes offscreen (app_render.c) */
@@ -1093,6 +1096,7 @@ static void event(const sapp_event* ev) {
     else app_wake();
     if (ev->type == SAPP_EVENTTYPE_MOUSE_DOWN || ev->type == SAPP_EVENTTYPE_MOUSE_SCROLL || ev->type == SAPP_EVENTTYPE_KEY_DOWN ||
         ev->type == SAPP_EVENTTYPE_TOUCHES_BEGAN) app_view_anim_finish();     /* navigating: the view change ends at once */
+    app_edit_event(ev);
     if (ev->type == SAPP_EVENTTYPE_MOUSE_SCROLL && g_nk) ui_wheel_focus(g_nk);
     bool wheel = ev->type == SAPP_EVENTTYPE_MOUSE_SCROLL;
     bool over_ui = g_nk && ui_mouse_captured(g_nk, wheel);

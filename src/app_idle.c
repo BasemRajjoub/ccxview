@@ -14,7 +14,9 @@
    itself). Where sapp_skip_present is unsupported (macOS) every frame is drawn. */
 #include "app_int.h"
 #include "ui.h"
+#include "nk.h"
 #include "sokol_app.h"
+#include <math.h>
 #ifdef _WIN32
 #include <windows.h>
 #elif !defined(__EMSCRIPTEN__)
@@ -30,7 +32,30 @@
 static int g_left = WAKE_FRAMES, g_hover;
 static double g_last_draw;
 
+static double g_input_t;                 /* the last key or click: the text cursor shows from here */
+static bool g_edit, g_dbl;
+static double g_clk_t; static float g_clk_x, g_clk_y;
+#define BLINK_HALF 0.53                  /* s the text cursor is on, then off */
+
 void app_wake(void) { g_left = WAKE_FRAMES; }
+
+/* every event: input restarts the blink; a second left press close in time and place is a double click */
+void app_edit_event(const sapp_event* ev) {
+    if (ev->type == SAPP_EVENTTYPE_MOUSE_MOVE || ev->type == SAPP_EVENTTYPE_MOUSE_ENTER || ev->type == SAPP_EVENTTYPE_MOUSE_LEAVE) return;
+    double now = cv_now();
+    g_input_t = now;
+    if (ev->type == SAPP_EVENTTYPE_MOUSE_DOWN && ev->mouse_button == SAPP_MOUSEBUTTON_LEFT) {
+        g_dbl = now - g_clk_t < 0.4 && fabsf(ev->mouse_x - g_clk_x) < 5 && fabsf(ev->mouse_y - g_clk_y) < 5;
+        g_clk_t = g_dbl ? 0 : now; g_clk_x = ev->mouse_x; g_clk_y = ev->mouse_y;
+    }
+}
+
+/* each drawn frame, around ui_frame: what Nuklear's edit boxes get (cursor hidden in the off half, a double click) */
+void app_edit_frame_begin(void) {
+    bool off = G.edit_blink && fmod(cv_now() - g_input_t, 2 * BLINK_HALF) >= BLINK_HALF;
+    nk_ccx_edit_input(off, g_dbl);
+}
+void app_edit_frame_end(bool editing) { g_edit = editing; g_dbl = false; }
 void app_wake_hover(void) { g_hover = WAKE_FRAMES; }
 
 /* Sleep alone is about 15 ms on Windows, which would halve a limit of 60 fps */
@@ -61,6 +86,7 @@ static int wanted(double now, double* gap) {
     if (app_busy() || G.dlg_running || G.flight || app_view_animating() || G.anim_on || (G.playing && G.loaded && G.frd.n_steps > 1)) return DRAW_PACED;
     if (G.note[0] && now - G.note_t < 5.5) app_wake();          /* the status note fades out at 5 s */
     if (g_left > 0) return DRAW_PACED;
+    if (g_edit && G.edit_blink) { if (*gap < BLINK_HALF / 2) *gap = BLINK_HALF / 2; return DRAW_PACED; }   /* a text cursor to blink */
     if (g_hover > 0) { if (*gap < 1.0 / HOVER_FPS) *gap = 1.0 / HOVER_FPS; return DRAW_PACED; }
     if (now - g_last_draw >= HEARTBEAT) { *gap = 0; return DRAW_PACED; }    /* one frame is enough: nothing changed */
     return DRAW_NONE;

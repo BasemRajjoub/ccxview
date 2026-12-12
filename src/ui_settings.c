@@ -120,6 +120,7 @@ static void display_rows(struct nk_context* ctx) {
     uik_int(ctx, "fps limit", &G.max_fps, 0, 1000, 10, "The most frames a second, to save energy. 0: as the display goes (its refresh rate)");
     static const char* pm[] = { "loop", "swing", "once" };
     uik_combo(ctx, "Playback", pm, 3, &G.play_mode, "What Play does at the last increment: loop to the first, swing back and forth, or stop (once)");
+    uik_check(ctx, "Blinking text cursor", &G.edit_blink, "The cursor of a text box or number field blinks (off: always shown)");
     uik_check(ctx, "Title block", &G.title_on, "A title block in the view: file, solver, analysis, step, date ... (also in exports)");
     uik_check(ctx, "Smooth view transitions", &G.view_anim, "The view cube and the axis / iso views turn the camera to the new view instead of jumping. Any mouse or key input ends it at once");
     if (G.view_anim) uik_float(ctx, "transition (s)", &G.view_anim_sec, 0.1f, 1.5f, 0.05f, "How long the camera takes to turn to the new view");

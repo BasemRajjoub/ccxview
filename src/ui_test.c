@@ -732,6 +732,9 @@ static bool t0_gone(struct nk_context* ctx) { return !G.at_t0 && app_step_count(
 static bool sm_blend_ok;
 static double sm_start;
 static void sm_prep(struct nk_context* ctx) { G.smooth_steps = G.interp_snap = true; G.interp_n = 8; G.interp_sec = 0.5f; G.playing = false; app_set_pos(0); }
+/* a number field: a double click selects all of it, typing replaces it */
+static void nf_prep(struct nk_context* ctx) { sm_prep(ctx); G.interp_sec = 0.5f; }
+static bool nf_set(struct nk_context* ctx) { return fabsf(G.interp_sec - 1.5f) < 1e-4f; }
 static bool sm_mid(struct nk_context* ctx) { return G.step_t > 0.f && G.step_t < 1.f && G.disp2 && !G.harmonic; }
 /* the scalar at a node of the blended frame is (1 - t) a + t b of the two increments' own */
 static void sm_check(struct nk_context* ctx) {
@@ -2245,6 +2248,9 @@ static const step script[] = {
     CASE("play every frame: the Settings check turns it on and smooth Play still advances"),
     DO(close_all), DO(af_prep), DO(settings_open), WAIT(3), AT_WIN("Settings", 0.5f, 0.5f), WHEEL(-3), WAIT(3), AT_TIP("Settings", "Play shows every sub-step"), CLICK, WAIT(2), EXPECT(af_on, "the setting is on"),
     DO(settings_close), DO(sm_play), WAIT(90), EXPECT(sm_played, "Play advances sub-step by sub-step"), DO(sm_end), DO(af_off), WAIT(2), PANELS_ANSWER,
+    CASE("number field: a double click selects all, typing replaces the value (the s/inc box in the time bar)"),
+    DO(close_all), DO(nf_prep), WAIT(3), AT_TIP_X("Timebar", "Seconds per increment while playing", 0.62f), CLICK, WAIT(2), TYPE("77"), WAIT(2),
+    CLICK, CLICK, WAIT(2), TYPE("1.5"), WAIT(2), DO(key_enter), WAIT(3), EXPECT(nf_set, "the typed 1.5 replaced the whole value"), DO(sm_off), WAIT(2), PANELS_ANSWER,
 
     CASE("title block: the Display box shows it, a right click on it opens its settings"),
     DO(settings_open), WAIT(3), AT_TIP("Settings", "A title block in the view"), CLICK, WAIT(3), EXPECT(title_shown, "the title block is in the view"), DO(settings_close), WAIT(2),
