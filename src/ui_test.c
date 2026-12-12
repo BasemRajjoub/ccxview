@@ -724,6 +724,8 @@ static bool t0_zero(struct nk_context* ctx) {
 /* a click on a plot, find or history calls app_set_step with the increment shown: that leaves t = 0 */
 static void t0_leave(struct nk_context* ctx) { if (app_t0_ok()) app_set_step(G.step); }
 static bool t0_left(struct nk_context* ctx) { return !app_t0_ok() || !G.at_t0; }
+static bool vanim_off(struct nk_context* ctx) { return !G.view_anim && G.view_anim_sec > 0.f; }
+static void vanim_on(struct nk_context* ctx) { G.view_anim = true; }
 static void t0_off(struct nk_context* ctx) { G.t0_frame = false; app_t0_changed(); }
 static bool t0_gone(struct nk_context* ctx) { return !G.at_t0 && app_step_count() == G.frd.n_steps; }
 /* smooth steps: scrub the slider between two increments, let go, Play, off */
@@ -2205,6 +2207,10 @@ static const step script[] = {
     EXPECT(t0_on, "the setting adds a position"), DO(t0_go), WAIT(2), EXPECT(t0_zero, "t = 0 shows zero displacement and field"),
     DO(t0_leave), WAIT(2), EXPECT(t0_left, "picking the same increment leaves t = 0"), DO(t0_go), WAIT(2),
     DO(t0_off), WAIT(2), EXPECT(t0_gone, "off: back to the increments"), DO(settings_close), WAIT(2), PANELS_ANSWER,
+
+    CASE("smooth view transitions: the Settings check turns the animation off"),
+    DO(settings_open), WAIT(3), AT_TIP("Settings", "The view cube and the axis / iso views turn the camera"), CLICK, WAIT(3),
+    EXPECT(vanim_off, "the check is off"), DO(vanim_on), DO(settings_close), WAIT(2), PANELS_ANSWER,
 
     CASE("smooth steps: scrubbing the step bar goes between increments, letting go snaps, off is discrete, Play runs on fractionally"),
     DO(close_all), DO(sm_prep), WAIT(3), AT_TIP_X("Timebar", "#step slider", 0.10f), PRESS, WAIT(2), AT_TIP_X("Timebar", "#step slider", 0.115f), WAIT(3),

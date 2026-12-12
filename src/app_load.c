@@ -469,7 +469,7 @@ static void apply_load(cv_job* j) {
     if (!G.reload_keep) for (int i = 0; i < O.nstl; i++) app_stl_add(O.stl[i]);   /* before the first fit, which takes them in */
     app_stl_queue_add();                 /* dropped or picked while it loaded */
     if (G.reload_keep) { view_bounds(); G.cam = G.keep_cam; G.reload_keep = false; }
-    else app_view(CV_VIEW_ISO);
+    else { app_view(CV_VIEW_ISO); app_view_anim_finish(); }          /* a loaded model starts in its view, not turning to it */
     app_contact_model();                 /* the contact elements and warning node sets beside it */
     app_sidecar_load(reload);            /* what was set up for this model; the command line below wins */
     if (!reload) { settings_apply_model(); app_contact_refresh(); }
@@ -582,7 +582,7 @@ static void apply_load(cv_job* j) {
     if (O.at_pos > 0) { app_interp_set(O.at_pos - 1); app_fit(); }     /* 1-based, as --step */
     if (O.at_t0) { G.t0_session = true; app_set_step_t0(G.step, true); app_fit(); }
     if (O.conv) G.show_conv = true;
-    if (O.look >= 0) app_view(O.look);
+    if (O.look >= 0) { app_view(O.look); app_view_anim_finish(); }
     if (O.target_set) G.cam.target = v3_make(O.target[0], O.target[1], O.target[2]);
     if (O.zoom > 0) G.cam.dist = fminf(G.cam.dist / O.zoom, app_dist_max());   /* never so far the model is gone */
     if (O.csys >= 0) {                      /* before --field: its component names follow the system (Fr, Sra) */

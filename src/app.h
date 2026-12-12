@@ -11,6 +11,7 @@
 #include "os.h"
 #include "render.h"
 #include "vmath.h"
+#include "cambl.h"
 #include "dat.h"
 #include "datip.h"
 #include "ndof.h"
@@ -56,12 +57,6 @@ typedef struct {
     float    p[2][3];        /* the ends when it was kept */
 } cv_scl;
 
-typedef struct {
-    v3    target;
-    float dist, yaw, pitch, fovy;    /* turntable: yaw / pitch about the up axis */
-    v3    fdir, fup;                 /* free orbit: unit target -> eye, and the screen's up */
-    bool  ortho;
-} cv_camera;
 
 /* One decoded (step, field) pair. */
 typedef struct {
@@ -168,6 +163,8 @@ typedef struct {
 
     /* active field: name + option, looked up again in every step */
     int       step;
+    bool      view_anim;     /* setting: a view change (cube, presets) turns the camera smoothly */
+    float     view_anim_sec; /* ... in this many seconds */
     bool      t0_frame;      /* setting: a static run's step bar starts at t = 0, the unloaded state */
     bool      t0_session;    /* --at-t0: t = 0 offered for this session only, the t0_frame preference untouched */
     bool      at_t0;         /* showing that state now (step is 0, the field and displacement are zeroed) */
@@ -956,6 +953,9 @@ bool app_view_undo(int dir);                     /* -1: back, +1: forward */
 void app_colormap(int cm);
 void app_set_faces_mode(int fm);
 void app_set_flight(bool on);
+bool app_view_animating(void);           /* a view change is being blended (G.view_anim) */
+void app_view_anim_tick(void);
+void app_view_anim_finish(void);         /* jump to its final camera */
 /* hide whole elements with a node beyond the eye's plane n . p > d (deformed by f1, f2);
    on = false shows them again. Rebuilds the skin in the background when the plane moved. */
 void app_eye_hide(bool on, const float n[3], float d, float f1, float f2);

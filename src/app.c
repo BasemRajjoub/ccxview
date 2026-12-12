@@ -112,6 +112,7 @@ static void init(void) {
     G.label_rgb[0] = 1.f; G.label_rgb[1] = 0.93f; G.label_rgb[2] = 0.6f;
     G.label_box_rgba[0] = G.label_box_rgba[1] = G.label_box_rgba[2] = 0.f; G.label_box_rgba[3] = 0.65f;
     G.path_lin = true;                   /* the Path window opens on the linearization */
+    G.view_anim = true; G.view_anim_sec = 0.3f;
     G.idle_redraw = true;   /* G.max_fps 0: as the display goes */
     G.ndof_on = true; G.ndof_speed = 1.f; G.ndof_dead = 3.f;
     G.ui_glass = true; G.ui_glass_alpha = 0.7f; G.ui_float = true; G.ui_palette = true;
@@ -445,6 +446,7 @@ static void frame(void) {
     tick_anim();
     deck_sym_poll();
     tick_flight();
+    app_view_anim_tick();
     {   /* a 3D mouse, when there is one (macOS, Linux, Windows backends; elsewhere cv_ndof_open says no) */
         static bool have;
         static double last, next_try;
@@ -1085,6 +1087,8 @@ static void event(const sapp_event* ev) {
     /* any input: a few frames to draw it and let Nuklear settle; a mouse only passing by, fewer of them */
     if (ev->type == SAPP_EVENTTYPE_MOUSE_MOVE && !drag.down && !(ev->modifiers & (SAPP_MODIFIER_LMB | SAPP_MODIFIER_RMB | SAPP_MODIFIER_MMB))) app_wake_hover();
     else app_wake();
+    if (ev->type == SAPP_EVENTTYPE_MOUSE_DOWN || ev->type == SAPP_EVENTTYPE_MOUSE_SCROLL || ev->type == SAPP_EVENTTYPE_KEY_DOWN ||
+        ev->type == SAPP_EVENTTYPE_TOUCHES_BEGAN) app_view_anim_finish();     /* navigating: the view change ends at once */
     if (ev->type == SAPP_EVENTTYPE_MOUSE_SCROLL && g_nk) ui_wheel_focus(g_nk);
     bool wheel = ev->type == SAPP_EVENTTYPE_MOUSE_SCROLL;
     bool over_ui = g_nk && ui_mouse_captured(g_nk, wheel);
