@@ -80,9 +80,20 @@ void app_set_orbit_free(bool on) {
     G.orbit_free = on;
 }
 
-static int cmp_float(const void* a, const void* b) {
-    float x = *(const float*)a, y = *(const float*)b;
-    return (x > y) - (x < y);
+/* the k-th smallest of a[0..n-1] (reorders a): quickselect, as good as sorting for one rank */
+static float nth_float(float* a, size_t n, size_t kk) {
+    long l = 0, r = (long)n - 1, k = (long)kk;
+    while (l < r) {
+        float p = a[l + (r - l) / 2];
+        long i = l, j = r;
+        while (i <= j) {
+            while (a[i] < p) i++;
+            while (a[j] > p) j--;
+            if (i <= j) { float t = a[i]; a[i] = a[j]; a[j] = t; i++; j--; }
+        }
+        if (k <= j) r = j; else if (k >= i) l = i; else break;
+    }
+    return a[k];
 }
 
 /* Box of the model as drawn (deformed at the current scale), ignoring the most
@@ -114,9 +125,8 @@ static bool drawn_box(v3* lo, v3* hi) {
         size_t cut = m >= 200 ? m / 100 : 0;                     /* 1% each side */
         float L[3], H[3];
         for (int k = 0; k < 3; k++) {
-            qsort(c[k], m, sizeof(float), cmp_float);
-            L[k] = c[k][cut];
-            H[k] = c[k][m - 1 - cut];
+            L[k] = nth_float(c[k], m, cut);
+            H[k] = nth_float(c[k], m, m - 1 - cut);
         }
         *lo = v3_make(L[0], L[1], L[2]);
         *hi = v3_make(H[0], H[1], H[2]);
@@ -170,6 +180,7 @@ static void mirror_extend(float* l, float* h) {
 enum { REP_MAX_DRAWN = 4096 };     /* instances drawn at most, all axes together */
 
 static struct {
+    bool  dirty;                   /* the displacements moved since the jumps were last measured */
     bool  ok;                      /* the cell box is known */
     float lo[3], hi[3];            /* box of the element nodes */
     float tol;                     /* a node this close to a face is on it */
@@ -177,7 +188,7 @@ static struct {
     float a[2][3][2][3];           /* [part][axis][min face, max face]: mean displacement */
 } RJ;
 
-void app_rep_refresh(void) {
+static void rep_compute(void) {
     uint32_t N = G.frd.n_nodes;
     RJ.ok = false; RJ.has[0] = RJ.has[1] = false;
     if (!N || !G.frd.n_elems || !G.frd.eoff) return;
@@ -219,8 +230,19 @@ void app_rep_refresh(void) {
     free(used);
 }
 
+/* Measured on demand: the scans over all nodes are only needed once copies are drawn,
+   not on every increment of a playback */
+void app_rep_refresh(void) { RJ.dirty = true; RJ.ok = false; RJ.has[0] = RJ.has[1] = false; }
+
+static void rep_ensure(void) {
+    if (!RJ.dirty) return;
+    RJ.dirty = false;
+    rep_compute();
+}
+
 /* the cell: box of the element nodes (the model box before the first refresh) */
 static void cell_box(float* l, float* h) {
+    rep_ensure();
     if (RJ.ok) { for (int k = 0; k < 3; k++) { l[k] = RJ.lo[k]; h[k] = RJ.hi[k]; } return; }
     l[0] = G.bmin.x; l[1] = G.bmin.y; l[2] = G.bmin.z;
     h[0] = G.bmax.x; h[1] = G.bmax.y; h[2] = G.bmax.z;
@@ -261,6 +283,7 @@ static void rep_jump(int q, int k, float J[3]) {
 static void rep_vec(int k, float P[3]) {
     P[0] = P[1] = P[2] = 0.f;
     P[k] = app_rep_pitch(k);
+    rep_ensure();
     if (!G.rep_follow || !G.deform || !RJ.ok) return;
     float f[2] = { G.deform_scale * G.anim_factor, G.deform_scale * G.anim_factor2 };
     for (int q = 0; q < 2; q++) {
