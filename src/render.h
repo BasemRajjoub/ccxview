@@ -164,6 +164,7 @@ enum { CV_AUX_GP, CV_AUX_HLPT, CV_AUX_HLTRI, CV_AUX_GEOPT, CV_AUX_GEOLN, CV_AUX_
           that look that way only, a hair in front of the solid's under it */
 void cv_render_aux(int which, const float* pos, const float* disp, const float* scal, uint32_t n);
 /* the same with the second displacement part (harmonic: -DISPI, scaled by def_scale2) */
+bool cv_render_aux_has_disp2(int which);   /* uploaded with a second displacement (tests) */
 void cv_render_aux2(int which, const float* pos, const float* disp, const float* disp2, const float* scal, uint32_t n);
 
 /* Symbols: supports, loads, springs, links and vector arrows. Each is made of round
