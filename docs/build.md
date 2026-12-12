@@ -82,6 +82,9 @@ the same version.
   closing, sliding with friction, lift-off, interface opening, a tie with
   untied nodes), 8 increments (`scripts/solve_showcase.sh contact_showcase`;
   docs/features.md, Contact showcase).
+- `samples/gears/`: a spur gear pair in mesh (17/29 teeth, m=5): C3D10, node to
+  surface contact, NLGEOM: preloaded, then both gears turned one tooth pitch
+  (a seamless loop); view at deformation scale 1; generated with gmsh by `scripts/gen_gears.py` (`scripts/solve_showcase.sh gears`).
 
 Regenerate and solve one with `scripts/solve_showcase.sh NAME` (needs `ccx`).
 
