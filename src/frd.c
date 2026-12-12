@@ -8,6 +8,7 @@
 #include "frd.h"
 #include <math.h>
 #include <ctype.h>
+#include "os.h"
 
 /* ---- element types ------------------------------------------------------- */
 
@@ -845,6 +846,127 @@ void cv_frd_free(cv_frd* f) {
 
 /* ---- field decode ----------------------------------------------------------- */
 
+/* ---- ASCII field decode ---------------------------------------------------------- */
+
+/* Reads "-1" / "-2" records from c until the block's "-3" (or a header line). With `bad` (a
+   worker of ascii_par) a record that would need a message is flagged there instead and the
+   scan stops; ascii_par then falls back to the plain scan, which does the reporting.
+   Returns the number of values for nodes not in the node block. */
+static size_t ascii_scan(const cv_frd* f, const cv_field_desc* d, float* out, cursor* c, cv_msgs* msgs, bool* bad) {
+    const int nc = d->ncomp;
+    size_t unknown = 0;
+    char buf[120];
+    const char *ls, *le;
+    uint32_t ix = UINT32_MAX;
+    int col = 0;
+    double v[CV_MAX_COMP];
+    while (next_line(c, &ls, &le)) {
+        const char* s = ls;
+        while (s < le && *s == ' ') s++;
+        if (le - s < 2 || s[0] != '-') {
+            if (is_header_line(ls, le)) break;
+            continue;
+        }
+        if (s[1] == '3') break;
+        if (s[1] == '1' && (s + 2 == le || s[2] == ' ')) {
+            uint32_t id;
+            int n = rec_values(s + 2, le, true, &id, v, nc);
+            if (n < 0) {
+                if (bad) { *bad = true; return 0; }
+                if (msgs) {
+                    snprintf(buf, sizeof buf, "%s: malformed record", d->name);
+                    cv_msg_add(msgs, c->line, false, buf);
+                }
+                ix = UINT32_MAX;
+                continue;
+            }
+            ix = cv_frd_node_index(f, id);
+            col = 0;
+            if (ix == UINT32_MAX) { if (bad) { *bad = true; return 0; } unknown++; continue; }
+            for (int k = 0; k < n; k++) out[(size_t)ix * nc + k] = (float)v[k];
+            col = n;
+        } else if (s[1] == '2' && (s + 2 == le || s[2] == ' ')) {
+            /* continuation of a record with more than 6 components */
+            if (ix == UINT32_MAX || col >= nc) continue;
+            const char* vs = ls + 13 <= le ? ls + 13 : le;
+            uint32_t dummy;
+            int n = rec_values(vs, le, false, &dummy, v, nc - col);
+            for (int k = 0; k < n; k++) out[(size_t)ix * nc + col + k] = (float)v[k];
+            col += n;
+        }
+    }
+    return unknown;
+}
+
+/* A big field is cut into pieces at "-1" lines and the pieces decoded side by side (a playback
+   decodes one field per increment: 60 ms of one core on a quarter of a million nodes). The
+   pieces lie between the field's first record and the next field's header, so a cut never falls
+   after the block's end. Anything irregular (a message to give, a piece ending early) returns
+   false and the caller scans the field the plain way. */
+enum { PAR_MIN_BYTES = 1 << 20, PAR_MAX = 8 };
+
+typedef struct { const cv_frd* f; const cv_field_desc* d; float* out; const char *p, *end; bool bad, early; } par_job;
+
+static void par_work(void* arg) {
+    par_job* j = arg;
+    cursor c = { j->f->data, j->p, j->end, 0 };
+    ascii_scan(j->f, j->d, j->out, &c, NULL, &j->bad);
+    j->early = c.p < j->end;                  /* stopped at a "-3" or a header before its piece's end */
+}
+
+/* the first "-1" line at or after p (a line start or not), limited to end; end when none */
+static const char* next_record(const char* p, const char* end) {
+    if (p > end) return end;
+    if (p > end - 1 || p[-1] != '\n') {
+        const char* nl = memchr(p, '\n', (size_t)(end - p));
+        p = nl ? nl + 1 : end;
+    }
+    while (p < end) {
+        const char* nl = memchr(p, '\n', (size_t)(end - p));
+        const char* e = nl ? nl : end;
+        const char* s = p;
+        while (s < e && *s == ' ') s++;
+        if (e - s >= 2 && s[0] == '-' && s[1] == '1' && (s + 2 == e || s[2] == ' ' || s[2] == '\r')) return p;
+        p = nl ? nl + 1 : end;
+    }
+    return end;
+}
+
+static bool ascii_par(const cv_frd* f, const cv_field_desc* d, float* out) {
+    uint64_t stop = f->size;                  /* the next field's first record, or the file's end */
+    for (int s = 0; s < f->n_steps; s++)
+        for (int k = 0; k < f->steps[s].nfields; k++) {
+            uint64_t o = f->steps[s].fields[k].data_off;
+            if (o > d->data_off && o < stop) stop = o;
+        }
+    if (stop <= d->data_off || stop - d->data_off < PAR_MIN_BYTES) return false;
+    const char* base = f->data + d->data_off;
+    size_t len = (size_t)(stop - d->data_off);
+    int nt = PAR_MAX;
+    par_job J[PAR_MAX];
+    cv_thread th[PAR_MAX];
+    bool started[PAR_MAX] = { 0 };
+    const char* cut[PAR_MAX + 1];
+    cut[0] = base;
+    for (int t = 1; t < nt; t++) cut[t] = next_record(base + len / nt * t, base + len);
+    cut[nt] = base + len;
+    for (int t = 0; t < nt; t++) {
+        if (cut[t] > cut[t + 1]) cut[t] = cut[t + 1];
+        J[t] = (par_job){ f, d, out, cut[t], cut[t + 1], false, false };
+    }
+    for (int t = 1; t < nt; t++) if (J[t].p < J[t].end) started[t] = cv_thread_start(&th[t], par_work, &J[t]);
+    for (int t = 1; t < nt; t++) if (!started[t]) par_work(&J[t]);
+    par_work(&J[0]);
+    for (int t = 1; t < nt; t++) if (started[t]) cv_thread_join(&th[t]);
+    bool ok = true;
+    for (int t = 0; t < nt; t++) if (J[t].bad || (J[t].early && t < nt - 1)) ok = false;
+    if (!ok) {
+        const size_t total = (size_t)f->n_nodes * (size_t)d->ncomp;
+        for (size_t i = 0; i < total; i++) out[i] = NAN;
+    }
+    return ok;
+}
+
 void cv_frd_read_field(const cv_frd* f, const cv_field_desc* d, float* out, cv_msgs* msgs) {
     const int nc = d->ncomp;
     const size_t total = (size_t)f->n_nodes * (size_t)nc;
@@ -856,44 +978,9 @@ void cv_frd_read_field(const cv_frd* f, const cv_field_desc* d, float* out, cv_m
     char buf[120];
 
     if (d->fmt == 1) {
-        cursor c = { f->data, f->data + d->data_off, f->data + f->size, d->line - 1 };
-        const char *ls, *le;
-        uint32_t ix = UINT32_MAX;
-        int col = 0;
-        double v[CV_MAX_COMP];
-        while (next_line(&c, &ls, &le)) {
-            const char* s = ls;
-            while (s < le && *s == ' ') s++;
-            if (le - s < 2 || s[0] != '-') {
-                if (is_header_line(ls, le)) break;
-                continue;
-            }
-            if (s[1] == '3') break;
-            if (s[1] == '1' && (s + 2 == le || s[2] == ' ')) {
-                uint32_t id;
-                int n = rec_values(s + 2, le, true, &id, v, nc);
-                if (n < 0) {
-                    if (msgs) {
-                        snprintf(buf, sizeof buf, "%s: malformed record", d->name);
-                        cv_msg_add(msgs, c.line, false, buf);
-                    }
-                    ix = UINT32_MAX;
-                    continue;
-                }
-                ix = cv_frd_node_index(f, id);
-                col = 0;
-                if (ix == UINT32_MAX) { unknown++; continue; }
-                for (int k = 0; k < n; k++) out[(size_t)ix * nc + k] = (float)v[k];
-                col = n;
-            } else if (s[1] == '2' && (s + 2 == le || s[2] == ' ')) {
-                /* continuation of a record with more than 6 components */
-                if (ix == UINT32_MAX || col >= nc) continue;
-                const char* vs = ls + 13 <= le ? ls + 13 : le;
-                uint32_t dummy;
-                int n = rec_values(vs, le, false, &dummy, v, nc - col);
-                for (int k = 0; k < n; k++) out[(size_t)ix * nc + col + k] = (float)v[k];
-                col += n;
-            }
+        if (!(d->ncomp > 0 && ascii_par(f, d, out))) {
+            cursor c = { f->data, f->data + d->data_off, f->data + f->size, d->line - 1 };
+            unknown += ascii_scan(f, d, out, &c, msgs, NULL);
         }
     } else {
         const char* p = f->data + d->data_off;
