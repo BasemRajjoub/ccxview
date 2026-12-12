@@ -258,11 +258,11 @@ void app_en_streams(void) {
     size_t nt = G.skin.n_tri, nsh = 0;
     for (size_t t = 0; t < nt; t++) nsh += cv_en_is_shell(G.frd.etype[G.skin.tri_elem[t]]);
     size_t nso = nt - nsh;
-    cv_fvec pos[3] = {{0}}, disp[3] = {{0}}, val[3] = {{0}};      /* solids, shell front, shell back */
+    cv_fvec pos[3] = {{0}}, disp[3] = {{0}}, val[3] = {{0}};   /* solids, shell front, shell back; disp 6 per vertex */
     size_t want[3] = { nso, nsh, nsh };
     bool ok = true;
     for (int s = 0; s < 3 && ok; s++)
-        ok = cv_reserve(pos[s], want[s] * 9) && cv_reserve(val[s], want[s] * 3) && (!G.disp || cv_reserve(disp[s], want[s] * 9));
+        ok = cv_reserve(pos[s], want[s] * 9) && cv_reserve(val[s], want[s] * 3) && cv_reserve(disp[s], want[s] * 18);
     for (size_t t = 0; ok && t < nt; t++) {
         uint32_t e = G.skin.tri_elem[t];
         CV_ASSERT(e < G.frd.n_elems);
@@ -273,15 +273,16 @@ void app_en_streams(void) {
                 uint32_t n = G.skin.tri[3 * t + k], j = slot_of(e, n);
                 CV_ASSERT(n < G.frd.n_nodes);
                 for (int q = 0; q < 3; q++) pos[s].a[pos[s].n++] = G.frd.xyz[3 * n + q];
-                if (G.disp) for (int q = 0; q < 3; q++) disp[s].a[disp[s].n++] = G.disp[3 * n + q];
+                float d6[6];
+                app_node_disp6(n, d6);
+                for (int q = 0; q < 6; q++) disp[s].a[disp[s].n++] = d6[q];
                 val[s].a[val[s].n++] = j == UINT32_MAX ? NAN : E.all[(side ? E.ns : 0) + j];
             }
         }
     }
     if (ok) {
-        cv_render_aux(CV_AUX_ELEMTRI, pos[0].n ? pos[0].a : NULL, G.disp ? disp[0].a : NULL, val[0].a, (uint32_t)val[0].n);
-        cv_render_aux(CV_AUX_SHELLP, pos[1].n ? pos[1].a : NULL, G.disp ? disp[1].a : NULL, val[1].a, (uint32_t)val[1].n);
-        cv_render_aux(CV_AUX_SHELLN, pos[2].n ? pos[2].a : NULL, G.disp ? disp[2].a : NULL, val[2].a, (uint32_t)val[2].n);
+        static const int which[3] = { CV_AUX_ELEMTRI, CV_AUX_SHELLP, CV_AUX_SHELLN };
+        for (int s = 0; s < 3; s++) app_aux_upload(which[s], &pos[s], &disp[s], val[s].a);
     }
     for (int s = 0; s < 3; s++) { cv_free_vec(pos[s]); cv_free_vec(disp[s]); cv_free_vec(val[s]); }
 }

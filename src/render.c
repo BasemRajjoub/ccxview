@@ -1227,6 +1227,8 @@ void cv_render_aux(int which, const float* pos, const float* disp, const float* 
     cv_render_aux2(which, pos, disp, NULL, scal, n);
 }
 
+bool cv_render_aux_has_disp2(int which) { return which >= 0 && which < CV_AUX_N && A[which].n && A[which].v.disp2.id; }
+
 void cv_render_aux2(int which, const float* pos, const float* disp, const float* disp2, const float* scal, uint32_t n) {
     if (which == CV_AUX_CAPTRI) shape_gen++;
     if (which < 0 || which >= CV_AUX_N) return;

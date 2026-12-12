@@ -750,6 +750,12 @@ static void sm_check(struct nk_context* ctx) {
     sm_blend_ok = fabsf(b[best] - a[best]) > 0.f && fabsf(mid[best] - want) <= 1e-4f * (fabsf(want) + 1.f) && mid[best] != a[best];
     free(mid); free(a); free(b);
 }
+/* what sits on the shape follows the blend: its uploads carry the second displacement (Gauss points, min / max balls) */
+static void sm_ovl(struct nk_context* ctx) { sm_prep(ctx); G.show_gp = true; app_gauss_changed(); app_interp_set(0.5); }
+static bool sm_ovl_ok(struct nk_context* ctx) {
+    return G.disp2 && cv_render_aux_has_disp2(CV_AUX_GP) && (G.ext_n == 0 || cv_render_aux_has_disp2(CV_AUX_MARK));
+}
+static void sm_ovl_end(struct nk_context* ctx) { G.show_gp = false; app_gauss_changed(); app_set_pos(0); }
 static bool sm_blend(struct nk_context* ctx) { return sm_blend_ok; }
 static bool sm_snapped(struct nk_context* ctx) { return G.step_t == 0.f; }
 static void sm_off(struct nk_context* ctx) { G.smooth_steps = false; app_interp_set(2.5); }
@@ -2233,6 +2239,7 @@ static const step script[] = {
     EXPECT(sm_mid, "the slider dragged between two increments shows a fraction"), DO(sm_check), EXPECT(sm_blend, "the field at a node is the blend of the two increments"),
     DO(sm_prep), WAIT(2), AT_TIP_X("Timebar", "#step slider", 0.10f), PRESS, WAIT(2), AT_TIP_X("Timebar", "#step slider", 0.115f), WAIT(2), RELEASE, WAIT(3),
     EXPECT(sm_snapped, "letting go snaps to a real increment"), DO(sm_off), WAIT(2), EXPECT(sm_discrete, "smooth off: whole increments"),
+    DO(sm_ovl), WAIT(3), EXPECT(sm_ovl_ok, "Gauss points and the min / max balls ride the blended shape between two increments"), DO(sm_ovl_end), WAIT(2),
     DO(sm_prep), DO(sm_play), WAIT(90), EXPECT(sm_played, "Play in smooth mode advances between increments"), DO(sm_end), WAIT(2), PANELS_ANSWER,
 
     CASE("time bar: the first and last buttons jump to the ends"),

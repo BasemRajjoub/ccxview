@@ -1052,7 +1052,7 @@ void gp_refresh_geometry(void);
 void gp_build_nodal(void);
 /* the Gauss points as last drawn (shown elements): position, displacement, value, the
    element and point number of each; for the labels */
-typedef struct { const float *pos, *disp, *val; const uint32_t* elem; const uint8_t* ip; uint32_t n; } gp_points;
+typedef struct { const float *pos, *disp, *disp2, *val; const uint32_t* elem; const uint8_t* ip; uint32_t n; } gp_points;
 gp_points gp_last(void);
 void app_gauss_changed(void);          /* layer toggled: rebuild the points */
 void gp_values(const float** v, size_t* n);

@@ -844,17 +844,35 @@ static void cam_ray(float px, float py, float o[3], float d[3]) {
 /* The point under window pixel (px, py): the model surface (mirror copies too) or
    an imported geometry layer, the nearest, when the ray hits one (*on_model), else
    the point at the orbit target's depth. */
+/* The displacement a pick ray meets: DISP, and between two increments (smooth steps) the blended
+   shape as drawn, folded into one array at scale 1 (kept while the shape stays the same). */
+static const float* pick_disp(float* sc) {
+    static float* buf; static size_t cap; static const float *kd, *kd2; static float ks, ks2; static unsigned kgen = ~0u;
+    float sc2 = G.deform ? G.deform_scale * G.anim_factor2 : 0.f;
+    if (!G.disp || !G.disp2 || sc2 == 0.f) return G.disp;
+    size_t n = (size_t)G.frd.n_nodes * 3;
+    if (!buf || cap < n || kd != G.disp || kd2 != G.disp2 || ks != *sc || ks2 != sc2 || kgen != G.field_gen) {
+        if (cap < n) { free(buf); buf = malloc(n * sizeof *buf); cap = buf ? n : 0; }
+        if (!buf) return G.disp;
+        for (size_t i = 0; i < n; i++) buf[i] = *sc * G.disp[i] + sc2 * G.disp2[i];
+        kd = G.disp; kd2 = G.disp2; ks = *sc; ks2 = sc2; kgen = G.field_gen;
+    }
+    *sc = 1.f;
+    return buf;
+}
+
 bool app_cursor_point(float px, float py, v3* out, bool* on_model) {
     *on_model = false;
     if (!G.loaded) return false;
     float o[3], d[3];
     cam_ray(px, py, o, d);
     float sc = G.deform ? G.deform_scale * G.anim_factor : 0.f;
+    const float* dsp = pick_disp(&sc);
     float best = INFINITY;
     for (int i = 0, n = app_copies(); i < n; i++) {
         float mo[3], md[3];
         copy_ray(i, o, d, mo, md);
-        cv_pick p = cv_pick_ray(&G.frd, &G.skin, G.disp, sc, mo, md);
+        cv_pick p = cv_pick_ray(&G.frd, &G.skin, dsp, sc, mo, md);
         if (p.hit && p.t < best) best = p.t;
     }
     best = fminf(best, app_stl_ray(o, d, NULL));     /* imported geometry: the view turns about it too */
@@ -938,13 +956,14 @@ bool app_pick(float px, float py, cv_pick* out, float o[3], float d[3]) {
     if (!G.loaded) return false;
     cam_ray(px, py, o, d);
     float sc = G.deform ? G.deform_scale * G.anim_factor : 0.f;
-    *out = cv_pick_ray(&G.frd, &G.skin, G.disp, sc, o, d);
+    const float* dsp = pick_disp(&sc);
+    *out = cv_pick_ray(&G.frd, &G.skin, dsp, sc, o, d);
     /* mirror and replicate copies: the ray taken into the model's own frame
        (distances kept, so t compares directly) */
     for (int i = 1, n = app_copies(); i < n; i++) {
         float mo[3], md[3];
         copy_ray(i, o, d, mo, md);
-        cv_pick p = cv_pick_ray(&G.frd, &G.skin, G.disp, sc, mo, md);
+        cv_pick p = cv_pick_ray(&G.frd, &G.skin, dsp, sc, mo, md);
         if (p.hit && (!out->hit || p.t < out->t)) {
             *out = p;
             memcpy(o, mo, 3 * sizeof *o); memcpy(d, md, 3 * sizeof *d);   /* gp_probe works in the model's frame */
