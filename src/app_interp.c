@@ -158,9 +158,17 @@ void app_interp_play(double now) {
     if (fabs(app_interp_pos() - shown) > 1e-6) p = app_interp_pos();       /* moved by hand meanwhile */
     int cnt = app_step_count();
     int done;
+    /* every frame: one sub-step per tick, however long the last one took; no skipping, the clock just slows */
+    bool all = G.play_all_frames;
+    if (all) {
+        double slot = G.interp_sec / CV_MAX(G.interp_n, 1);
+        if (now - last < slot) return;
+        last = now;
+        dt = slot;
+    }
     p = cv_interp_play(p, dt, G.interp_sec, cnt, G.play_mode, &G.play_dir, &done);
     double q = cv_interp_quant(CV_MIN(p, (double)(cnt - 1)), G.interp_n);
-    if (fabs(q - target) < 1e-9 || now - last < 2.0 * cost) {
+    if (fabs(q - target) < 1e-9 || (!all && now - last < 2.0 * cost)) {
         if (done && fabs(target - (cnt - 1)) < 1e-9) G.playing = false;      /* once: the end is on screen */
         return;
     }

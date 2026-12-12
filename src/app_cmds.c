@@ -441,6 +441,7 @@ const cv_cmd cv_cmds[] = {
     ACT("step_next", "Next step", "increment forward time frame", "Step forward one increment (arrows)", x_next, BAR),
     ACT("play", "Play / pause", "animate steps increments space", "Step through the increments (Space)", x_play, BAR),
     ENUMP("play_mode", "Playback mode", "loop swing once repeat back forth bounce stop end play", "What Play does at the last increment: loop to the first, swing back and forth, or stop (once)", G.play_mode, it_play, NULL, BAR),
+    BOOLP("play_all_frames", "Play every frame (slower on big models)", "smooth playback skip sub-steps slow big model all frames", "Smooth Play shows every sub-step instead of skipping some when the model is slow: the playback takes longer but never jumps", G.play_all_frames, NULL, SET("Display")),
     FLT("play_fps", "Play speed", "fps increments per second", "Increments per second while playing", G.fps, 0.1f, 60.f, 0.1f, NULL, BAR),
     ACT("selection", "Selection...", "select box pick nodes elements add remove intersect", "Select elements and nodes: box, click, by set or id, add / remove / intersect, invert (S)", x_sel, BAR),
     ACT("select_cancel", "Cancel the pick", "escape abort", "Cancel what the next click was going to do (Esc)", x_nopick, BAR),

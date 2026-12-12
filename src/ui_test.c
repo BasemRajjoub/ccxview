@@ -761,6 +761,9 @@ static bool pm_loop(struct nk_context* ctx) { return G.play_mode == 0; }
 static void pm_play_once(struct nk_context* ctx) { G.smooth_steps = false; G.play_mode = 2; G.fps = 60; app_set_pos(0); G.playing = true; G.last_tick = 0; }
 static bool pm_stopped(struct nk_context* ctx) { return !G.playing && tb_at_last(ctx); }
 static void pm_restore(struct nk_context* ctx) { G.play_mode = 0; G.fps = 8; G.smooth_steps = true; app_set_pos(0); }
+static void af_prep(struct nk_context* ctx) { G.smooth_steps = true; G.play_all_frames = false; G.playing = false; }
+static bool af_on(struct nk_context* ctx) { return G.play_all_frames; }
+static void af_off(struct nk_context* ctx) { G.play_all_frames = false; G.playing = false; app_set_pos(0); }
 static void sm_end(struct nk_context* ctx) { G.playing = false; G.interp_n = 8; G.interp_sec = 0.5f; app_set_pos(0); }
 static bool title_settings_shown(struct nk_context* ctx) { return G.title_edit && win_of(ctx, "Title block") && !G.menu_on; }
 static bool title_settings_gone(struct nk_context* ctx) { return !G.title_edit; }
@@ -2232,6 +2235,10 @@ static const step script[] = {
     AT_TIP("Timebar", "Playback: loop"), CLICK, WAIT(2), EXPECT(pm_once, "once"),
     AT_TIP("Timebar", "Playback: loop"), CLICK, WAIT(2), EXPECT(pm_loop, "back to loop"),
     DO(pm_play_once), WAIT(120), EXPECT(pm_stopped, "once: Play stops at the last increment"), DO(pm_restore), PANELS_ANSWER,
+
+    CASE("play every frame: the Settings check turns it on and smooth Play still advances"),
+    DO(close_all), DO(af_prep), DO(settings_open), WAIT(3), AT_WIN("Settings", 0.5f, 0.5f), WHEEL(-3), WAIT(3), AT_TIP("Settings", "Play shows every sub-step"), CLICK, WAIT(2), EXPECT(af_on, "the setting is on"),
+    DO(settings_close), DO(sm_play), WAIT(90), EXPECT(sm_played, "Play advances sub-step by sub-step"), DO(sm_end), DO(af_off), WAIT(2), PANELS_ANSWER,
 
     CASE("title block: the Display box shows it, a right click on it opens its settings"),
     DO(settings_open), WAIT(3), AT_TIP("Settings", "A title block in the view"), CLICK, WAIT(3), EXPECT(title_shown, "the title block is in the view"), DO(settings_close), WAIT(2),
