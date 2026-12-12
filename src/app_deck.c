@@ -19,6 +19,7 @@ static struct {
     bool*   surf_on;
     bool*   link_on;
     uint8_t* nvis;              /* per shown node: in a visible element (NULL = all) */
+    bool    nvis_dirty;         /* nvis is to be built at the next need (every increment of a playback resets it) */
     /* position lookup into the shown geometry, built on first need */
     uint64_t* key;              /* sorted grid cell key per entry */
     uint32_t* idx;              /* node index per entry */
@@ -453,7 +454,11 @@ static void node_pd(uint32_t i, float p[3], float d[6]) {
 /* Where a deck node is drawn: the shown node when the .frd kept it (or one sits
    at its position), else the deck's own coordinates, undisplaced -- a beam's
    axis nodes are not in the expanded .frd mesh at all. */
-static bool node_visible(uint32_t n) { return !D.nvis || D.nvis[n]; }
+static void nvis_build(void);
+static bool node_visible(uint32_t n) {
+    if (D.nvis_dirty) nvis_build();
+    return !D.nvis || D.nvis[n];
+}
 
 /* the same, and which shown node it is (UINT32_MAX: the results lack it, its place and shift are the deck's / estimated) */
 static bool node_pd_at(uint32_t id, float p[3], float d[6], uint32_t* shown) {
@@ -806,6 +811,14 @@ static void mark_free_nodes(uint8_t* nvis) {
     free(used);
 }
 
+static void nvis_build(void) {
+    D.nvis_dirty = false;
+    free(D.nvis);
+    D.nvis = calloc(G.frd.n_nodes, 1);
+    for (size_t i = 0; D.nvis && i < G.skin.n_pt; i++) D.nvis[G.skin.pt[i]] = 1;
+    if (D.nvis) mark_free_nodes(D.nvis);
+}
+
 void deck_refresh_symbols(void) {
     refresh_discrete();
     refresh_links();
@@ -842,11 +855,7 @@ void deck_sym_poll(void) {
 void deck_refresh_highlight(void) {
     /* glyphs only at nodes of visible elements (crop box, unticked groups), and at nodes in no element */
     free(D.nvis); D.nvis = NULL;
-    if (G.loaded && G.vis && G.frd.n_nodes) {
-        D.nvis = calloc(G.frd.n_nodes, 1);
-        for (size_t i = 0; D.nvis && i < G.skin.n_pt; i++) D.nvis[G.skin.pt[i]] = 1;
-        if (D.nvis) mark_free_nodes(D.nvis);
-    }
+    D.nvis_dirty = G.loaded && G.vis && G.frd.n_nodes;     /* a deck's symbols ask for it; a model without one never pays */
     if (removed_changed() && !G.show_removed) app_groups_changed();   /* another step: elements out or back */
     estimate_absent();
     loads_refresh();
