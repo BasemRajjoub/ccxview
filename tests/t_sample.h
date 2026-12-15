@@ -14,6 +14,8 @@ static bool ts_elem_ok(const cv_frd* f, uint32_t e) {
     static const uint8_t wed[6][4] = { {0,1,2,3}, {1,2,0,4}, {2,0,1,5}, {3,5,4,0}, {4,3,5,1}, {5,4,3,2} };
     const uint32_t* c = f->conn + f->eoff[e];
     int t = f->etype[e];
+    uint32_t y[5];
+    if (t == 1 && cv_hex_pyramid(c, y)) return ts_vol(f, y, 0, 1, 3, 4) > 0 && ts_vol(f, y, 1, 2, 0, 4) > 0;
     if (t == 1 || t == 4) { for (int i = 0; i < 8; i++) if (!(ts_vol(f, c, hex[i][0], hex[i][1], hex[i][2], hex[i][3]) > 0)) return false; }
     else if (t == 2 || t == 5) { for (int i = 0; i < 6; i++) if (!(ts_vol(f, c, wed[i][0], wed[i][1], wed[i][2], wed[i][3]) > 0)) return false; }
     else if (t == 3 || t == 6) return ts_vol(f, c, 0, 1, 2, 3) > 0;
@@ -77,13 +79,13 @@ static void ts_one(const cv_sample* s, const double* p, bool deep) {
 static void test_sample(void) {
     char err[256], t[CV_SAMPLE_SPEC];
     double p[CV_SAMPLE_PARAMS];
-    const cv_sample* s = cv_sample_parse("sample:lattice:cells=3,elems=1e9", p, err, sizeof err);
+    const cv_sample* s = cv_sample_parse("sample:lattice:cells=5,elems=1e9", p, err, sizeof err);
     CHECK(s != NULL);
     if (s) {
-        CHECK_NEAR(p[1], 3, 0);
+        CHECK_NEAR(p[1], 5, 0);
         CHECK_NEAR(p[0], s->par[0].hi, 0);              /* clamped */
         cv_sample_path(s, p, t, sizeof t);
-        CHECK(!strcmp(t, "sample:lattice:elems=8000,cells=3"));
+        CHECK(!strcmp(t, "sample:lattice:elems=8000,cells=5"));
     }
     CHECK(!cv_sample_parse("sample:nothing", p, err, sizeof err) && strstr(err, "lattice"));
     CHECK(!cv_sample_parse("sample:lattice:foo=3", p, err, sizeof err) && strstr(err, "foo"));
@@ -99,7 +101,7 @@ static void test_sample(void) {
         snprintf(t, sizeof t, "sample:%s", s->id);
         CHECK(cv_sample_parse(t, p, err, sizeof err) == s);
         double q[CV_SAMPLE_PARAMS];
-        if (!strcmp(s->id, "lattice")) p[0] = 60;       /* small: the sanitizers are slow */
+        if (!strcmp(s->id, "lattice")) { p[0] = 60; p[1] = 1; }       /* small: the sanitizers are slow */
         ts_one(s, p, true);
         for (int k = 0; k < np; k++) {                  /* each parameter at both its ends */
             CHECK(s->par[k].lo <= s->par[k].def && s->par[k].def <= s->par[k].hi && s->par[k].lo < s->par[k].hi);

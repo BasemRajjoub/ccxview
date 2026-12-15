@@ -36,7 +36,7 @@ them as on a file, also the exports. What is set up on a sample is not kept besi
 
 ```sh
 ccxview --sample gears                      # a sample
-ccxview --sample lattice:elems=5000,cells=6 # ... with parameters: the keys of src/sample_*.c
+ccxview --sample lattice:elems=5000,cells=5 # ... with parameters: the keys of src/sample_*.c
 ccxview --check sample:lattice              # generate it without a window, print the size and time
 ```
 
