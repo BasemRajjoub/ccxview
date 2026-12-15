@@ -360,6 +360,7 @@ bool cv_sample_build(const char* path, cv_frd* f, cv_inp* d, char* err, size_t n
     double p[CV_SAMPLE_PARAMS];
     const cv_sample* s = cv_sample_parse(path, p, err, n);
     if (!s) return false;
+    if (!s->build) { snprintf(err, n, "sample %s: not made yet", s->id); return false; }
     cv_sb* b = calloc(1, sizeof *b);
     if (!b) { snprintf(err, n, "out of memory"); return false; }
     b->s = s;

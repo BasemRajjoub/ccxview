@@ -84,7 +84,7 @@ void panel_timebar(struct nk_context* ctx, float s, float row, float width) {
     nk_layout_row_begin(ctx, NK_STATIC, row, 9);
     nk_layout_row_push(ctx, 32 * s);
     tip(ctx, "First increment (Home)");
-    if (nk_button_label(ctx, "|<")) app_set_pos(0);
+    if (nk_button_label(ctx, G.tidy_ui && !ui_get_pixel_font() ? IC_SKIP_BACK : "|<")) app_set_pos(0);
     nk_layout_row_push(ctx, 32 * s);
     if (nk_button_label(ctx, IC_STEP_BACK)) app_step_by(-1);
     nk_layout_row_push(ctx, 32 * s);
@@ -94,7 +94,7 @@ void panel_timebar(struct nk_context* ctx, float s, float row, float width) {
     if (nk_button_label(ctx, IC_STEP_FORWARD)) app_step_by(1);
     nk_layout_row_push(ctx, 32 * s);
     tip(ctx, "Last increment (End)");
-    if (nk_button_label(ctx, ">|")) app_set_pos(app_step_count() - 1);
+    if (nk_button_label(ctx, G.tidy_ui && !ui_get_pixel_font() ? IC_SKIP_FORWARD : ">|")) app_set_pos(app_step_count() - 1);
     nk_layout_row_push(ctx, 48 * s);
     tip(ctx, "Playback: loop, swing back and forth, or once");
     if (nk_button_label(ctx, (const char* const[]){ "loop", "swing", "once" }[G.play_mode % 3])) G.play_mode = (G.play_mode + 1) % 3;

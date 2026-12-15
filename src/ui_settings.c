@@ -113,6 +113,7 @@ static void interface_rows(struct nk_context* ctx) {
     uik_float(ctx, "fields", &G.ui_glass_boxes, 0.2f, 1.f, 0.05f, "How opaque the panels' fields, combos, check boxes and sliders are");
     uik_float(ctx, "buttons", &G.ui_glass_buttons, 0.2f, 1.f, 0.05f, "How opaque the panels' buttons are: 1 solid");
     uik_float(ctx, "headers", &G.ui_glass_headers, 0.2f, 1.f, 0.05f, "How opaque the section headers and the tab strip are");
+    uik_check(ctx, "Tidy controls", &G.tidy_ui, "Small icon arrows, and the top bar's cells on one grid");
     uik_check(ctx, "Floating panels", &G.ui_float, "The panes as floating cards: rounded, a gap round each, the view seen in the gaps");
 }
 

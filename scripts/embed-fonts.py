@@ -35,7 +35,8 @@ SYMBOLS = "∂∇∞≈≠≡≤≥≪≫∑∏√∛∫∮∝∠⊥∥∈∉∀
 ICONS = ["folder-open", "rotate-cw", "play", "pause", "step-back", "step-forward",
          "chevron-left", "chevron-right", "scan", "camera", "video", "eye", "eye-off",
          "crosshair", "ruler", "settings", "download", "file", "x", "check", "info",
-         "palette", "chart-line", "film", "save", "search", "box", "list"]
+         "palette", "chart-line", "film", "save", "search", "box", "list",
+         "chevron-down", "chevron-up", "skip-back", "skip-forward", "minus", "plus"]
 
 def load(path):
     font = TTFont(path)
@@ -100,6 +101,7 @@ def main():
     print(f"noto math: {len(data)} bytes, {len(want)} glyphs: " + "".join(chr(c) for c in sorted(want)))
 
     lucide = TTFont(os.path.join(src, "lucide.ttf"))
+    if "GSUB" in lucide: del lucide["GSUB"]   # name ligatures: unused, and fontTools cannot read them
     byname = {v: k for k, v in lucide.getBestCmap().items()}
     cps = [byname[n] for n in ICONS]
     data = subset_font(lucide, cps)

@@ -117,7 +117,7 @@ static void init(void) {
     G.edit_blink = true;
     G.idle_redraw = true;   /* G.max_fps 0: as the display goes */
     G.ndof_on = true; G.ndof_speed = 1.f; G.ndof_dead = 3.f;
-    G.ui_glass = true; G.ui_glass_alpha = 0.7f; G.ui_float = true; G.ui_palette = true;
+    G.ui_glass = true; G.ui_glass_alpha = 0.7f; G.ui_float = true; G.tidy_ui = true; G.ui_palette = true;
     G.gizmo_style = CV_GIZMO_CUBE; G.gizmo_size = 1.f; G.gizmo_opacity = 1.f; G.gizmo_cube_axes = true;
     G.ui_rail = G.ui_field_picker = G.ui_modern = true;
     G.ui_glass_boxes = 0.6f; G.ui_glass_buttons = 1.f; G.ui_glass_headers = 0.5f;

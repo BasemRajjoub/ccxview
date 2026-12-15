@@ -10734,10 +10734,13 @@ nk_draw_list_path_rect_to(struct nk_draw_list *list, struct nk_vec2 a,
         nk_draw_list_path_line_to(list, b);
         nk_draw_list_path_line_to(list, nk_vec2(a.x,b.y));
     } else {
-        nk_draw_list_path_arc_to_fast(list, nk_vec2(a.x + r, a.y + r), r, 6, 9);
-        nk_draw_list_path_arc_to_fast(list, nk_vec2(b.x - r, a.y + r), r, 9, 12);
-        nk_draw_list_path_arc_to_fast(list, nk_vec2(b.x - r, b.y - r), r, 0, 3);
-        nk_draw_list_path_arc_to_fast(list, nk_vec2(a.x + r, b.y - r), r, 3, 6);
+        /* ccxview: segments by radius; the 12-point circle table made corners visibly polygonal */
+        unsigned int seg = (unsigned int)NK_CLAMP(4.0f, r + 3.0f, 24.0f);
+        float q = NK_PI * 0.5f;
+        nk_draw_list_path_arc_to(list, nk_vec2(a.x + r, a.y + r), r, 2*q, 3*q, seg);
+        nk_draw_list_path_arc_to(list, nk_vec2(b.x - r, a.y + r), r, 3*q, 4*q, seg);
+        nk_draw_list_path_arc_to(list, nk_vec2(b.x - r, b.y - r), r, 0, q, seg);
+        nk_draw_list_path_arc_to(list, nk_vec2(a.x + r, b.y - r), r, q, 2*q, seg);
     }
 }
 NK_API void
@@ -24862,6 +24865,9 @@ nk_nine_slice_is_sub9slice(const struct nk_nine_slice* slice)
  *                          BUTTON
  *
  * ===============================================================*/
+/* ccxview: with an icon font loaded, triangle / plus / minus symbols are drawn as its glyphs (set by ui_style.c) */
+const char* nk_ccx_symbol_icon[NK_SYMBOL_MAX];
+
 NK_LIB void
 nk_draw_symbol(struct nk_command_buffer *out, enum nk_symbol_type type,
     struct nk_rect content, struct nk_color background, struct nk_color foreground,
@@ -24870,6 +24876,14 @@ nk_draw_symbol(struct nk_command_buffer *out, enum nk_symbol_type type,
     /* Use the border_width as the line thickness. */
     if (border_width <= 0.0f) {
         border_width = 1.0f;
+    }
+    if ((int)type >= 0 && type < NK_SYMBOL_MAX && nk_ccx_symbol_icon[type] && font) {
+        const char *ic = nk_ccx_symbol_icon[type];
+        int il = nk_strlen(ic);
+        float iw = font->width(font->userdata, font->height, ic, il);
+        nk_draw_text(out, nk_rect(content.x + (content.w - iw) * 0.5f, content.y + (content.h - font->height) * 0.5f,
+            iw, font->height), ic, il, font, background, foreground);
+        return;
     }
     switch (type) {
     case NK_SYMBOL_X: {

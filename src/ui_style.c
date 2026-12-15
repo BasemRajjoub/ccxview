@@ -17,6 +17,7 @@
 /* the embedded fonts (font_data.c, from scripts/embed-fonts.py): Inter for text,
    the math symbols Inter lacks from Noto Sans Math, and the Lucide icons */
 extern const unsigned char cv_font_text[], cv_font_math[], cv_font_icons[];
+extern const char* nk_ccx_symbol_icon[];   /* vendor/nuklear.h */
 extern const unsigned cv_font_text_size, cv_font_math_size, cv_font_icons_size;
 
 /* ---- scale + font -------------------------------------------------------------- */
@@ -242,6 +243,15 @@ static void restyle(struct nk_context* ctx, float s) {
 
 void apply_scale(struct nk_context* ctx) {
     float s = desktop_scale() * U.zoom;
+    {   /* Tidy controls: Nuklear's triangles and +/- as Lucide icons (vendor patch); the pixel font has none */
+        bool on = G.tidy_ui && !U.pixel_font;
+        nk_ccx_symbol_icon[NK_SYMBOL_TRIANGLE_DOWN] = on ? IC_CHEVRON_DOWN : NULL;
+        nk_ccx_symbol_icon[NK_SYMBOL_TRIANGLE_UP] = on ? IC_CHEVRON_UP : NULL;
+        nk_ccx_symbol_icon[NK_SYMBOL_TRIANGLE_LEFT] = on ? IC_CHEVRON_LEFT : NULL;
+        nk_ccx_symbol_icon[NK_SYMBOL_TRIANGLE_RIGHT] = on ? IC_CHEVRON_RIGHT : NULL;
+        nk_ccx_symbol_icon[NK_SYMBOL_PLUS] = on ? IC_PLUS : NULL;
+        nk_ccx_symbol_icon[NK_SYMBOL_MINUS] = on ? IC_MINUS : NULL;
+    }
     float px = roundf((U.pixel_font ? 13.f : U.font_size) * s);   /* ProggyClean is drawn for 13 */
     if (fabsf(s - U.scale) < 0.01f && px == U.px && U.pixel_font == U.baked_pixel && U.atlas_live) {
         if (U.restyle) { U.restyle = false; restyle(ctx, s); }
