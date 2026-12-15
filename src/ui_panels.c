@@ -815,6 +815,12 @@ void panel_scene(struct nk_context* ctx, float s, float row) {
         }
     }
 
+    if (G.sample_list) {
+        uik_cols(ctx, 1);
+        tip(ctx, "Built-in models with their own parameters, generated on the spot");
+        if (nk_button_label(ctx, "Samples...")) G.show_samples = !G.show_samples;
+    }
+
     if (!G.loaded) {
         uik_cols(ctx, 1);
         nk_label(ctx, app_busy() ? "Loading..." : "Open... (Ctrl+O), drop a .frd/.inp/.fbd", NK_TEXT_LEFT);

@@ -42,6 +42,7 @@ static int g_fail = 0, g_checks = 0;
 #include "t_pyramid.h"
 #include "t_cpal.h"
 #include "t_viewcube.h"
+#include "t_sample.h"
 
 /* ---- helpers ---- */
 
@@ -1837,6 +1838,7 @@ int main(void) {
     test_elnod_sides();
     test_elnod_average();
     test_elnod_pick();
+    test_sample();
     printf("%d checks, %d failed\n", g_checks, g_fail);
     return g_fail ? 1 : 0;
 }

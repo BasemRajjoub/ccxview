@@ -839,6 +839,7 @@ void cv_frd_free(cv_frd* f) {
     free(f->eoff); free(f->conn);
     for (int s = 0; s < f->n_steps; s++) free(f->steps[s].fields);
     free(f->steps);
+    if (f->gen_free) f->gen_free(f->gen_user);
     cv_msgs keep = f->msgs;       /* messages survive so an OOM can still be reported */
     memset(f, 0, sizeof *f);
     f->msgs = keep;
@@ -972,6 +973,7 @@ void cv_frd_read_field(const cv_frd* f, const cv_field_desc* d, float* out, cv_m
     const size_t total = (size_t)f->n_nodes * (size_t)nc;
     for (size_t i = 0; i < total; i++) out[i] = NAN;
     if (d->elnod) return;                       /* no value per node: cv_frd_read_elnod */
+    if (f->gen) { f->gen(f->gen_user, d, out); return; }
     if (d->data_off >= f->size) return;
 
     size_t unknown = 0;

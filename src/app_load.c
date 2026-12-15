@@ -10,6 +10,7 @@
 #include "app_fail.h"
 #include "app_mesh.h"
 #include "stl.h"
+#include "sample.h"
 #include "sokol_app.h"
 #include <math.h>
 #include <strings.h>
@@ -94,7 +95,9 @@ static void worker_load(void* p) {
     j->fbd_evaluated = false;
     j->stl_model = false;
     j->cgx_log[0] = 0;
-    if (cv_ends_with_ci(j->path, ".stl")) {      /* STL geometry alone: its triangles are the mesh */
+    if (cv_sample_is(j->path)) {
+        if (!app_sample_load(j)) { job_finish(j, t0); return; }
+    } else if (cv_ends_with_ci(j->path, ".stl")) {      /* STL geometry alone: its triangles are the mesh */
         cv_stl s;
         char err[256];
         if (!cv_stl_read(&s, j->path, true, err, sizeof err)) {
@@ -130,7 +133,8 @@ static void worker_load(void* p) {
             j->has_deck = deck_read(j->deck_path, &j->deck);
     }
 
-    if (frd_path[0]) {
+    if (cv_sample_is(j->path)) {               /* built above, its deck beside it */
+    } else if (frd_path[0]) {
         if (!cv_map_open(&j->map, frd_path)) {
             snprintf(j->err, sizeof j->err, "cannot open %s", frd_path);
         } else if (!cv_frd_parse(&j->frd_out, j->map.data, j->map.size)) {
@@ -227,6 +231,7 @@ void unload(void) {
     cv_render_clear_model();
     cv_sta_free(&G.sta);
     G.loaded = false;
+    G.sample_spec[0] = 0;
     G.stl_model = false;
     G.has_field = false;
     G.probe_on = false;
@@ -325,11 +330,12 @@ static void apply_load(cv_job* j) {
     G.skin = j->skin;       memset(&j->skin, 0, sizeof j->skin);
     gp_localize();                             /* needs the deck and G.frd */
     shell_attach();                            /* SHELL beside STRESS: the same */
-    if (strcmp(G.path, j->path)) app_stl_clear();   /* imported geometry belongs to the model: a reload keeps it */
+    if (strcmp(G.path, j->path) && !reload) app_stl_clear();   /* imported geometry belongs to the model: a reload keeps it */
     snprintf(G.path, sizeof G.path, "%s", j->path);
-    bool new_model = app_measure_model(G.path);   /* another file: its measurements go (a sidecar may add them after) */
+    app_sample_set(j->path);
+    bool new_model = app_measure_model(j->path);   /* another file: its measurements go (a sidecar may add them after) */
     G.load_seconds = j->seconds;
-    settings_add_recent(j->path);
+    if (!G.sample_spec[0]) settings_add_recent(j->path);
     cv_logf("loaded %s: %u nodes, %u elements, %d steps, %zu skin triangles, %zu messages, %.3f s%s%s",
             cv_basename(j->path), G.frd.n_nodes, G.frd.n_elems, G.frd.n_steps, G.skin.n_tri, app_total_msgs(), j->seconds,
             G.frd.head.code[0] ? ", solver " : "", G.frd.head.code);
@@ -419,7 +425,7 @@ static void apply_load(cv_job* j) {
                 float m = raw * sqrtf(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
                 if (m == m && m > peak) peak = m;
             }
-            G.auto_scale = cv_auto_deform(peak, G.diag);
+            G.auto_scale = app_sample_true_scale() ? 1.f : cv_auto_deform(peak, G.diag);
             if (peak > 1e4f * G.diag) {
                 char msg[160];
                 snprintf(msg, sizeof msg, "displacements reach %.3g, %.0fx the model size: shown undeformed "
@@ -459,6 +465,7 @@ static void apply_load(cv_job* j) {
             }
         } else {
             pick_default_field();
+            app_sample_start();
         }
         if (!reload) G.range_lock = false;   /* a reload keeps a locked range */
         app_set_step(G.step);
@@ -860,7 +867,7 @@ void app_reload(void) {
     snprintf(G.keep_field, sizeof G.keep_field, "%s", G.field_src == 0 ? G.field_name : G.field_src == 2 ? "=" : "");
     G.keep_cam = G.cam;
     char p[1024];
-    snprintf(p, sizeof p, "%s", G.path);
+    snprintf(p, sizeof p, "%s", G.sample_spec[0] ? G.sample_spec : G.path);
     app_open(p);
 }
 

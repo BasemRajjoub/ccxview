@@ -316,8 +316,8 @@ void drop_hint(struct nk_context* ctx, float s, float row) {
     if (G.loaded || app_busy()) return;
     const char* recent[CV_CFG_RECENT];
     int nr = settings_recent(recent, CV_CFG_RECENT);
-    int rows = 2 + (nr ? 2 + nr : 0);          /* + a gap, "Recent files" and one button each */
-    float w = 420 * s, h = rows * row + 2 * ctx->style.window.padding.y + rows * ctx->style.window.spacing.y;
+    int rows = 2 + sample_list_rows() + (nr ? 2 + nr : 0);          /* + a gap, "Recent files" and one button each */
+    float w = (G.sample_list ? 520 : 420) * s, h = rows * row + 2 * ctx->style.window.padding.y + rows * ctx->style.window.spacing.y;
     struct nk_rect r = nk_rect(G.vp_x + (G.vp_w - w) / 2, G.vp_y + (G.vp_h - h) / 2, w, h);
     /* always a normal window: it has the Open button (a background one loses its clicks to the
        overlay); a drag in the empty view outside this box still orbits */
@@ -327,6 +327,7 @@ void drop_hint(struct nk_context* ctx, float s, float row) {
         nk_label(ctx, "Drop a .frd, .inp, .fbd or .stl file here", NK_TEXT_CENTERED);
         uii_test_mark(ctx, "#hint open");
         if (nk_button_label(ctx, "or Open... (Ctrl+O)")) app_open_dialog(CV_DLG_MODEL);
+        sample_list(ctx);
         if (nr) { nk_label(ctx, "", NK_TEXT_LEFT); recent_buttons(ctx, row); }
     }
     nk_end(ctx);

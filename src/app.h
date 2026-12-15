@@ -490,6 +490,9 @@ typedef struct {
        --contact-window, --rebar-window, the menus */
     char      fields_open[32];
     int       meas_show;             /* CV_MSHOW_*: the labels give both values, the undeformed or the deformed one */
+    bool      show_samples;          /* the Samples window (ui_sample.c) */
+    bool      sample_list;           /* the samples in the empty view and the left panel */
+    char      sample_spec[400];      /* the sample on screen (sample.h), as its path; "" for a file */
     bool      show_about;            /* the About window: author, licence, libraries */
     cv_sta    sta;                   /* convergence history of the run, if the .sta / .cvg were beside it */
     bool      show_conv;             /* the convergence window */
@@ -627,6 +630,10 @@ void app_open_dialog(int kind);      /* native dialog for a CV_DLG_* kind, else 
 void app_start_dir(char* out, size_t n);
 void app_set_step(int step);
 void app_set_step_t0(int step, bool t_zero);
+/* app_sample.c: the built-in samples (sample.h) */
+struct cv_sample;
+void app_sample_open(const struct cv_sample* s, const double* p);   /* p NULL: its defaults */
+const struct cv_sample* app_sample_shown(double* p);                /* the one on screen and its parameters (CV_SAMPLE_PARAMS of them); NULL: a file */
 void app_step_refresh(void);                      /* the shown increment again (decode), t = 0 kept */
 bool app_t0_ok(void);                 /* the t = 0 position exists for this model */
 int  app_step_pos(void);              /* the step bar position (0 = t = 0 when it exists) */

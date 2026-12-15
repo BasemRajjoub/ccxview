@@ -789,7 +789,7 @@ bool app_sidecar_on(void) {
 #ifdef __EMSCRIPTEN__
     return false;           /* the browser has no folder beside the model */
 #else
-    return G.sidecar && !O.no_sidecar;
+    return G.sidecar && !O.no_sidecar && !G.sample_spec[0];
 #endif
 }
 

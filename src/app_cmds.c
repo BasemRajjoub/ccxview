@@ -156,6 +156,7 @@ static void x_settings(void) { G.show_settings = !G.show_settings; }
 static void x_title(void) { G.title_on = G.title_edit = true; }
 static void x_units(void) { G.show_units = !G.show_units; }
 static void x_msgs(void) { G.show_msgs = !G.show_msgs; }
+static void x_samples(void) { G.show_samples = !G.show_samples; }
 static void x_about(void) { G.show_about = !G.show_about; }
 static void x_find(void) { G.find_open = true; }
 static void x_lset(void) { G.legend_edit = true; }
@@ -337,6 +338,7 @@ const cv_cmd cv_cmds[] = {
     BOOLP("gizmo_cube_axes", "Cube: axes triad", "view cube x y z corner axes", "A small X, Y, Z triad on the cube's corner", G.gizmo_cube_axes, NULL, SET("Display")),
     ACT("gizmo_home", "Home view", "gizmo view cube house reset", "Back to the model's home view (set with Set current view as home); none set: the iso view fitted", x_ghome, SET("Display")),
     ACT("gizmo_set_home", "Set current view as home", "gizmo view cube house save", "Keep the current camera as this model's home view (in its .ccxview file)", x_gsethome, SET("Display")),
+    BOOLP("sample_list", "Samples in the empty window", "demo example start hint button", "The sample models offered in the empty window and the Samples button under Open", G.sample_list, NULL, SET("Display")),
     BOOLP("view_anim", "Smooth view transitions", "animate camera gizmo view cube turn preset smooth transition", "The view cube and the axis / iso views turn the camera to the new view instead of jumping", G.view_anim, NULL, SET("Display")),
     BOOLP("t0_frame", "Start at t = 0", "time zero unloaded initial first increment step bar playback", "The step bar and playback get one more position before increment 1: the unloaded model, zero field (static runs)", G.t0_frame, a_t0, SET("Display")),
     BOOLP("edit_blink", "Blinking text cursor", "edit box field typing caret cursor blink", "The cursor of a text box or number field blinks (off: always shown)", G.edit_blink, NULL, SET("Display")),
@@ -448,6 +450,7 @@ const cv_cmd cv_cmds[] = {
     ACT("selection", "Selection...", "select box pick nodes elements add remove intersect", "Select elements and nodes: box, click, by set or id, add / remove / intersect, invert (S)", x_sel, BAR),
     ACT("select_cancel", "Cancel the pick", "escape abort", "Cancel what the next click was going to do (Esc)", x_nopick, BAR),
     ACT("open_file", "Open file...", "load model frd inp fbd dat browse", "Open a .frd / .inp / .fbd / .dat / .stl (Ctrl+O)", x_open, BAR),
+    ACT("samples", "Samples...", "demo example generate parametric gears turbine lattice stress test million", "Built-in models with their own parameters, generated on the spot", x_samples, BAR),
     ACT("find", "Find node or element...", "search id locate go to ctrl f", "Find a node or element by its id (Ctrl+F)", x_find, BAR),
     ACT("messages", "Messages", "warnings errors log problems", "The messages and warnings of the load", x_msgs, BAR),
     ACT("convergence", "Convergence...", "solver sta iterations residual", "The solver's convergence history", x_conv, BAR),

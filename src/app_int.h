@@ -48,6 +48,7 @@ typedef struct {
     bool        box_set;
     bool        details;        /* --details: the Inspector shown on its Inspect tab (with --find or --box) */
     bool        about;          /* --about: the About window open */
+    bool        samples_window; /* --samples-window: the Samples window open */
     bool        deck_window;    /* --deck-window: the Deck window open (steps, amplitudes, submodel) */
     bool        contact_window; /* --contact-window: the Contact subgroup of Fields and its settings window open */
     bool        no_panels;      /* --no-panels: the view alone, as H does (pictures) */
@@ -200,6 +201,10 @@ void app_probe_keep(float px, float py);      /* the probe there, the selection 
 
 /* app_load.c: background jobs, opening files, dialogs */
 void unload(void);
+bool app_sample_load(cv_job* j);             /* app_sample.c */
+void app_sample_set(const char* path);
+void app_sample_start(void);
+bool app_sample_true_scale(void);
 bool app_load_headless(const char* path);   /* read a model into G without a window (--integrate-csv) */
 void poll_job(void);
 void poll_dialog(void);

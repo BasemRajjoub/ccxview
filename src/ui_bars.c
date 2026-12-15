@@ -287,8 +287,10 @@ int wrap_pieces(const struct nk_user_font* f, const char* txt, float w, int* len
 static float head_row(const struct nk_user_font* f, float row, float s) { return CV_MIN(row, f->height + 6 * s); }
 
 /* the title's lines: the field, its component, its unit, and the labels' count while they are on */
-enum { HEAD_LINES = 4 };
-static const char* head_line(int k) { return k < 3 ? G.legend_lines[k] : G.label_note; }
+enum { HEAD_LINES = 5 };
+static const char* head_line(int k) {
+    return k < 3 ? G.legend_lines[k] : k == 3 ? G.label_note : G.sample_spec[0] ? "sample, synthetic results" : "";   /* on pictures too: nobody takes it for a solution */
+}
 
 /* the legend width for the title: its widest line, within the legend's limits */
 static float head_width(const struct nk_user_font* f, float s) {
@@ -486,6 +488,9 @@ void panel_status(struct nk_context* ctx, float s, float row, float width) {
         snprintf(mid, sizeof mid, "FREE FLIGHT   WASD move  E/Space up  Q down  Shift fast  drag look  wheel speed  Esc exit");
     else if (G.loaded && G.probe_on)
         uii_probe_readout(mid, sizeof mid);
+    else if (G.loaded && G.sample_spec[0])
+        snprintf(mid, sizeof mid, "Sample, synthetic results   %u nodes   %u elements   %d steps   %zu triangles   generated in %.2f s",
+                 G.frd.n_nodes, G.frd.n_elems, G.frd.n_steps, G.skin.n_tri, G.load_seconds);
     else if (G.loaded && geo_loaded())
         snprintf(mid, sizeof mid, "%u points   %u lines   %u surfaces   %u nodes   %u elements   loaded in %.2f s%s",
                  geo_get()->npts, geo_get()->ncrv, geo_get()->nsrf, G.frd.n_nodes, G.frd.n_elems, G.load_seconds,

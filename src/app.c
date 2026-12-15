@@ -172,6 +172,7 @@ static void init(void) {
     G.look_ao_radius = 0.04f; G.look_ao_strength = 0.8f; G.look_exposure = 1.f;
     G.fps = 8;
     G.play_dir = 1;
+    G.sample_list = true;
     G.smooth_steps = G.interp_ticks = G.interp_modes = true; G.interp_snap = false; G.interp_n = 8; G.interp_sec = 0.5f;
     G.cam.fovy = 30.f * 3.14159265f / 180.f;
     G.cam.dist = 3;
@@ -223,6 +224,7 @@ static void init(void) {
         O.argv_path = O.stl[0];
         memmove(O.stl, O.stl + 1, (size_t)--O.nstl * sizeof O.stl[0]);
     }
+    if (O.samples_window) G.show_samples = true;
     if (O.argv_path) app_open(O.argv_path);
     if (O.browse) { G.native_dlg_missing = true; app_open_dialog(O.browse == 2 ? CV_DLG_STL : CV_DLG_MODEL); }
 }
@@ -294,7 +296,8 @@ static void update_title(void) {
     for (int pass = 0; pass < 2; pass++) {
         const char* st = pass ? stats_short : stats;
         if (G.loaded) {
-            fmt_bytes(fsz, sizeof fsz, G.file_bytes);
+            if (G.sample_spec[0]) snprintf(fsz, sizeof fsz, "generated");
+            else fmt_bytes(fsz, sizeof fsz, G.file_bytes);
             snprintf(title, sizeof title, "ccxview " CV_VERSION " - %s (%s)  |  %s", cv_basename(G.path), fsz, st);
         } else {
             snprintf(title, sizeof title, "ccxview " CV_VERSION "  |  %s", st);
@@ -408,7 +411,7 @@ static void tick_anim(void) {
    writes a step at a time; a half-written step reads as truncated, so wait
    for a quiet second) */
 static void poll_watch(void) {
-    if (!G.watch || !G.loaded || app_busy()) return;
+    if (!G.watch || !G.loaded || G.sample_spec[0] || app_busy()) return;
     double now = cv_now();
     if (now - G.watch_t < 1.0) return;
     G.watch_t = now;
@@ -1397,6 +1400,12 @@ sapp_desc sokol_main(int argc, char* argv[]) {
         else if (!strcmp(argv[i], "--select") && i + 1 < argc && O.nselect < 32) O.select[O.nselect++] = argv[++i];
         else if (!strcmp(argv[i], "--details")) O.details = true;
         else if (!strcmp(argv[i], "--about")) O.about = true;
+        else if (!strcmp(argv[i], "--samples-window")) O.samples_window = true;
+        else if (!strcmp(argv[i], "--sample") && i + 1 < argc) {     /* ID or ID:name=value,...: the path sample:ID... */
+            static char sp[400];
+            snprintf(sp, sizeof sp, "sample:%s", argv[++i]);
+            O.argv_path = sp;
+        }
         else if (!strcmp(argv[i], "--look") && i + 1 < argc && O.nopts < 31) {   /* the faces' light: shading + look */
             const char* l = argv[++i];
             int k = !strcmp(l, "flat") ? 0 : !strcmp(l, "headlight") ? 1 : !strcmp(l, "studio") ? 2 : -1;

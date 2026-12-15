@@ -343,6 +343,9 @@ void window_menu(struct nk_context* ctx, float s, float row, int fw, int fh);   
 void window_nav(struct nk_context* ctx, float s);
 void window_find(struct nk_context* ctx, float s, float row);
 void window_browser(struct nk_context* ctx, float s, float row, int fw, int fh);
+int  sample_list_rows(void);                                  /* ui_sample.c */
+void sample_list(struct nk_context* ctx);
+void uii_window_samples(struct nk_context* ctx, float s, float row, int fw, int fh);
 void drop_hint(struct nk_context* ctx, float s, float row);
 
 /* ---- ui_inspector.c: the panes at the sides of the view, the Inspector at the right */

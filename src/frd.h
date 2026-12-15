@@ -73,6 +73,12 @@ typedef struct {
     int       n_steps;
     cv_step*  steps;
 
+    /* a generated model (sample.h) has no data: gen computes a field's values (out as
+       cv_frd_read_field's, NaN before); cv_frd_free gives gen_user back to gen_free */
+    void    (*gen)(void* user, const cv_field_desc* d, float* out);
+    void    (*gen_free)(void* user);
+    void*     gen_user;
+
     cv_msgs   msgs;
 } cv_frd;
 
