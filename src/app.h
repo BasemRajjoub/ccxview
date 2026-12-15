@@ -173,6 +173,7 @@ typedef struct {
     int       comp;
     bool      has_field;      /* current step has the selected field */
     unsigned  field_gen;      /* bumped when the values or displacements change */
+    unsigned  disp_gen;       /* bumped when G.disp itself does */
     bool      elem_mode;
     int       field_src;      /* 0: .frd (nodal), 1: .dat (integration points), 2: calculated, 3: failure, 4: mesh quality */
     int       fail_crit;      /* failure field: the criterion (CV_FC_*) and what it shows (CV_FO_*) */
@@ -1295,6 +1296,7 @@ void app_cdisp_field_chosen(const char* field, int comp);
 /* the CONTACT component that shows what the display is coloured by, -100 none in this step */
 int  app_cdisp_by_comp(int by);
 void app_cdisp_clear(void);
+void app_cdisp_tick(void);                   /* each frame: what waited for Play to stop */
 const cv_cinfo* app_cdisp_info(void);
 /* the CONTACT field's STATUS: per node its CV_CST_ number, NaN where not a slave node;
    false when there is no contact to classify */

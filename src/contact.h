@@ -62,6 +62,7 @@ void cv_contact_gap_table(int map, float lo, float hi, float tol, float* rgb, in
 typedef struct cv_cgrid cv_cgrid;
 cv_cgrid* cv_cgrid_build(const float* fc, const uint8_t* nc, uint32_t nf);
 void      cv_cgrid_free(cv_cgrid* g);
+cv_cgrid* cv_cgrid_view(const cv_cgrid* g);   /* the same grid for another thread to search; free before g */
 /* the face nearest p (by the distance to its clamped projection) and that projection;
    UINT32_MAX when there is none within maxd */
 uint32_t  cv_cgrid_nearest(cv_cgrid* g, const float p[3], float maxd, cv_cproj* o);

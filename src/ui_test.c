@@ -1315,6 +1315,15 @@ static bool smp_on_debond(struct nk_context* ctx) { return smp_on("debond"); }
 static bool smp_on_wing(struct nk_context* ctx) { return smp_on("wing"); }
 static bool smp_on_bridge(struct nk_context* ctx) { return smp_on("bridge"); }
 static bool smp_on_plate(struct nk_context* ctx) { return smp_on("plate"); }
+/* Play on a model with contact pairs: the view turns under the mouse meanwhile */
+static cv_camera play_cam;
+static double play_pos0;
+static void play_gears(struct nk_context* ctx) { app_open("sample:gears:incs=12"); }
+static void play_go(struct nk_context* ctx) { G.interp_sec = 0.1f; G.playing = true; play_cam = G.cam; play_pos0 = app_interp_pos(); }
+static void play_stop(struct nk_context* ctx) { G.playing = false; G.interp_sec = 0.5f; app_set_step(0); }
+static bool play_turned(struct nk_context* ctx) { return G.playing && memcmp(&play_cam, &G.cam, sizeof play_cam) != 0; }
+static bool play_moved(struct nk_context* ctx) { return fabs(app_interp_pos() - play_pos0) > 1e-6; }
+
 static bool smp_list_off(struct nk_context* ctx) { return !G.sample_list; }
 static bool smp_list_on(struct nk_context* ctx) { return G.sample_list; }
 
@@ -2825,6 +2834,11 @@ static const step script[] = {
     AT_TIP("Samples", "#sample bridge"), CLICK, WAIT(2), AT_TIP("Samples", "Build this model and open it"), CLICK, WAIT(90), EXPECT(smp_on_bridge, "bridge is open"),
     AT_TIP("Samples", "#sample plate"), CLICK, WAIT(2), AT_TIP("Samples", "Build this model and open it"), CLICK, WAIT(90), EXPECT(smp_on_plate, "plate is open"),
     DO(close_all), WAIT(2), PANELS_ANSWER,
+
+    CASE("Play: the view turns under the mouse while the steps run"),
+    DO(close_all), DO(play_gears), WAIT(60), EXPECT(smp_on_gears, "the gears are open"), DO(play_go), WAIT(10), EXPECT(play_moved, "the steps run"),
+    AT_VIEW(0.5f, 0.5f), PRESS, WAIT(1), AT_VIEW(0.6f, 0.55f), WAIT(2), EXPECT(play_turned, "the drag turns the view, still playing"), RELEASE, WAIT(1),
+    DO(play_stop), WAIT(2), PANELS_ANSWER,
 
     CASE("samples: the setting hides them, found by search"),
     DO(search_clean), DO(key_ctrl_k), WAIT(3), TYPE("samples in the empty"), WAIT(3),

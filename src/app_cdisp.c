@@ -177,6 +177,32 @@ static uint64_t hash_bytes(uint64_t h, const void* p, size_t n) {
     return h;
 }
 
+/* the nearest faces of many points, over the cores: at each increment of Play */
+typedef struct { cv_cgrid* g; const float* p; uint32_t* f; size_t n; } near_job;
+static void near_run(void* u) {
+    near_job* j = u;
+    cv_cproj o;
+    for (size_t i = 0; i < j->n; i++) j->f[i] = cv_cgrid_nearest(j->g, j->p + 3 * i, 1e30f, &o);
+}
+static void nearest_all(cv_cgrid* g, const float* p, uint32_t* f, size_t n) {
+    enum { NT = 8 };
+    near_job j[NT];
+    cv_thread th[NT];
+    bool on[NT] = { false };
+    int nt = n < 500 ? 1 : NT;
+    for (int t = 0; t < nt; t++) {
+        size_t a = n * (size_t)t / (size_t)nt, b = n * (size_t)(t + 1) / (size_t)nt;
+        j[t] = (near_job){ t ? cv_cgrid_view(g) : g, p + 3 * a, f + a, b - a };
+        if (t && j[t].g) on[t] = cv_thread_start(&th[t], near_run, &j[t]);
+    }
+    near_run(&j[0]);
+    for (int t = 1; t < nt; t++) {
+        if (on[t]) cv_thread_join(&th[t]);
+        cv_cgrid_free(j[t].g);
+        if (!on[t]) { j[t].g = g; near_run(&j[t]); }
+    }
+}
+
 /* the nodes of link li's slave surface not paired yet: with the nearest face of its master */
 static void pair_by_search(const cv_inp* dk, int li) {
     uint32_t* fc = NULL, nf = 0;
@@ -205,13 +231,12 @@ static void pair_by_search(const cv_inp* dk, int li) {
         bool hit = sp && res && li < (int)CV_COUNT(Sc) && Sc[li].f && Sc[li].key == key && Sc[li].n == ns;
         cv_cgrid* g = hit ? NULL : cv_cgrid_build(xyz, nc, nf);
         size_t k = 0;
+        if (g && sp && res) nearest_all(g, sp, res, ns);
         for (size_t j = 0; sp && res && (hit || g) && j < D.n.n; j++) {
             cnode* q = &D.n.a[j];
             if (q->link != li || q->nm) continue;
-            uint32_t f;
-            if (hit) f = Sc[li].f[k];
-            else { cv_cproj o; f = cv_cgrid_nearest(g, sp + 3 * k, 1e30f, &o); }
-            res[k++] = f;
+            uint32_t f = hit ? Sc[li].f[k] : res[k];
+            k++;
             if (f == UINT32_MAX) continue;
             pair_with(q, fc + 4 * (size_t)f, nc[f]);
         }
@@ -478,8 +503,16 @@ void app_cdisp_clear(void) {
     D.info.draw = -1; D.info.balls = false;
 }
 
+static bool late;                           /* hidden and playing: the numbers of the panel wait for the stop */
+
+void app_cdisp_tick(void) {
+    if (late && !(G.playing && !G.cel_show)) app_cdisp_refresh();
+}
+
 void app_cdisp_refresh(void) {
     app_cdisp_clear();
+    late = G.loaded && G.playing && !G.cel_show;
+    if (late) return;                       /* pairing every slave node costs more than the rest of an increment */
     D.info.nodes = 0;
     if (G.at_t0) return;                    /* the unloaded model: nothing is in contact yet */
     build();

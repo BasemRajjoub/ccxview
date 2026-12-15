@@ -848,7 +848,7 @@ static void refresh_disp2(void) {
 }
 
 static void refresh_disp(void) {
-    G.field_gen++;
+    G.field_gen++; G.disp_gen++;
     int fi = find_field(G.step, "DISP");
     const float* v = fi >= 0 ? cache_get(G.step, fi) : NULL;
     if (!v || G.frd.steps[G.step].fields[fi].ncomp < 3) {
