@@ -494,7 +494,6 @@ static void apply_load(cv_job* j) {
         if (!c || end == c + 1 || *end || !(a >= 0 && a <= 1)) cv_msg_add(&G.msgs, 0, false, "--set-alpha NAME:A: A a number from 0 to 1");
         else if (!app_see_set(nm, (float)a)) cv_msg_add(&G.msgs, 0, false, "--set-alpha NAME:A: no element set of that name in the deck");
     }
-    if (O.range_set && !G.reload_keep) { G.range_lock = true; G.rmin = O.range[0]; G.rmax = O.range[1]; }
     if (O.labels && !G.reload_keep) {
         int m = app_label_parse(O.labels);
         if (!m) cv_msg_add(&G.msgs, 0, false, "--labels: unknown kind (node, elem, value, evalue, sets, links, loads, supports, materials, gpvalue, gpid, minmax)");
@@ -658,6 +657,8 @@ static void apply_load(cv_job* j) {
     }
     /* a field asked for on the command line shows on the faces, unless --faces says otherwise */
     if ((O.field || O.calc || O.fail || O.mesh || O.gauss) && O.faces < 0 && !G.reload_keep && G.has_field) app_faces_show_field();
+    /* after --field / --calc / --fail / --mesh / --gauss: choosing a field unlocks the range */
+    if (O.range_set && !G.reload_keep) { G.range_lock = true; G.rmin = O.range[0]; G.rmax = O.range[1]; }
     if (O.crop_set) {
         G.crop_on = true;
         for (int k = 0; k < 3; k++) { G.crop_lo[k] = O.crop[2 * k]; G.crop_hi[k] = O.crop[2 * k + 1]; }

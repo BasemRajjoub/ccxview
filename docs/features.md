@@ -619,8 +619,8 @@ it was left, and at first the filters and the kept ones are folded:
   between the increments of a static run. The shape is blended on the GPU (almost
   free) and the shown scalar on the CPU from the two decoded increments; the info
   reads "inc 2 -> 3, 40%". The legend's range slides from one increment's to the
-  next (a locked range is kept). Drag the slider: the position follows the mouse, letting go snaps to the
-  nearest increment (setting); the arrow keys step whole increments. Play moves by
+  next (a locked range is kept). Drag the slider: the position follows the mouse, it stays where you let go (setting "snap to an increment on release" moves to the
+  nearest increment instead); the arrow keys step whole increments. Play moves by
   time, "seconds per increment" (0.5), through "steps between increments" (8)
   sub-steps, shown as small dim ticks under the bar; a slow frame is skipped, not
   queued. The every-step export writes those sub-steps (the PNG sequence numbers

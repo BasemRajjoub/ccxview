@@ -172,7 +172,7 @@ static void init(void) {
     G.look_ao_radius = 0.04f; G.look_ao_strength = 0.8f; G.look_exposure = 1.f;
     G.fps = 8;
     G.play_dir = 1;
-    G.smooth_steps = G.interp_snap = G.interp_ticks = G.interp_modes = true; G.interp_n = 8; G.interp_sec = 0.5f;
+    G.smooth_steps = G.interp_ticks = G.interp_modes = true; G.interp_snap = false; G.interp_n = 8; G.interp_sec = 0.5f;
     G.cam.fovy = 30.f * 3.14159265f / 180.f;
     G.cam.dist = 3;
     G.legend_decimals = 3;
