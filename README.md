@@ -25,6 +25,7 @@ Fast, portable viewer for CalculiX results and models. One small executable writ
 - **Deck on the model:** supports, loads, bolts, springs, couplings, contact and ties as 3D symbols.
 - **Engineering tools:** ASME VIII-2 stress linearization, shell forces and concrete reinforcement, failure criteria, mesh quality, integrals, calculated fields, unit conversion, comparison of two runs.
 - **Plots and selection:** history and path plots, box selection, measurements, labels, named sets.
+- **Samples built in:** gears, turbine, flange, crash tube, bridge and more, generated with your parameters.
 - **Export:** PNG, MP4, GIF, CSV, VTK, model report (Markdown or PDF); everything scriptable from the command line.
 
 ```sh

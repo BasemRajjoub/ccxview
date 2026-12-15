@@ -68,7 +68,8 @@ the same version.
 | 5.0 M elements, 800 MB binary `.frd` | 0.45 s | 0.89 s | 12 ms |
 | 1.0 M elements, 426 MB ASCII `.frd` | 0.62 s | 0.21 s | 3 ms |
 
-`make samples` writes these two models (`build/gen_frd`).
+`make samples` writes these two models (`build/gen_frd`). Without a file:
+`ccxview --check sample:lattice:elems=5000` generates 5 million elements (src/sample.h).
 
 ## Samples
 
