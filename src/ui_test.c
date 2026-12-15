@@ -695,6 +695,10 @@ static void settings_open(struct nk_context* ctx) {
     struct nk_window* w = nk_window_find(ctx, "Settings");
     if (w) w->scrollbar.y = 0;
 }
+static void settings_to_samples(struct nk_context* ctx) {       /* the line is below the window's edge */
+    struct nk_window* w = nk_window_find(ctx, "Settings");
+    if (w) w->scrollbar.y = 600;
+}
 static void settings_close(struct nk_context* ctx) { G.show_settings = false; }
 static bool settings_win_shown(struct nk_context* ctx) { return G.show_settings && win_of(ctx, "Settings"); }
 static bool settings_win_gone(struct nk_context* ctx) { return !G.show_settings; }
@@ -2800,7 +2804,7 @@ static const step script[] = {
     CASE("samples: the setting hides them, found by search"),
     DO(search_clean), DO(key_ctrl_k), WAIT(3), TYPE("samples in the empty"), WAIT(3),
     AT_TIP("Scene", "The sample models offered in the empty"), CLICK, WAIT(3), EXPECT(smp_list_off, "off"),
-    AT_TIP("Settings", "The sample models offered in the empty"), CLICK, WAIT(3), EXPECT(smp_list_on, "on again"),
+    DO(settings_to_samples), WAIT(3), AT_TIP("Settings", "The sample models offered in the empty"), CLICK, WAIT(3), EXPECT(smp_list_on, "on again"),
     DO(search_clean), DO(close_all), WAIT(2), PANELS_ANSWER,
 
     { OP_END }
