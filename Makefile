@@ -1,9 +1,9 @@
 # ccxview -- Linux / macOS build. Windows: build.bat
 #   make            standalone build -> build/ccxview (Linux: launcher + bin/ + lib/)
-#   make PORTABLE=1 same, runs on glibc >= 2.34 (see src/glibc_old.h)
+#   make RELEASE=1  same with link-time optimisation, as shipped
 #   scripts/pack-binaries.sh   the release archives in dist/ (what CI attaches to a release)
 #   make bundle-mesa   + Mesa llvmpipe in build/lib/mesa (software renderer, large)
-#   scripts/build-portable.sh   the same inside a glibc-2.17 container (podman/docker)
+#   scripts/build-portable.sh   the released Linux archive, built in a container on an old glibc (podman/docker)
 #   make win        Windows cross build, zig cc if zig is on PATH else mingw-w64 (ZIG= forces mingw; CI uses it) -> build/win/ccxview.exe (static runtime,
 #                   no console window; WIN_CONSOLE=1 for one)
 #   make wasm       browser build (Emscripten) -> build/web/ccxview.html
@@ -18,7 +18,7 @@
 #
 # Every source compiles to its own object under build/obj/<variant>/ (with a .d file
 # listing the headers it includes), so a change rebuilds only what it touches, and
-# make -j compiles in parallel. CI wraps the compilers in ccache (.github/workflows/).
+# make -j compiles in parallel.
 
 # a git checkout uses the project's hooks (scripts/git-hooks), unless it has its own
 ifneq ($(wildcard .git),)
@@ -27,18 +27,13 @@ endif
 
 CC      ?= cc
 # OPT is the optimisation for every build; RELEASE=1 (the shipped binaries, implied by
-# PORTABLE=1, win and wasm) adds link-time optimisation. No -march: the binaries travel.
+# win and wasm) adds link-time optimisation. No -march: the binaries travel.
 OPT     ?= -O3 -fno-math-errno
-RELEASE ?= $(PORTABLE)
+RELEASE ?= 0
 LTO      = $(if $(filter 1,$(RELEASE)),$(if $(filter Darwin,$(UNAME)),-flto,-flto=auto -Wno-maybe-uninitialized),)   # LTO sees across files and guesses wrong about init
 CFLAGS  ?= $(OPT) -g $(LTO)
 CFLAGS  += -std=c99 -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-format-truncation
 CPPFLAGS += -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE -DSOKOL_GLCORE -Ivendor
-# PORTABLE=1: ask for old glibc symbol versions, so the binary runs on glibc >= 2.34
-PORTABLE ?= 0
-ifeq ($(PORTABLE),1)
-  CPPFLAGS += -include src/glibc_old.h
-endif
 
 UNAME := $(shell uname -s)
 ifeq ($(UNAME),Darwin)
@@ -62,8 +57,8 @@ CCX_EXAMPLES ?= $(HOME)/CalculiX-Examples
 .DEFAULT_GOAL := all
 VERSION_STR := $(shell cat VERSION 2>/dev/null)
 VERSION_DEF =
-$(addsuffix /src/app.o,build/obj/dev build/obj/release build/obj/portable build/win/obj build/web/obj): VERSION
-$(addsuffix /src/app.o,build/obj/dev build/obj/release build/obj/portable build/win/obj build/web/obj): VERSION_DEF = -DCV_VERSION_NUM=$(VERSION_STR)
+$(addsuffix /src/app.o,build/obj/dev build/obj/release build/win/obj build/web/obj): VERSION
+$(addsuffix /src/app.o,build/obj/dev build/obj/release build/win/obj build/web/obj): VERSION_DEF = -DCV_VERSION_NUM=$(VERSION_STR)
 
 ifeq ($(UNAME),Darwin)
 all: build/ccxview
@@ -74,8 +69,8 @@ bundle-mesa: build/bin/ccxview
 	scripts/bundle.sh build/bin/ccxview --mesa
 endif
 
-# one object directory per set of flags, so switching PORTABLE or RELEASE never mixes them
-OBJ = build/obj/$(if $(filter 1,$(PORTABLE)),portable,$(if $(filter 1,$(RELEASE)),release,dev))
+# one object directory per set of flags, so switching RELEASE never mixes them
+OBJ = build/obj/$(if $(filter 1,$(RELEASE)),release,dev)
 NATIVE_OBJ = $(patsubst %.c,$(OBJ)/%.o,$(CORE) $(CORE_EXTRA) $(APP))
 DEPS = -MMD -MP -MF $(@:.o=.d) -MT $@
 
@@ -95,12 +90,16 @@ build/ccxview build/bin/ccxview: $(NATIVE_OBJ) $(OBJ)/src/sokol_impl.o
 build/video_mp4_nosan.o: src/video_mp4.c src/video_impl.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(OPT) -std=c99 -w -c $< -o $@
+# an undefined-behaviour finding fails the test, as a bad address does
+SAN = -fsanitize=address,undefined -fno-sanitize-recover=undefined
+# clang's object-size check misreads the vendored H.264 encoder's backwards fill of an array
+build/obj/test/src/video_h264.o: SAN += -fno-sanitize=object-size
 TEST_OBJ = $(patsubst %.c,build/obj/test/%.o,tests/test_main.c $(filter-out src/video_mp4.c,$(CORE)) $(CORE_EXTRA) src/gpu.c)
 build/obj/test/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -DCV_DEBUG -fsanitize=address,undefined $(DEPS) -c $< -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) -DCV_DEBUG $(SAN) $(DEPS) -c $< -o $@
 build/test_main: $(TEST_OBJ) build/video_mp4_nosan.o
-	$(CC) $(CFLAGS) -fsanitize=address,undefined $^ -o $@ -lm -lpthread -ldl
+	$(CC) $(CFLAGS) $(SAN) $^ -o $@ -lm -lpthread -ldl
 
 NDOF_TEST_GC = -Wl,--gc-sections
 ifeq ($(UNAME),Darwin)
@@ -108,7 +107,7 @@ ifeq ($(UNAME),Darwin)
 endif
 build/test_ndof_camera: tests/test_ndof_camera.c src/app_cam.c src/ndof.c $(wildcard src/*.h)
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -ffunction-sections -fdata-sections tests/test_ndof_camera.c src/app_cam.c src/ndof.c -o $@ $(NDOF_TEST_GC) -lpthread -lm
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(SAN) -ffunction-sections -fdata-sections tests/test_ndof_camera.c src/app_cam.c src/ndof.c -o $@ $(NDOF_TEST_GC) -lpthread -lm
 
 .PHONY: test-ndof-camera
 test-ndof-camera: build/test_ndof_camera
@@ -182,7 +181,7 @@ WIN_DEFS =
 WIN_LINK = $(if $(filter 1,$(WIN_CONSOLE)),-Wl$(,)--subsystem$(,)console,-Wl$(,)--subsystem$(,)windows)
 else
 WIN_CC = $(MINGW)
-WIN_LTO = -flto
+WIN_LTO = -flto=auto                        # plain -flto links on one core
 WIN_ICON = build/win/icon.o
 WIN_DEFS = -D__USE_MINGW_ANSI_STDIO=1                # printf with %zu on the old msvcrt too
 WIN_LINK = $(WIN_SUBSYS) $(MINGW_LDFLAGS) -static -static-libgcc

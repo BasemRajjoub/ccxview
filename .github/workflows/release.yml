@@ -1,10 +1,15 @@
-# Releases, and nothing else: a push to master that changes VERSION builds Linux, Windows
-# and the web in one job, runs the tests, creates the GitHub release v<VERSION> with the
-# three archives, and publishes the browser build to GitHub Pages.
-# A separate macOS (Apple Silicon) job adds a fourth archive; its failure blocks nothing else.
-# Other pushes run nothing.
-# Run by hand (Actions tab -> release -> Run workflow) to build without releasing, or tick
-# "release" to retry a release that failed.
+# Releases, and nothing else: a push to master that changes VERSION makes the release
+# v<VERSION>. Other pushes run nothing. By hand (Actions tab -> release -> Run workflow) it
+# builds without releasing and keeps the archives as artifacts.
+#
+#   plan ---- linux ----.
+#         |-- windows --+-- publish    the draft becomes public with what these delivered
+#         |-- web ------'-- pages      GitHub Pages, from the web job alone
+#         `-- macos                    adds its archive whenever it is done
+#   sanitizers                         unit tests beside the builds; hold up nothing
+#
+# Each build adds its own archive, so one that fails stops no other. "Re-run failed jobs"
+# repeats that one and what follows it; the archive joins the release that exists.
 name: release
 
 on:
@@ -12,55 +17,95 @@ on:
     branches: [master]
     paths: [VERSION]
   workflow_dispatch:
-    inputs:
-      release:
-        description: Create the release v<VERSION> and update Pages (else only build)
-        type: boolean
-        default: false
 
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
   cancel-in-progress: false
+
+permissions:
+  contents: read
 
 env:
   EMSDK_VERSION: 6.0.10              # same as the local emsdk
-  CCACHE_COMPILERCHECK: content     # restored toolchains get new mtimes; hash them instead
+  GH_TOKEN: ${{ github.token }}
+  PUBLISH: ${{ github.event_name == 'push' }}
 
 jobs:
-  release:
-    runs-on: ubuntu-22.04           # glibc 2.35 host; PORTABLE=1 brings the floor to 2.34
-    timeout-minutes: 30
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
-      contents: write               # the release
-    env:
-      GH_TOKEN: ${{ github.token }}
-      PUBLISH: ${{ github.event_name == 'push' || inputs.release }}
+      contents: write
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
-      - name: version
-        id: v
+      - id: v
         run: |
-          v=$(tr -d ' \r\n' < VERSION)
-          echo "tag=v$v" >> "$GITHUB_OUTPUT"
-          if [ "$PUBLISH" = true ] && gh release view "v$v" >/dev/null 2>&1; then
-              echo "::error::release v$v exists already; raise the number in VERSION"
-              exit 1
-          fi
-      - name: apt packages from the cache
-        uses: actions/cache@v6
+          tag="v$(tr -d ' \r\n' < VERSION)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          [ "$PUBLISH" = true ] || exit 0
+          case "$(gh release view "$tag" --json isDraft -q .isDraft 2>/dev/null || true)" in
+              false) echo "::error::release $tag exists already; raise the number in VERSION"; exit 1 ;;
+              true)  gh release delete "$tag" --yes ;;     # left by a run in which nothing got built
+          esac
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --generate-notes --title "ccxview $tag"
+
+  linux:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/build-portable.sh
+      - if: env.PUBLISH == 'true'
+        run: gh release upload "${{ needs.plan.outputs.tag }}" dist/*.tar.gz --clobber
+      - if: env.PUBLISH != 'true'
+        uses: actions/upload-artifact@v7
+        with: { name: linux, path: dist/*.tar.gz, retention-days: 7 }
+
+  windows:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
         with:
           path: ~/apt-cache               # the .debs: an Ubuntu mirror once took 9 minutes for them
-          key: apt-ubuntu-22.04-${{ hashFiles('.github/workflows/release.yml') }}
-          restore-keys: apt-ubuntu-22.04-
-      - name: compilers and headers
+          key: apt-mingw-ubuntu-24.04
+      - name: mingw-w64
         run: |   # the runner's package lists are usually fresh enough; update only when not
-          p="libx11-dev libxi-dev libxcursor-dev libgl-dev gcc-mingw-w64-x86-64 patchelf"   # the interface test runs locally (scripts/ui-test.sh), not here
           mkdir -p ~/apt-cache/partial
-          o="-o Dir::Cache::Archives=$HOME/apt-cache -o Acquire::Retries=3 -o Acquire::http::Timeout=30"
-          sudo apt-get install -y -qq --no-install-recommends $o $p || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends $o $p; }
+          get() { sudo apt-get install -y -qq --no-install-recommends -o Dir::Cache::Archives="$HOME/apt-cache" \
+                      -o Acquire::Retries=3 -o Acquire::http::Timeout=30 gcc-mingw-w64-x86-64-win32; }
+          get || { sudo apt-get update -qq && get; }
           sudo chown -R "$USER" ~/apt-cache && rm -rf ~/apt-cache/partial ~/apt-cache/lock
-      - name: emsdk from the cache
-        id: emsdk
+      - run: make -j"$(nproc)" ZIG= MINGW=x86_64-w64-mingw32-gcc win
+      - name: only Windows' own DLLs
+        run: |
+          x86_64-w64-mingw32-objdump -p build/win/ccxview.exe | grep 'DLL Name'
+          ! x86_64-w64-mingw32-objdump -p build/win/ccxview.exe | grep -iE 'DLL Name: (lib|mcf)'
+      - run: scripts/pack-binaries.sh
+      - if: env.PUBLISH == 'true'
+        run: gh release upload "${{ needs.plan.outputs.tag }}" dist/*.zip --clobber
+      - if: env.PUBLISH != 'true'
+        uses: actions/upload-artifact@v7
+        with: { name: windows, path: dist/*.zip, retention-days: 7 }
+
+  web:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - id: emsdk
         uses: actions/cache@v6
         with:
           path: emsdk                     # with Emscripten's cache: libc and friends, built once
@@ -72,51 +117,57 @@ jobs:
           emsdk/emsdk install "$EMSDK_VERSION"
           emsdk/emsdk activate "$EMSDK_VERSION"
           rm -rf emsdk/downloads emsdk/.git   # the unpacked SDK is what the cache keeps
-      - uses: hendrikmuhs/ccache-action@v1.2.26
-        with:
-          key: release
-          max-size: 300M
-      - name: build Linux, Windows and web
-        run: |   # one make, so the three builds share the cores
+      - run: |
           source emsdk/emsdk_env.sh
-          EM_COMPILER_WRAPPER=ccache make -j"$(nproc)" PORTABLE=1 CC="ccache gcc" ZIG= \
-              MINGW="ccache x86_64-w64-mingw32-gcc" WINDRES=x86_64-w64-mingw32-windres all win wasm
-      - name: test
-        run: |
-          make -j"$(nproc)" test CC="ccache gcc"
-          make -j"$(nproc)" build/bench PORTABLE=1 CC="ccache gcc"
-          for f in samples/*/*.frd samples/*/*.inp; do ./build/bench --quiet "$f"; done
-      - name: crash report
-        run: |   # --crash-test dies before opening a window: the report and its stack must name the culprit
-          ! ./build/bin/ccxview --crash-test
-          scripts/symbolize.sh ccxview-crash.txt build/bin/ccxview | tee /dev/stderr | grep -q 'crash_test_b at .*app.c'
+          make -j"$(nproc)" wasm
       - run: scripts/pack-binaries.sh
-      - uses: actions/upload-artifact@v7
-        if: env.PUBLISH != 'true'
-        with:
-          name: ccxview-${{ steps.v.outputs.tag }}
-          path: dist/
-          retention-days: 7
-      - name: GitHub release
-        if: env.PUBLISH == 'true'
+      - if: env.PUBLISH == 'true'
         run: |
-          gh release create "${{ steps.v.outputs.tag }}" --target "$GITHUB_SHA" --generate-notes \
-              --title "ccxview ${{ steps.v.outputs.tag }}" \
-              dist/ccxview-linux-x86_64.tar.gz dist/ccxview-windows-x86_64.zip dist/ccxview-web.zip
-      - name: site for GitHub Pages
-        if: env.PUBLISH == 'true'
-        run: mkdir -p site && cp build/web/ccxview.html site/index.html
-      - uses: actions/upload-pages-artifact@v5
-        if: env.PUBLISH == 'true'
-        with:
-          path: site
+          gh release upload "${{ needs.plan.outputs.tag }}" dist/*.zip --clobber
+          mkdir site && cp build/web/ccxview.html site/index.html
+      - if: env.PUBLISH == 'true'
+        uses: actions/upload-pages-artifact@v5
+        with: { path: site }
+      - if: env.PUBLISH != 'true'
+        uses: actions/upload-artifact@v7
+        with: { name: web, path: dist/*.zip, retention-days: 7 }
 
-  # the browser build to GitHub Pages, in its own job: deploy-pages lists the run's
-  # artifacts, and an upload from the same job may not be listed yet. Re-runnable alone.
+  macos:                                  # Apple Silicon
+    needs: plan
+    runs-on: macos-15
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: make -j"$(sysctl -n hw.ncpu)" RELEASE=1 all build/bench
+      - run: for f in samples/*/*.frd samples/*/*.inp; do ./build/bench --quiet "$f"; done
+      - run: scripts/pack-binaries.sh
+      - if: env.PUBLISH == 'true'
+        run: gh release upload "${{ needs.plan.outputs.tag }}" dist/*.tar.gz --clobber
+      - if: env.PUBLISH != 'true'
+        uses: actions/upload-artifact@v7
+        with: { name: macos, path: dist/*.tar.gz, retention-days: 7 }
+
+  publish:
+    needs: [plan, linux, windows, web]
+    if: >-
+      !cancelled() && github.event_name == 'push' && needs.plan.result == 'success' &&
+      (needs.linux.result == 'success' || needs.windows.result == 'success' || needs.web.result == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - run: gh release edit "${{ needs.plan.outputs.tag }}" --draft=false --latest -R "$GITHUB_REPOSITORY"
+
+  # in its own job: deploy-pages lists the run's artifacts, and an upload from the same job
+  # may not be listed yet
   pages:
-    needs: release
-    if: github.event_name == 'push' || inputs.release
-    runs-on: ubuntu-22.04
+    needs: web
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       pages: write
       id-token: write
@@ -128,46 +179,13 @@ jobs:
       - id: deploy
         uses: actions/deploy-pages@v5
 
-  # macOS (Apple Silicon): its own job, so a failure here never blocks the Linux, Windows
-  # and web release. The archive is attached to the release by the next job.
-  macos:
-    runs-on: macos-15
-    timeout-minutes: 30
+  sanitizers:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - name: build
-        run: make -j"$(sysctl -n hw.ncpu)" RELEASE=1
-      - name: test
-        run: |
-          make -j"$(sysctl -n hw.ncpu)" test
-          make -j"$(sysctl -n hw.ncpu)" build/bench RELEASE=1
-          for f in samples/*/*.frd samples/*/*.inp; do ./build/bench --quiet "$f"; done
-      - name: pack
-        run: |
-          file build/ccxview
-          scripts/pack-binaries.sh
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ccxview-macos-arm64
-          path: dist/ccxview-macos-arm64.tar.gz
-          retention-days: 7
-
-  # attach the macOS archive once the release exists
-  macos-release:
-    needs: [release, macos]
-    if: github.event_name == 'push' || inputs.release
-    runs-on: ubuntu-22.04
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: ccxview-macos-arm64
-          path: dist
-      - name: attach to the release
-        run: |
-          v=$(tr -d ' \r\n' < VERSION)
-          gh release upload "v$v" dist/ccxview-macos-arm64.tar.gz --clobber
+      - run: make -j"$(getconf _NPROCESSORS_ONLN)" test

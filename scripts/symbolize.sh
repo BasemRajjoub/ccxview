@@ -26,9 +26,9 @@ n=0
 while IFS= read -r line; do
     [[ $line == "last log lines:"* ]] && { printf '%s\n' "$line"; cat; break; }
     # Windows "  #3   ccxview.exe+0x1a2b3", Linux "ccxview(+0x1a2b3) [0x...]" (PIE) or
-    # "ccxview() [0x41a2b3]" (not PIE: the address itself)
+    # "ccxview() [0x41a2b3]", "ccxview[0x41a2b3]" (not PIE: the address itself)
     if [[ $line =~ ccxview(\.exe)?\+0x([0-9a-fA-F]+) || $line =~ ccxview\(\+0x([0-9a-fA-F]+)\) ||
-          $line =~ ccxview\(\)\ \[0x([0-9a-fA-F]+)\] ]]; then
+          $line =~ ccxview(\(\)\ )?\[0x([0-9a-fA-F]+)\] ]]; then
         off=${BASH_REMATCH[-1]}
         # past frame 0 the address is a return address: step back into the call
         addr=$(printf '0x%x' $((base + 16#$off - (n > 0 ? 1 : 0))))

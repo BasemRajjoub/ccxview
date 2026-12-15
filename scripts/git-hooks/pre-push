@@ -1,0 +1,14 @@
+#!/bin/sh
+# A push to master that changes VERSION makes a release (.github/workflows/release.yml):
+# the unit tests must pass here first.
+zero=0000000000000000000000000000000000000000
+while read -r _ new ref old; do
+    [ "$ref" = refs/heads/master ] && [ "$new" != $zero ] && [ "$old" != $zero ] || continue
+    git diff --quiet "$old" "$new" -- VERSION && continue
+    echo "release $(git show "$new:VERSION"): make test first" >&2
+    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+    log=$(mktemp)
+    if make -j"$(getconf _NPROCESSORS_ONLN)" test >"$log" 2>&1; then rm -f "$log"
+    else tail -20 "$log" >&2; echo "push refused: make test failed ($log)" >&2; exit 1; fi
+done
+exit 0

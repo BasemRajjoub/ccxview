@@ -7,7 +7,8 @@ and is also included in `make test`.
 
 ```sh
 make                 # Linux/macOS -> build/ccxview
-make PORTABLE=1      # Linux build for glibc >= 2.34
+make RELEASE=1       # with link-time optimisation, as shipped
+scripts/build-portable.sh  # the released Linux archive: built in a container, runs on glibc >= 2.28 (podman or docker)
 make win             # Windows exe with zig cc or mingw-w64 -> build/win/ccxview.exe
 make wasm            # browser build with Emscripten -> build/web/ccxview.html
 build.bat            # Windows with MSVC (no console window; "build.bat console" for one)
@@ -36,12 +37,22 @@ compiled in (Inter, Noto Sans Math, Lucide icons; regenerate with
 
 ## Releasing
 
-Change the number in `VERSION` (e.g. `0.2.0`), commit and push to master. GitHub
-Actions ([release.yml](../.github/workflows/release.yml)) then builds Linux,
-Windows (mingw-w64) and the web in one job, runs the unit tests, creates the
-release `v0.2.0` with the three archives and generated notes, and updates the browser version on GitHub Pages. Other pushes
-build nothing. To build without releasing, run the workflow by hand from the
-Actions tab (it keeps the archives as artifacts for a week).
+Run `scripts/ui-test.sh`, change the number in `VERSION` (e.g. `0.2.0`), commit and
+push to master. The pre-push hook runs `make test` first when `VERSION` changed.
+Other pushes build nothing.
+
+GitHub Actions ([release.yml](../.github/workflows/release.yml)) then builds Linux,
+Windows, the web and macOS in four independent jobs. Each checks its program and
+adds its own archive to the release `v0.2.0`, which becomes public once the first
+three are through, with whatever they delivered; macOS adds its archive when it is
+ready. The browser version on GitHub Pages follows the web job alone. If one fails,
+"Re-run failed jobs" on the run's page repeats only that one and adds its archive.
+
+The unit tests with the sanitizers run beside the builds, on Linux and macOS, and
+hold up nothing: a red one means the release needs a look.
+
+To build without releasing, run the workflow by hand from the Actions tab (it keeps
+the archives for a week).
 
 The released binaries carry no debug information. A crash report
 (`ccxview-crash.txt`) is read with `scripts/symbolize.sh` and a local build of

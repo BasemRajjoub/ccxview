@@ -7,7 +7,8 @@
 #   dist/ccxview-web.zip               ccxview.html, one file: opens from disk or any web host
 # Each holds README.txt and licenses/ (PolyForm Small Business for ccxview, the embedded fonts' and the
 # vendored libraries' licences).
-# Takes build/bin/ccxview + build/lib/ (make PORTABLE=1), build/win/ccxview.exe
+# The Linux archive must run on glibc GLIBC_MAX (2.28) or older, else this fails.
+# Takes build/bin/ccxview + build/lib/ (scripts/build-portable.sh), build/win/ccxview.exe
 # (make win), build/web/ccxview.html (make wasm). CI runs it for every release.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -37,8 +38,11 @@ if [ -e build/bin/ccxview ]; then
         done
     fi
     tar -C dist -czf "$d.tar.gz" ccxview-linux-x86_64
-    floor="$(objdump -T "$d/ccxview" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -1)"
-    echo "linux: needs glibc >= $floor"
+    floor="$(objdump -T "$d/ccxview" "$d"/lib/*.so* | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -1)"
+    max="${GLIBC_MAX:-2.28}"
+    echo "linux: needs glibc >= $floor (allowed: $max)"
+    [ "$(printf '%s\n' "$floor" "$max" | sort -V | tail -1)" = "$max" ] || {
+        echo "pack-binaries: built on too new a system; use scripts/build-portable.sh" >&2; exit 1; }
 fi
 if [ -e build/ccxview ] && [ "$(uname -s)" = Darwin ]; then   # make RELEASE=1 on macOS
     d=dist/ccxview-macos-arm64

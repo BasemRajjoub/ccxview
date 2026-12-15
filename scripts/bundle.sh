@@ -12,7 +12,7 @@
 #                        no OpenGL at all. Large (libLLVM), so opt-in.
 #
 # libc / libm / libdl / libpthread / the loader are never bundled: they must be
-# the host's. Build inside scripts/build-portable.sh for a low glibc floor.
+# the host's. scripts/build-portable.sh builds the released archive on an old glibc.
 set -euo pipefail
 
 BIN="${1:-build/bin/ccxview}"

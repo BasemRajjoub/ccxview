@@ -1,8 +1,8 @@
 ccxview -- a fast viewer for CalculiX results and models (.frd, .inp, .dat, .fbd)
 https://github.com/BasemRajjoub/ccxview
 
-Linux:   ccxview -- 64-bit, glibc 2.34 or newer (Ubuntu 22.04, Debian 12,
-         Fedora 35, RHEL 9 and later). Double-click it or run it from a
+Linux:   ccxview -- 64-bit, glibc 2.28 or newer (Ubuntu 20.04, Debian 10,
+         Fedora 29, RHEL 8 and later). Double-click it or run it from a
          terminal. The lib/ folder holds the X11 and OpenGL dispatch libraries
          for minimal systems; keep it next to the binary. The GPU driver comes
          from your system; without one, ccxview restarts itself on Mesa's

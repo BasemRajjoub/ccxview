@@ -1,24 +1,25 @@
-#!/usr/bin/env sh
-# build-portable.sh -- Linux release build inside a manylinux2014 container
-# (CentOS 7, glibc 2.17), so the binary and the bundled X11/GL libraries run on
-# any distribution since about 2014. Needs podman or docker. Output: build/
-# (launcher, bin/, lib/), and lib/mesa with --mesa.
+#!/usr/bin/env bash
+# build-portable.sh -- the released Linux archive, dist/ccxview-linux-x86_64.tar.gz.
 #
-#   scripts/build-portable.sh          # binary + X11/GL closure
-#   scripts/build-portable.sh --mesa   # + Mesa llvmpipe (software renderer, large)
-set -e
+# A program needs at least the glibc it was built on, so it is built in a container with
+# an old one: manylinux_2_28 (AlmaLinux 8, glibc 2.28 of 2018, GCC 14). The image is pinned;
+# a newer one is a change of IMG here. Needs podman or docker. The build runs on a copy
+# inside the container: build/ stays as it is.
+set -euo pipefail
 cd "$(dirname "$0")/.."
-RUN="$(command -v podman || command -v docker)" || { echo "podman or docker needed" >&2; exit 1; }
-IMG=quay.io/pypa/manylinux2014_x86_64
-mesa="${1:-}"
-"$RUN" run --rm -v "$PWD:/src:Z" -w /src "$IMG" bash -ec '
-    yum install -y -q libX11-devel libXi-devel libXcursor-devel mesa-libGL-devel patchelf \
-        $( [ "$1" = --mesa ] && echo mesa-dri-drivers ) >/dev/null
-    rm -rf build
-    make CC=gcc build/bin/ccxview
-    scripts/bundle.sh build/bin/ccxview '"$mesa"'
-    make build/bench build/gen_frd >/dev/null
-    chown -R "$(stat -c %u:%g /src/Makefile)" build
-' -- "$mesa"
-echo "portable build in build/:"
-ls -1 build
+IMG=quay.io/pypa/manylinux_2_28_x86_64:2026.12.11-1
+RUN=${CONTAINER:-$(command -v docker || command -v podman)} || { echo "podman or docker needed" >&2; exit 1; }
+mkdir -p dist
+$RUN run --rm -v "$PWD:/src:ro" -v "$PWD/dist:/out" "$IMG" bash -euo pipefail -c '
+    yum install -y -q libX11-devel libXi-devel libXcursor-devel mesa-libGL-devel >/dev/null
+    mkdir /w && cd /w
+    tar -C /src --exclude=./build --exclude=./dist --exclude=./.git --exclude=./.claude -cf - . | tar -xf -
+    make -j"$(nproc)" RELEASE=1 all build/bench
+
+    # the program as built: every sample file is read, and a crash report names the culprit
+    for f in samples/*/*.frd samples/*/*.inp; do ./build/bench --quiet "$f"; done
+    ! ./build/bin/ccxview --crash-test
+    scripts/symbolize.sh ccxview-crash.txt build/bin/ccxview | tee /dev/stderr | grep -q "crash_test_b at .*app.c"
+
+    scripts/pack-binaries.sh
+    cp dist/*.tar.gz /out/'
