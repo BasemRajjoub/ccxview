@@ -1739,6 +1739,8 @@ static void tb_pin_shadow(struct nk_context* ctx) { cv_cmd_pin("look_shadow", tr
 /* the floating cards' gaps leave the 1400 px bar no room for one more pin: docked for those cases */
 static void tb_dock(struct nk_context* ctx) { G.ui_float = false; }
 static void tb_undock(struct nk_context* ctx) { G.ui_float = true; }
+/* room for one more pin whatever the cells' widths */
+static void tb_short(struct nk_context* ctx) { cv_toolbar_set("tb:fit,tb:view"); G.tbar_edit = false; }
 static void tb_three(struct nk_context* ctx) { cv_toolbar_set("tb:deform,tb:fit,tb:select"); }
 static void tb_long(struct nk_context* ctx) {
     cv_toolbar_set("tb:deform,tb:dscale,tb:dauto,tb:d11,tb:animate,tb:animmode,tb:animsec,tb:fit,tb:select,tb:symbols,tb:cmap,tb:bands,"
@@ -1766,13 +1768,13 @@ static const step script[] = {
 
     CASE("search: a query finds the feature, its checkbox acts, the pin records, the path jumps"),
     DO(rail_off), DO(tb_dock), DO(search_clean),   /* rail off: at 1400 px the bar keeps its first row whole */
-    DO(shadow_remember), DO(key_ctrl_k), WAIT(3), TYPE("shadow"), WAIT(3), EXPECT(first_shadow, "Shadows is the first result"),
+    DO(shadow_remember), DO(tb_short), DO(key_ctrl_k), WAIT(3), TYPE("shadow"), WAIT(3), EXPECT(first_shadow, "Shadows is the first result"),
     AT_TIP("Scene", "The key light's shadows"), CLICK, WAIT(2), EXPECT(shadow_toggled, "its checkbox changes the setting"),
     AT_TIP("Scene", "Pin to the top bar"), CLICK, WAIT(2), EXPECT(shadow_pinned, "the pin is recorded"),
     AT_TIP("Toolbar", "The key light's shadows"), CLICK, WAIT(2), EXPECT(shadow_unchanged, "the pinned item is on the bar and acts"),
     AT_TIP("Scene", "Pin to the top bar"), CLICK, WAIT(2), EXPECT(shadow_unpinned, "and removed again"),
     AT_TIP("Scene", "Go to this in the panel"), CLICK, WAIT(3), EXPECT(jumped_render, "Rendering opens, the query is gone"),
-    DO(shadow_restore), DO(tb_undock), DO(close_all), DO(sections_open), WAIT(3), PANELS_ANSWER,
+    DO(shadow_restore), DO(tb_default), DO(tb_undock), DO(close_all), DO(sections_open), WAIT(3), PANELS_ANSWER,
 
     CASE("search: Enter goes to the first result"),
     DO(search_clean), DO(key_ctrl_k), WAIT(3), TYPE("clip plane"), WAIT(3), EXPECT(first_clip, "Clip plane is the first result"),
@@ -1810,7 +1812,7 @@ static const step script[] = {
     EXPECT(pal_setting_on, "and on"), DO(settings_close), DO(search_clean), DO(pal_clean), DO(sections_open), WAIT(2), PANELS_ANSWER,
 
     CASE("toolbar: right-click an item: Remove takes it off, Reset toolbar restores the bar"),
-    DO(rail_off), DO(tb_dock), DO(tb_default), DO(tb_pin_shadow), WAIT(3), AT_TIP("Toolbar", "The key light's shadows"), RCLICK, WAIT(3),
+    DO(rail_off), DO(tb_dock), DO(tb_short), DO(tb_pin_shadow), WAIT(3), AT_TIP("Toolbar", "The key light's shadows"), RCLICK, WAIT(3),
     AT_POPUP("Toolbar", 0.5f, 0.5f), CLICK, WAIT(3), EXPECT(shadow_unpinned, "Remove takes it off the bar"),
     DO(tb_pin_shadow), WAIT(3), AT_WIN("Toolbar", 0.9f, 0.25f), RCLICK, WAIT(3), AT_POPUP("Toolbar", 0.5f, 0.75f), CLICK, WAIT(3),
     EXPECT(tb_reset_done, "Reset toolbar restores the default"), DO(tb_undock), WAIT(2), PANELS_ANSWER,
@@ -2137,10 +2139,10 @@ static const step script[] = {
     AT_POPUP("Scene", 0.5f, 0.85f), CLICK, EXPECT(traj_picked, "the family changes, the trajectories show"), DO(traj_off), DO(stress_options_close),
 
     CASE("sidebar and toolbar tick boxes"),
-    DO(rail_off),                               /* the bar's first row whole at 1400 px */
+    DO(rail_off), DO(tb_dock), WAIT(3),         /* docked, rail off: the bar's first row whole at 1400 px */
     PANELS_ANSWER,
     AT_TIP("Toolbar", "Every symbol layer at once"), CLICK, WAIT(2), EXPECT(symbols_off, "one box hides every symbol layer"),
-    AT_TIP("Toolbar", "Every symbol layer at once"), CLICK, WAIT(2), EXPECT(symbols_on, "and shows them all again"),
+    AT_TIP("Toolbar", "Every symbol layer at once"), CLICK, WAIT(2), EXPECT(symbols_on, "and shows them all again"), DO(tb_undock), WAIT(2),
 
     CASE("toolbar: the ortho box, the view, labels, field and component lists (field picker off)"),
     DO(picker_off), WAIT(3),
@@ -2244,7 +2246,7 @@ static const step script[] = {
     DO(t0_off), WAIT(2), EXPECT(t0_gone, "off: back to the increments"), DO(settings_close), WAIT(2), PANELS_ANSWER,
 
     CASE("smooth view transitions: the Settings check turns the animation off"),
-    DO(settings_open), WAIT(3), AT_TIP("Settings", "The view cube and the axis / iso views turn the camera"), CLICK, WAIT(3),
+    DO(settings_open), WAIT(3), AT_WIN("Settings", 0.5f, 0.5f), WHEEL(-3), WAIT(3), AT_TIP("Settings", "The view cube and the axis / iso views turn the camera"), CLICK, WAIT(3),
     EXPECT(vanim_off, "the check is off"), DO(vanim_on), DO(settings_close), WAIT(2), PANELS_ANSWER,
 
     CASE("smooth steps: scrubbing the step bar goes between increments, letting go snaps, off is discrete, Play runs on fractionally"),

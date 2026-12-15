@@ -11,6 +11,7 @@
 #include <math.h>
 #include "ui_int.h"
 #include "icons.h"
+#include "ui_tokens.h"
 #include "app_cmds.h"
 
 /* ---- the field shown and what its combos offer (ui_int.h) */
@@ -26,8 +27,8 @@ uii_fstate uii_field_state(void) {
 }
 
 /* ---- widths ---------------------------------------------------------------------------- */
-static float w_pane0(void) { return G.scene_on ? 0 : 24; }
-#define SEP (G.tidy_ui ? 16 : 24)                                  /* a divider inside an item: as wide as a gap */
+static float w_pane0(void) { return G.scene_on ? 0 : UIT_ICON_BTN_W; }
+#define SEP (G.tidy_ui ? UIT_GAP : UIT_GAP_CLASSIC)                                  /* a divider inside an item: as wide as a gap */
 static float w_lock(void) { return SEP + (G.range_lock ? 100 : 0); }                 /* its gap or divider, then the note */
 /* with the field picker on, tb:field is the picker; tb:comp too when tb:field is not on the bar */
 static bool pick_on_comp(void) { return G.ui_field_picker && !strstr(cv_toolbar(), "tb:field"); }
@@ -45,7 +46,7 @@ static bool onoff(struct nk_context* ctx, const char* label, nk_bool* v) {
     return G.tidy_ui ? uim_chip(ctx, label, v) : nk_checkbox_label(ctx, label, v);
 }
 
-static void d_pane0(struct nk_context* ctx, float s, float row) { PUSH(24); uii_pane_button(ctx, 0); }
+static void d_pane0(struct nk_context* ctx, float s, float row) { PUSH(UIT_ICON_BTN_W); uii_pane_button(ctx, 0); }
 static void d_deform(struct nk_context* ctx, float s, float row) {
     PUSH(80);
     tip(ctx, "Draw the shape displaced by DISP x scale");
@@ -59,7 +60,7 @@ static void d_dscale(struct nk_context* ctx, float s, float row) {
     static char buf[32];
     static bool editing;
     float was = G.deform_scale;
-    PUSH(24);
+    PUSH(UIT_ICON_BTN_W);
     tip(ctx, "Smaller: the scale x0.8");
     if (nk_button_symbol(ctx, NK_SYMBOL_TRIANGLE_LEFT)) G.deform_scale *= 0.8f;
     PUSH(92);
@@ -77,7 +78,7 @@ static void d_dscale(struct nk_context* ctx, float s, float row) {
         editing = false;
         if (ef & NK_EDIT_COMMITED) nk_edit_unfocus(ctx);
     }
-    PUSH(24);
+    PUSH(UIT_ICON_BTN_W);
     tip(ctx, "Larger: the scale x1.25");
     if (nk_button_symbol(ctx, NK_SYMBOL_TRIANGLE_RIGHT)) G.deform_scale = G.deform_scale > 0 ? G.deform_scale * 1.25f : 1e-6f;
     if (G.deform_scale != was) { G.deform_auto = false; G.deform = true; }
@@ -136,7 +137,7 @@ static void d_symbols(struct nk_context* ctx, float s, float row) {
     tip(ctx, "Every symbol layer at once: supports, loads, couplings, springs (Layers: each on its own)");
     if (onoff(ctx, "Symbols", &any)) G.show_bc = G.show_loads = G.show_links = G.show_disc = any;
 }
-static void d_pane1(struct nk_context* ctx, float s, float row) { PUSH(24); uii_pane_button(ctx, 1); }
+static void d_pane1(struct nk_context* ctx, float s, float row) { PUSH(UIT_ICON_BTN_W); uii_pane_button(ctx, 1); }
 
 static void d_cmap(struct nk_context* ctx, float s, float row) { PUSH(130); cmap_combo(ctx, s, row); }
 static void d_bands(struct nk_context* ctx, float s, float row) {
@@ -253,9 +254,14 @@ static void d_render(struct nk_context* ctx, float s, float row) {
     if (onoff(ctx, "Render", &rv)) app_render_view(rv);
 }
 static void d_rmenu(struct nk_context* ctx, float s, float row) {
-    uii_tb_solo = 28; PUSH(28); uii_tb_solo = 0;
+    uii_tb_solo = UIT_ICON_MENU_W; PUSH(UIT_ICON_MENU_W); uii_tb_solo = 0;
     tip(ctx, "Render options: floor, shadows, ambient occlusion, the backdrop, Render image");
-    if (nk_combo_begin_symbol(ctx, NK_SYMBOL_TRIANGLE_DOWN, nk_vec2(220 * s, 10 * (row + 4 * s) + 16 * s))) {
+    struct nk_style_combo* cs = &ctx->style.combo;      /* tidy: one chevron, in the middle of the cell */
+    enum nk_symbol_type was[3] = { cs->sym_normal, cs->sym_hover, cs->sym_active };
+    if (G.tidy_ui) cs->sym_normal = cs->sym_hover = cs->sym_active = NK_SYMBOL_NONE;
+    nk_bool open = nk_combo_begin_symbol(ctx, NK_SYMBOL_TRIANGLE_DOWN, nk_vec2(220 * s, 10 * (row + 4 * s) + 16 * s));
+    cs->sym_normal = was[0]; cs->sym_hover = was[1]; cs->sym_active = was[2];
+    if (open) {
         uii_render_menu(ctx, s, row);
         nk_combo_end(ctx);
     }

@@ -113,7 +113,6 @@ static void interface_rows(struct nk_context* ctx) {
     uik_float(ctx, "fields", &G.ui_glass_boxes, 0.2f, 1.f, 0.05f, "How opaque the panels' fields, combos, check boxes and sliders are");
     uik_float(ctx, "buttons", &G.ui_glass_buttons, 0.2f, 1.f, 0.05f, "How opaque the panels' buttons are: 1 solid");
     uik_float(ctx, "headers", &G.ui_glass_headers, 0.2f, 1.f, 0.05f, "How opaque the section headers and the tab strip are");
-    uik_check(ctx, "Tidy controls", &G.tidy_ui, "Small icon arrows, and the top bar's cells on one grid");
     uik_check(ctx, "Floating panels", &G.ui_float, "The panes as floating cards: rounded, a gap round each, the view seen in the gaps");
 }
 
@@ -151,6 +150,7 @@ static void display_rows(struct nk_context* ctx) {
     uik_float(ctx, "gizmo size", &G.gizmo_size, 0.5f, 2.5f, 0.1f, "The gizmo's scale, for every style");
     uik_float(ctx, "gizmo opacity", &G.gizmo_opacity, 0.2f, 1.f, 0.05f, "How solid the gizmo is: 1 solid, lower to see the model through it");
     uik_check(ctx, "Cube: axes triad", &G.gizmo_cube_axes, "A small X, Y, Z triad on the cube's corner");
+    uik_check(ctx, "Tidy controls", &G.tidy_ui, "Small icon arrows, and the top bar's cells on one grid");
 }
 
 static void background_rows(struct nk_context* ctx) {

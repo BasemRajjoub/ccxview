@@ -24881,8 +24881,8 @@ nk_draw_symbol(struct nk_command_buffer *out, enum nk_symbol_type type,
         const char *ic = nk_ccx_symbol_icon[type];
         int il = nk_strlen(ic);
         float iw = font->width(font->userdata, font->height, ic, il);
-        nk_draw_text(out, nk_rect(content.x + (content.w - iw) * 0.5f, content.y + (content.h - font->height) * 0.5f,
-            iw, font->height), ic, il, font, background, foreground);
+        nk_draw_text(out, nk_rect((float)nk_ifloorf(content.x + (content.w - iw) * 0.5f + 0.5f),
+            (float)nk_ifloorf(content.y + (content.h - font->height) * 0.5f + 0.5f), iw, font->height), ic, il, font, background, foreground);
         return;
     }
     switch (type) {
@@ -29426,7 +29426,7 @@ nk_do_property(nk_flags *ws,
     left.h = font->height;
     left.w = left.h;
     left.x = property.x + style->border + style->padding.x;
-    left.y = property.y + style->border + property.h/2.0f - left.h/2;
+    left.y = property.y + property.h/2.0f - left.h/2; /* ccxview: centred (was a border lower) */
 
     /* text label */
     if (name && name[0] != '#') {
@@ -29442,7 +29442,7 @@ nk_do_property(nk_flags *ws,
     right.y = left.y;
     right.w = left.w;
     right.h = left.h;
-    right.x = property.x + property.w - (right.w + style->padding.x);
+    right.x = property.x + property.w - (right.w + style->border + style->padding.x); /* ccxview: as far in as left */
 
     /* edit */
     if (*state == NK_PROPERTY_EDIT) {
@@ -30691,11 +30691,12 @@ nk_combo_begin_symbol(struct nk_context *ctx, enum nk_symbol_type symbol, struct
         bounds.y = header.y + style->combo.content_padding.y;
         bounds.x = header.x + style->combo.content_padding.x;
         bounds.w = (button.x - style->combo.content_padding.y) - bounds.x;
+        if (sym == NK_SYMBOL_NONE) bounds.w = header.w - 2 * style->combo.content_padding.x; /* ccxview: no button, the symbol in the middle */
         nk_draw_symbol(&win->buffer, symbol, bounds, sym_background, symbol_color,
             style->combo.border, style->font);
 
-        /* draw open/close button */
-        nk_draw_button_symbol(&win->buffer, &bounds, &content, ctx->last_widget_state,
+        /* draw open/close button (its background would cover the symbol) */
+        if (sym != NK_SYMBOL_NONE) nk_draw_button_symbol(&win->buffer, &bounds, &content, ctx->last_widget_state,
             &ctx->style.combo.button, sym, style->font);
     }
     return nk_combo_begin(ctx, win, size, is_clicked, header);

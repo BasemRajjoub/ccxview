@@ -13,6 +13,7 @@
 #include <math.h>
 #include "ui_int.h"
 #include "icons.h"
+#include "ui_tokens.h"
 
 /* the embedded fonts (font_data.c, from scripts/embed-fonts.py): Inter for text,
    the math symbols Inter lacks from Noto Sans Math, and the Lucide icons */
@@ -191,14 +192,15 @@ static void restyle(struct nk_context* ctx, float s) {
     SV(st->scrollh.padding); SV(st->scrollv.padding);
 
     {   /* rounded controls, square windows */
-        st->button.rounding = 4 * s; st->contextual_button.rounding = 3 * s; st->menu_button.rounding = 3 * s;
-        st->combo.rounding = 4 * s; st->combo.button.rounding = 3 * s;
-        st->property.rounding = 4 * s; st->property.edit.rounding = 3 * s;
-        st->edit.rounding = 4 * s; st->selectable.rounding = 3 * s;
-        st->slider.rounding = 3 * s; st->progress.rounding = 3 * s; st->progress.cursor_rounding = 3 * s;
-        st->scrollv.rounding = st->scrollh.rounding = 4 * s;
-        st->scrollv.rounding_cursor = st->scrollh.rounding_cursor = 4 * s;
-        st->tab.rounding = 4 * s; st->window.rounding = 0;
+        const float r = UIT_RADIUS * s;
+        st->button.rounding = st->contextual_button.rounding = st->menu_button.rounding = r;
+        st->combo.rounding = st->combo.button.rounding = r;
+        st->property.rounding = st->property.edit.rounding = r;
+        st->edit.rounding = st->selectable.rounding = r;
+        st->slider.rounding = st->progress.rounding = st->progress.cursor_rounding = r;
+        st->scrollv.rounding = st->scrollh.rounding = r;
+        st->scrollv.rounding_cursor = st->scrollh.rounding_cursor = r;
+        st->tab.rounding = r; st->window.rounding = 0;
         st->window.popup_border = 1; st->checkbox.border = 0;
     }
     if (themes[U.theme].nk < 0) {

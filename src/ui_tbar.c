@@ -12,20 +12,21 @@
 #include "app_cmds.h"
 #include "fsearch.h"
 #include "icons.h"
+#include "ui_tokens.h"
 
 enum { MAXT = 96, IDLEN = 48 };
 typedef struct { char id[IDLEN]; const tb_custom* cu; const cv_cmd* cmd; float w, grow; int nw; } tok;   /* "-" and "|": neither */
 
 extern float uii_tb_grow;                                  /* ui_tbar_items.c: px added to the stretching cell */
 
-static float gap_w(float s) { return (G.tidy_ui ? 16 : 24) * s; }
+static float gap_w(float s) { return (G.tidy_ui ? UIT_GAP : UIT_GAP_CLASSIC) * s; }
 
 /* tidy: the cell (a multi-widget item: its total; a leading divider apart) up to a standard width */
 static void snap(tok* k, float s, float sp) {
-    static const float std[] = { 48, 64, 80, 96, 128, 160, 192 };
+    static const float std[] = UIT_TB_WIDTHS;
     if (!G.tidy_ui || k->w <= 0 || !strncmp(k->id, "tb:pane", 7) || (!strcmp(k->id, "tb:lock") && !G.range_lock)) return;
     bool lead = !strcmp(k->id, "tb:lock") || !strcmp(k->id, "tb:field");
-    float u = (lead ? k->w - gap_w(s) : k->w + (k->nw - 1) * sp) / s, to = ceilf(u / 64) * 64;
+    float u = (lead ? k->w - gap_w(s) : k->w + (k->nw - 1) * sp) / s, to = ceilf(u / UIT_TB_STEP) * UIT_TB_STEP;
     for (int i = (int)(sizeof std / sizeof *std) - 1; i >= 0; i--) if (u <= std[i] + 0.01f) to = std[i];
     k->grow = CV_MAX(to - u, 0) * s;
     k->w += k->grow;
@@ -83,12 +84,12 @@ static int parse(struct nk_context* ctx, float s, tok* out, int max) {
         float tw = f->width(f->userdata, f->height, c->label, (int)strlen(c->label));
         k->nw = 1;
         switch (c->kind) {
-        case CV_CMD_BOOL: k->w = tw + 30 * s; break;
+        case CV_CMD_BOOL: k->w = tw + UIT_TB_BOOL_PAD * s; break;
         case CV_CMD_ENUM:
             for (int j = 0; j < c->n; j++) tw = CV_MAX(tw, f->width(f->userdata, f->height, c->items[j], (int)strlen(c->items[j])));
-            k->w = (c->kind == CV_CMD_ENUM ? tw : 0) + 40 * s; break;
-        case CV_CMD_INT: case CV_CMD_FLOAT: k->w = CV_MAX(tw + 80 * s, 130 * s); break;
-        default: k->w = tw + 26 * s; break;
+            k->w = (c->kind == CV_CMD_ENUM ? tw : 0) + UIT_TB_ENUM_PAD * s; break;
+        case CV_CMD_INT: case CV_CMD_FLOAT: k->w = CV_MAX(tw + UIT_TB_NUM_PAD * s, UIT_TB_NUM_MIN_W * s); break;
+        default: k->w = tw + UIT_TB_BTN_PAD * s; break;
         }
         snap(k, s, ctx->style.window.spacing.x);
         m++;
@@ -180,7 +181,7 @@ static void bar_row(struct nk_context* ctx, float s, float row, tok* k, int n, i
         if (!strcmp(k[i].id, "tb:pane1")) { if (k[i].w > 0) pane = &k[i]; continue; }
         if (k[i].w > 0 || is_sep(k[i].id)) vis[nv++] = i;
     }
-    float reserve = pane ? pane->w + sp : 0, more = 44 * s + sp;
+    float reserve = pane ? pane->w + sp : 0, more = UIT_MORE_W * s + sp;
     int fit = 0;
     float used = 0;
     while (fit < nv && used + k[vis[fit]].w + k[vis[fit]].nw * sp + reserve <= avail) { used += k[vis[fit]].w + k[vis[fit]].nw * sp; fit++; }
@@ -198,7 +199,7 @@ static void bar_row(struct nk_context* ctx, float s, float row, tok* k, int n, i
         x += t->w + t->nw * sp;
     }
     if (fit < nv) {
-        nk_layout_row_push(ctx, 44 * s);
+        nk_layout_row_push(ctx, UIT_MORE_W * s);
         tip(ctx, "More: the items that do not fit in this window");
         float wmax = 120 * s;
         int cnt = 0;
@@ -309,7 +310,7 @@ void window_tbar_edit(struct nk_context* ctx, float s, float row) {
         for (int i = 0; i < n && act < 0; i++) {
             nk_layout_row_template_begin(ctx, row);
             nk_layout_row_template_push_dynamic(ctx);
-            for (int b = 0; b < 3; b++) nk_layout_row_template_push_static(ctx, 28 * s);
+            for (int b = 0; b < 3; b++) nk_layout_row_template_push_static(ctx, UIT_ICON_MENU_W * s);
             nk_layout_row_template_end(ctx);
             nk_label(ctx, name_of(ids[i], nb, sizeof nb), NK_TEXT_LEFT);
             tip(ctx, "Move up");
