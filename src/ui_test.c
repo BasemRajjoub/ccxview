@@ -189,7 +189,7 @@ static void check_always(struct nk_context* ctx) {
 /* ---- the script's own state and checks ------------------------------------------- */
 static struct { int cmap, bands, faces_mode, units, cyc_axis, tensor_style, traj_which, comp; bool deform, markers, edges; float dist, scroll; cv_camera cam; } was;
 
-static void close_all(struct nk_context* ctx) {
+static void close_all(struct nk_context* ctx) { G.show_samples = false;
     struct nk_window* sc = nk_window_find(ctx, "Scene");     /* every case starts with the sidebar at its top */
     if (sc) sc->scrollbar.y = 0;
     G.show_units = G.show_msgs = G.show_calc_help = G.show_conv = G.legend_edit = G.find_open = G.browser_open = false;
@@ -1288,6 +1288,19 @@ static void open_shell_model(struct nk_context* ctx) {
 static bool shell_model_open(struct nk_context* ctx) {
     return G.loaded && !app_busy() && strstr(G.path, "model/shellplate.frd") && deck_get();
 }
+/* the samples (sample.h): the lattice, small, opened; its window generates it anew */
+static double smp_t;
+static void smp_open(struct nk_context* ctx) { app_open("sample:lattice:elems=20,incs=5"); }
+static bool smp_is_open(struct nk_context* ctx) {
+    return G.loaded && !app_busy() && G.sample_spec[0] && !strcmp(G.path, "lattice.sample") && G.frd.n_steps == 5 && G.step == 4 && G.has_field && deck_get();
+}
+static void open_samples(struct nk_context* ctx) { G.show_samples = true; smp_t = G.watch_t; }
+static bool samples_gone(struct nk_context* ctx) { return !G.show_samples; }
+static bool samples_shown(struct nk_context* ctx) { return G.show_samples && win_of(ctx, "Samples"); }
+static bool smp_again(struct nk_context* ctx) { return smp_is_open(ctx) && G.watch_t > smp_t && strstr(G.sample_spec, "elems=20"); }
+static bool smp_list_off(struct nk_context* ctx) { return !G.sample_list; }
+static bool smp_list_on(struct nk_context* ctx) { return G.sample_list; }
+
 static void shell_aspect(struct nk_context* ctx) {
     mq_def_was = G.mesh_deformed;
     G.mesh_deformed = false;
@@ -2777,6 +2790,18 @@ static const step script[] = {
     AT_TIP("Scene", "Offer and show results written per element"), CLICK, WAIT(4), EXPECT(en_is_off, "off: the file's fields are not offered"),
     AT_TIP("Scene", "Offer and show results written per element"), CLICK, WAIT(4), EXPECT(en_is_on, "on again: Stress shows"),
     DO(en_end), DO(search_clean), DO(close_all), DO(sections_open), WAIT(3), PANELS_ANSWER,
+
+    CASE("samples: one opens with its field, deck and steps; the window generates it again with the same parameters"),
+    DO(smp_open), WAIT(60), EXPECT(smp_is_open, "the lattice is open on its last increment"),
+    AT_TIP("Scene", "Built-in models with their own parameters"), CLICK, WAIT(3), EXPECT(samples_shown, "the Samples button opens the window"),
+    DO(open_samples), WAIT(2), AT_TIP("Samples", "Build this model and open it"), CLICK, WAIT(60), EXPECT(smp_again, "Generate builds it anew, the parameters kept"), PANELS_ANSWER,
+    CLOSED_THEN_PANELS("Samples", open_samples, samples_gone),
+
+    CASE("samples: the setting hides them, found by search"),
+    DO(search_clean), DO(key_ctrl_k), WAIT(3), TYPE("samples in the empty"), WAIT(3),
+    AT_TIP("Scene", "The sample models offered in the empty"), CLICK, WAIT(3), EXPECT(smp_list_off, "off"),
+    AT_TIP("Settings", "The sample models offered in the empty"), CLICK, WAIT(3), EXPECT(smp_list_on, "on again"),
+    DO(search_clean), DO(close_all), WAIT(2), PANELS_ANSWER,
 
     { OP_END }
 };
