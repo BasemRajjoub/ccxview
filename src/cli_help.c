@@ -44,6 +44,7 @@ static const char help[] =
 "\n"
 "Output (render, save, quit)\n"
 "  --shot FILE.png            a screenshot\n"
+"  --describe                 what the window shows, as text\n"
 "  --render N FILE.png        N accumulated samples of the render view\n"
 "  --frames N                 frames to wait before the shot\n"
 "  --export KIND              png csv vtk pvd seq seqsteps mp4 mp4steps gif\n"

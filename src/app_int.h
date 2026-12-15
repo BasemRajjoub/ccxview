@@ -108,7 +108,8 @@ typedef struct {
     float       outline;        /* --outline off|on|DEG: 0 off, > 0 the crease angle, < 0 unset */
     const char* argv_path;      /* the file to open */
     const char* report;         /* --report FILE: write the model summary, quit */
-    const char* shot_path;      /* --shot out.png: render, save the window, quit */
+    const char* shot_path;      /* --shot out.png: render, save the window, quit; "": --describe alone */
+    bool        describe;       /* --describe: what is shown, as text */
     int         shot_frames;    /* --frames N */
     int         render_n;       /* --render N out.png: N samples of Render image into the --shot path */
     int         frame_no;
@@ -204,6 +205,7 @@ void unload(void);
 bool app_sample_load(cv_job* j);             /* app_sample.c */
 void app_sample_set(const char* path);
 void app_sample_start(void);
+void app_describe(void);                     /* app_describe.c */
 bool app_sample_contact_saved(void);          /* G.cel_show as the settings file keeps it */
 bool app_sample_true_scale(void);
 bool app_load_headless(const char* path);   /* read a model into G without a window (--integrate-csv) */

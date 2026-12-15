@@ -740,7 +740,8 @@ static void frame(void) {
                 G.auto_scale, G.skin.n_tri, G.cam.dist);
         fprintf(stderr, "cam: target (%g %g %g) vbox (%g %g %g)-(%g %g %g) disp %s pts %zu\n", G.cam.target.x, G.cam.target.y,
                 G.cam.target.z, G.vmin.x, G.vmin.y, G.vmin.z, G.vmax.x, G.vmax.y, G.vmax.z, G.disp ? "yes" : "no", G.skin.n_pt);
-        if (!cv_save_png(O.shot_path, sapp_width(), sapp_height()))
+        if (O.describe) app_describe();
+        if (O.shot_path[0] && !cv_save_png(O.shot_path, sapp_width(), sapp_height()))
             fprintf(stderr, "cannot write %s\n", O.shot_path);
         sapp_request_quit();
     }
@@ -1388,6 +1389,7 @@ sapp_desc sokol_main(int argc, char* argv[]) {
     if (getenv("CCXVIEW_LOG")) cv_log_open(getenv("CCXVIEW_LOG"));
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--shot") && i + 1 < argc) O.shot_path = argv[++i];
+        else if (!strcmp(argv[i], "--describe")) { O.describe = true; if (!O.shot_path) O.shot_path = ""; }
         else if (!strcmp(argv[i], "--render") && i + 2 < argc) { O.render_n = atoi(argv[i + 1]); O.shot_path = argv[i + 2]; i += 2; }
         else if (!strcmp(argv[i], "--report") && i + 1 < argc) O.report = argv[++i];
         else if (!strcmp(argv[i], "--frames") && i + 1 < argc) O.shot_frames = atoi(argv[++i]);

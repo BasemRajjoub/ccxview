@@ -47,6 +47,7 @@ Settings > "Samples in the empty window" (key `sample_list`) takes the offers aw
 ```sh
 ccxview model.frd
 ccxview model.frd --shot out.png            # render, save, quit
+ccxview model.frd --describe                # what the window shows, as text: field, colours, deformation, place in the view
 ccxview model.frd --export mp4              # animation video
 ccxview model.frd --search shadow --shot s.png   # the search box pre-filled ("": the recent list)
 ccxview model.frd --palette shad --shot p.png    # the command palette open, the query typed (no word: empty)
