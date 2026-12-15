@@ -76,7 +76,35 @@ static void ts_one(const cv_sample* s, const double* p, bool deep) {
     cv_frd_free(&f); free(f.msgs.a);
 }
 
+/* the plate's hole under a pull along X: a circle of radius a becomes the ellipse with the half axes
+   a + 3k and a - k (the part of Kirsch's displacement along x over cos is the same all round) */
+static void ts_plate(void) {
+    cv_frd f; cv_inp d; char err[256] = "";
+    if (!cv_sample_find("plate")->build) return;
+    bool ok = cv_sample_build("sample:plate", &f, &d, err, sizeof err);
+    CHECK(ok);
+    if (!ok) return;
+    float* v = malloc((size_t)f.n_nodes * 3 * sizeof *v);
+    cv_frd_read_field(&f, &f.steps[f.n_steps / 2 - 1].fields[0], v, NULL);
+    double lo[2] = { 1e30, 1e30 }, hi[2] = { -1e30, -1e30 };
+    int n = 0;
+    for (uint32_t i = 0; i < f.n_nodes; i++) {
+        const float* x = f.xyz + 3 * (size_t)i;
+        if (fabs(hypot(x[0], x[1]) - 10) > 1e-3) continue;
+        n++;
+        for (int k = 0; k < 2; k++) if (fabsf(x[k]) > 2) { double r = v[3 * (size_t)i + k] / x[k]; lo[k] = CV_MIN(lo[k], r); hi[k] = CV_MAX(hi[k], r); }
+    }
+    CHECK(n > 50);
+    CHECK_NEAR(lo[0], hi[0], 0.01 * fabs(hi[0]));
+    CHECK_NEAR(lo[1], hi[1], 0.01 * fabs(hi[0]));
+    CHECK_NEAR(hi[0] / lo[1], -3, 0.25);
+    free(v);
+    cv_inp_free(&d); free(d.msgs.a);
+    cv_frd_free(&f); free(f.msgs.a);
+}
+
 static void test_sample(void) {
+    ts_plate();
     char err[256], t[CV_SAMPLE_SPEC];
     double p[CV_SAMPLE_PARAMS];
     const cv_sample* s = cv_sample_parse("sample:lattice:cells=5,elems=1e9", p, err, sizeof err);

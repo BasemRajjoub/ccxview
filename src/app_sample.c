@@ -22,13 +22,31 @@ bool app_sample_load(cv_job* j) {
     return true;
 }
 
+/* The contact overlay (G.cel_show) would cover a sample's colours: it starts hidden there and
+   comes back with the next file. Switched on by hand it stays on. */
+static bool contact_hid, from_sample;
+
+static void contact_hide(bool was_on) {
+    if (was_on || !G.cel_show) return;
+    G.cel_show = false;
+    contact_hid = true;
+}
+
+bool app_sample_contact_saved(void) { return G.cel_show || contact_hid; }
+
 /* apply_load: remember what it is */
 void app_sample_set(const char* path) {
+    bool was_on = from_sample && G.cel_show;
+    if (contact_hid) G.cel_show = true;
+    contact_hid = false;
     double p[CV_SAMPLE_PARAMS];
     char err[200];
     const cv_sample* s = cv_sample_is(path) ? cv_sample_parse(path, p, err, sizeof err) : NULL;
+    from_sample = false;
     G.sample_spec[0] = 0;
     if (!s) return;
+    from_sample = true;
+    contact_hide(was_on);
     snprintf(G.sample_spec, sizeof G.sample_spec, "%s", path);
     snprintf(G.path, sizeof G.path, "%s.sample", s->id);
 }

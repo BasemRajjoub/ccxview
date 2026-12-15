@@ -365,14 +365,17 @@ static bool body_box(const cv_inp* dk, const cv_body* b, float lo[3], float hi[3
     if (b->set >= 0 && b->set < dk->nsets) { ids = dk->sets[b->set].ids; n = dk->sets[b->set].n; }
     for (int m = 0; m < 3; m++) { lo[m] = 1e30f; hi[m] = -1e30f; }
     memset(cd, 0, 6 * sizeof(float));
+    const uint32_t every = n / 8192 + 1;      /* the mean over a sample of a big body: this runs at each increment of Play */
     for (uint32_t i = 0; i < n; i++) {
         uint32_t e = deck_elem(f, ids[i]);
         if (e == UINT32_MAX || (G.vis && !G.vis[e])) continue;
+        bool first = !cnt, mean = first || i % every == 0;
         for (uint32_t j = f->eoff[e]; j < f->eoff[e + 1]; j++) {
             const float* p = f->xyz + 3 * (size_t)f->conn[j];
+            for (int m = 0; m < 3; m++) { if (p[m] < lo[m]) lo[m] = p[m]; if (p[m] > hi[m]) hi[m] = p[m]; }
+            if (!mean) continue;
             float d[6];
             app_node_disp6(f->conn[j], d);
-            for (int m = 0; m < 3; m++) { lo[m] = fminf(lo[m], p[m]); hi[m] = fmaxf(hi[m], p[m]); }
             for (int m = 0; m < 6; m++) cd[m] += d[m];
             cnt++;
         }

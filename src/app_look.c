@@ -46,7 +46,7 @@ static void sync_normals(void) {
     nkey k;
     memset(&k, 0, sizeof k);                  /* padding too: compared bytewise */
     k.tri = G.skin.tri; k.n_tri = G.skin.n_tri; k.xyz = G.frd.xyz; k.nn = G.frd.n_nodes;
-    k.disp = G.deform ? G.disp : NULL; k.gen = G.disp && G.deform ? G.field_gen : 0;
+    k.disp = G.deform ? G.disp : NULL; k.gen = G.disp && G.deform ? G.disp_gen : 0;   /* not field_gen: a sub-step of smooth Play moves only the weight */
     k.scale = k.disp ? G.deform_scale : 0.f;
     if (L.have && key_eq(&k, &L.done)) return;
     double now = cv_now();

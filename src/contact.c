@@ -164,6 +164,7 @@ struct cv_cgrid {
     int dim[3];
     uint32_t* off; uint32_t* ids;          /* per cell: its faces (CSR) */
     uint32_t* seen; uint32_t stamp;        /* per face: tested in this query */
+    bool view;                             /* off and ids are another grid's */
 };
 
 static int cell_of(const cv_cgrid* g, float x, int k) {
@@ -227,8 +228,19 @@ cv_cgrid* cv_cgrid_build(const float* fc, const uint8_t* nc, uint32_t nf) {
 
 void cv_cgrid_free(cv_cgrid* g) {
     if (!g) return;
-    free(g->off); free(g->ids); free(g->seen);
+    if (!g->view) { free(g->off); free(g->ids); }
+    free(g->seen);
     free(g);
+}
+
+cv_cgrid* cv_cgrid_view(const cv_cgrid* g) {
+    cv_cgrid* v = g ? malloc(sizeof *v) : NULL;
+    if (!v) return NULL;
+    *v = *g;
+    v->view = true; v->stamp = 0;
+    v->seen = calloc((size_t)g->nf + 1, sizeof(uint32_t));
+    if (!v->seen) { free(v); return NULL; }
+    return v;
 }
 
 /* the gap from x to the interval lo .. hi */

@@ -523,6 +523,7 @@ static void frame(void) {
 
     app_traj_tick();
     app_sidecar_tick();
+    app_cdisp_tick();
     if (app_idle_skip()) { sg_commit(); return; }
     G.title_frames++;                    /* the title's FPS counts drawn frames */
     ui_test_frame(g_nk);                 /* --ui-test: the script's next step, as events */
