@@ -241,7 +241,7 @@ static void stress(const kin* K, int gi, int tag, const float* x, const float* q
             if (L < 1e-4) continue;
             double xt = rho * sin(aa), y = rho * cos(aa) - g->rf, ax = fabs(xt);
             double tl = ax < s2 ? xt / s2 : (xt > 0 ? 1 : -1) * exp(-pow((ax - s2) / (0.35 * m), 2));
-            double d = y > 0 ? pow(CV_MAX(1 - y / (g->ra - g->rf), 0.0), 2) : exp(-pow(y / (0.9 * m), 2));
+            double d = y > 0 ? pow(CV_MAX(1 - y / (g->ra - g->rf), 0.0), 2) : exp(-pow(y / (1.4 * m), 2));
             double sb = sf * K->ft[gi] / (g->wid * m) * L * tl * d * (1 + 0.3 * exp(-pow(y / (0.5 * m), 2)));
             double ph = g->c0 + (k + (n ? (a > 0 ? 1 : -1) : 0)) * g->pitch + K->ang[gi], dir[3] = { cos(ph), sin(ph), 0 }, hoop[3] = { -dir[1], dir[0], 0 };
             cv_s_uniaxial(sb, dir, o);
@@ -305,7 +305,7 @@ const cv_sample cv_sample_gears = {
         { "m", "module (mm)", 5, 2, 10, 0.5, "Tooth size: the pitch diameter is module times teeth" },
         { "width", "face width (mm)", 20, 8, 60, 1, "Length of the teeth along the axis" },
         { "fine", "mesh fineness (elements across a tooth)", 10, 5, 20, 1, "Size of the mesh: elements across the thickness of a tooth" },
-        { "torque", "torque on the pinion (N m)", 200, 20, 1000, 1, "Sets the contact and root stress" },
+        { "torque", "torque on the pinion (N m)", 600, 20, 1000, 1, "Sets the contact and root stress" },
         { "incs", "increments", 24, 6, 120, 1, "Frames of the rolling: one tooth pitch of the pinion" },
     },
     .count = count, .build = build, .eval = eval,

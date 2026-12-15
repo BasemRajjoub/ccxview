@@ -565,7 +565,10 @@ static void write_layout(void) {
 void settings_save(int win_w, int win_h) {
     if (!loaded) return;
     merge_disk_recent();
+    bool shown = G.cel_show;
+    G.cel_show = app_sample_contact_saved();
     for (int i = 0; i < NS; i++) if (S[i].kind != '#') put_one(&S[i]);
+    G.cel_show = shown;
     cv_cfg_set_float(&C, "ui_zoom", ui_get_zoom());
     cv_cfg_set_float(&C, "ui_font", ui_get_font_size());
     cv_cfg_set_bool(&C, "ui_pixel_font", ui_get_pixel_font());

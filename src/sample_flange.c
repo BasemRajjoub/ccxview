@@ -326,6 +326,13 @@ static void bolt_stress(const state* s, double r, double psi, double y, float* o
     cv_s_uniaxial(-0.15 * sy * (1 - core), er, o);
 }
 
+/* axial displacement of a flange: its rotation about the gasket circle, fading along the hub, and the gasket's closure */
+static double ring_dy(const state* s, double r, double y) {
+    const geo* g = &s->g;
+    double rot = s->th * CV_MAX(r - g->r0, 0.0) * (1 - cv_s_smooth(0, g->tf + 0.6 * g->Lh, fabs(y) - g->tg / 2));
+    return y < 0 ? rot : -s->clos - rot;
+}
+
 static void eval(const cv_sb* b, int step, int field, uint32_t i0, uint32_t i1, float* out) {
     state s;
     state_init(b, step, &s);
@@ -346,16 +353,14 @@ static void eval(const cv_sb* b, int step, int field, uint32_t i0, uint32_t i1, 
                 cyl(o, psi, -0.3 * pg - s.l2 * g->p * exp(-10 * (r - g->ri) / (g->r0 - g->ri)), -0.3 * pg, -pg, 0);
             } else body_stress(&s, r, psi, y, T, o);
         } else if (field == 0) {
-            double zp = fabs(y) - g->tg / 2, wz = 1 - cv_s_smooth(0, g->tf + 0.6 * g->Lh, zp), dr = ALP * (T - 20) * r;
-            double rot = s.th * CV_MAX(tag == 4 ? g->rbc - g->r0 : r - g->r0, 0.0) * wz, dy;
-            if (tag == 4) {
-                double zf = g->tg / 2 + g->tf, sp = (CV_MAX(-zf, CV_MIN(zf, y)) + zf) / (2 * zf), wf = 1 - cv_s_smooth(0, g->tf + 0.6 * g->Lh, g->tf);
-                double lo = s.th * (g->rbc - g->r0) * wf, up = -s.clos - lo;
-                dy = lo + (up - lo) * sp;
-            } else dy = y < 0 ? rot : -s.clos - rot;
-            if (tag == 3) dy = -s.clos * (y + g->tg / 2) / g->tg;        /* the gasket's bottom stays with the lower face, its top goes down */
+            double tb = temp(&s, 1, r), dy, dr = ALP * (tb - 20) * r;       /* bolts move with the flange round them */
+            if (tag == 4) {                                  /* head and nut stay on their seats, the shank goes between */
+                double zf = g->tg / 2 + g->tf, sp = (CV_MAX(-zf, CV_MIN(zf, y)) + zf) / (2 * zf);
+                dy = (1 - sp) * ring_dy(&s, r, -zf) + sp * ring_dy(&s, r, zf);
+            } else if (tag == 3) dy = -s.clos * (y + g->tg / 2) / g->tg;     /* the gasket's bottom stays with the lower face, its top goes down */
+            else dy = ring_dy(&s, r, y);
             double ye = g->tg / 2 + g->tf + g->Lh + g->Lp;
-            dy += ALP * (T - 20) * (y + ye);
+            dy += ALP * (tb - 20) * (y + ye);
             o[0] = (float)(dr * cos(psi)); o[1] = (float)dy; o[2] = (float)(dr * sin(psi));
         } else if (q[0] > 0) {
             double cp, co;
@@ -380,11 +385,11 @@ const cv_sample cv_sample_flange = {
         { "bore", "pipe inner diameter (mm)", 100, 40, 300, 1, "Bore of the pipe" },
         { "wall", "pipe wall (mm)", 8, 3, 20, 0.5, "Thickness of the pipe wall" },
         { "thick", "flange thickness (mm)", 24, 10, 60, 1, "Thickness of the flange ring" },
-        { "press", "internal pressure (MPa)", 10, 1, 25, 0.5, "Pressure of the fluid in the second step" },
+        { "press", "internal pressure (MPa)", 16, 1, 25, 0.5, "Pressure of the fluid in the second step" },
         { "preload", "bolt preload (kN)", 60, 10, 300, 1, "Tightening force of each bolt: sets the bolt size" },
         { "fine", "mesh fineness (elements through the flange)", 8, 4, 12, 1, "Size of the mesh" },
         { "incs", "increments per step", 5, 2, 20, 1, "Frames of each of the three steps" },
     },
     .count = count, .build = build, .eval = eval,
-    .field = "STRESS", .comp = "von Mises", .true_scale = false, .play = false,
+    .field = "STRESS", .comp = "von Mises", .true_scale = true, .play = false,
 };

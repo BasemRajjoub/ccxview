@@ -204,6 +204,7 @@ void unload(void);
 bool app_sample_load(cv_job* j);             /* app_sample.c */
 void app_sample_set(const char* path);
 void app_sample_start(void);
+bool app_sample_contact_saved(void);          /* G.cel_show as the settings file keeps it */
 bool app_sample_true_scale(void);
 bool app_load_headless(const char* path);   /* read a model into G without a window (--integrate-csv) */
 void poll_job(void);

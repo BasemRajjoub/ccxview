@@ -178,8 +178,8 @@ static bool build(cv_sb* b) {
 
     /* the root is held at a thinned set of nodes; the lift acts at three points of each rib's lower skin */
     char nm[24];
-    for (int k = 0; k <= w->M; k += CV_MAX(w->M / 24, 1)) { cv_sb_nset(b, "ROOT", skin(&c, 0, k, 0)); cv_sb_nset(b, "ROOT", skin(&c, 1, k, 0)); }
-    for (int v = 0; v <= w->nw; v += CV_MAX(w->nw / 4, 1)) { cv_sb_nset(b, "ROOT", web(&c, 0, v, 0)); cv_sb_nset(b, "ROOT", web(&c, 1, v, 0)); }
+    for (int k = 0; k <= w->M; k += CV_MAX(w->M / 8, 1)) { cv_sb_nset(b, "ROOT", skin(&c, 0, k, 0)); cv_sb_nset(b, "ROOT", skin(&c, 1, k, 0)); }
+    for (int v = 0; v <= w->nw; v += CV_MAX(w->nw / 2, 1)) { cv_sb_nset(b, "ROOT", web(&c, 0, v, 0)); cv_sb_nset(b, "ROOT", web(&c, 1, v, 0)); }
     double wt[64], wsum = 0, lift = 2.4e5 * w->g;
     for (int r = 0; r < w->ribs; r++) {
         double s = (double)r / (w->ribs - 1), edge = (r == 0 || r == w->ribs - 1) ? 0.5 : 1;
