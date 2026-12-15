@@ -199,10 +199,6 @@ static bool build(cv_sb* b) {
     cv_sb_elset(b, "PLATE_TOP", pt.e0, 72);
     cv_sb_nset_face(b, "FIXED", &pb, CV_SB_WMIN);
     cv_sb_nset_face(b, "PRESSED", &pt, CV_SB_WMAX);
-    cv_sb_surface(b, "TUBE_BOT", &tube, CV_SB_WMIN);
-    cv_sb_surface(b, "TUBE_TOP", &tube, CV_SB_WMAX);
-    cv_sb_surface(b, "FACE_BOT", &pb, CV_SB_WMAX);
-    cv_sb_surface(b, "FACE_TOP", &pt, CV_SB_WMIN);
     for (int s = 1; s <= ni; s++) {
         cv_sb_step(b, 1, s, (double)s / ni, 0);
         cv_sb_field(b, "DISP", "D1 D2 D3");
@@ -214,8 +210,6 @@ static bool build(cv_sb* b) {
                   "*MATERIAL, NAME=PLATE_STEEL\n*ELASTIC\n210000., 0.3\n"
                   "*SOLID SECTION, ELSET=TUBE, MATERIAL=TUBE_STEEL\n*SOLID SECTION, ELSET=PLATE_BOTTOM, MATERIAL=PLATE_STEEL\n"
                   "*SOLID SECTION, ELSET=PLATE_TOP, MATERIAL=PLATE_STEEL\n"
-                  "*SURFACE INTERACTION, NAME=SI\n*SURFACE BEHAVIOR, PRESSURE-OVERCLOSURE=LINEAR\n1.E6\n*FRICTION\n0.2\n"
-                  "*CONTACT PAIR, INTERACTION=SI, TYPE=SURFACE TO SURFACE\nTUBE_BOT, FACE_BOT\nTUBE_TOP, FACE_TOP\n"
                   "*STEP, NLGEOM, INC=2000\n*STATIC\n%.4f, 1.\n*BOUNDARY\nFIXED, 1, 3\nPRESSED, 1, 1\nPRESSED, 3, 3\nPRESSED, 2, 2, %.4f\n"
                   "*NODE FILE\nU\n*EL FILE\nS, PEEQ\n*END STEP\n", 1.0 / ni, (double)u->plate[ni - 1]);
     return true;

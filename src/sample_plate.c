@@ -145,7 +145,7 @@ static void kirsch(double a, double s, double c, double x, double y, double sg[3
     sg[2] = c * ((rr - tt) * co * si + rt * (co * co - si * si));
     double mu = YOUNG / (2 * (1 + POISS)), kap = (3 - POISS) / (1 + POISS), f = s / (8 * mu);
     double ur = f * (2 * a * a / r + 2 * c2 * ((kap + 1) * a * a / r - a * a * a * a / (r2 * r))),
-           ut = f * (-2 * s2 * (-(kap - 1) * a * a / r + a * a * a * a / (r2 * r)));
+           ut = f * (-2 * s2 * ((kap - 1) * a * a / r + a * a * a * a / (r2 * r)));
     u[0] = s * x / YOUNG + c * (ur * co - ut * si);
     u[1] = -POISS * s * y / YOUNG + c * (ur * si + ut * co);
 }
