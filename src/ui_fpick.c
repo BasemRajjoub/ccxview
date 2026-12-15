@@ -172,7 +172,7 @@ void uii_fpick(struct nk_context* ctx, float s, float row) {
     if (!F.qn) {
         const char* hint = "search fields, components, formulas, failure, mesh quality";
         float pad = ctx->style.edit.padding.x + ctx->style.edit.border + 2 * s;
-        nk_draw_text(nk_window_get_canvas(ctx), nk_rect(eb.x + pad, eb.y, eb.w - pad, eb.h), hint, (int)strlen(hint),
+        nk_draw_text(nk_window_get_canvas(ctx), nk_rect(eb.x + pad, eb.y + (eb.h - ctx->style.font->height) * 0.5f, eb.w - pad, ctx->style.font->height), hint, (int)strlen(hint),
                      ctx->style.font, nk_rgba(0, 0, 0, 0), P.dim);
     }
     bool done = esc, hov = false, foot = false;     /* foot: rows with a tip listed */

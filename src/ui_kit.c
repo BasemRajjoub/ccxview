@@ -63,15 +63,16 @@
 #include "sokol_nuklear.h"
 #include <math.h>
 #include "ui_int.h"
+#include "ui_tokens.h"
 #include "app_cmds.h"
 
-static float RH(void) { return U.px + 10.f * U.scale; }                /* the row height */
+static float RH(void) { return U.px + UIT_ROW_PAD * U.scale; }                /* the row height */
 /* the label column: its right edge is the same x at every nesting depth (a sub-section's tree node
    indents its rows, so the column gets that much narrower); depth 1 is a section's own rows */
 static float LW(struct nk_context* ctx) {
     int d = ctx->current && ctx->current->layout ? ctx->current->layout->row.tree_depth : 0;
-    float w = 88.f * U.scale - (d > 1 ? (d - 1) * ctx->style.tab.indent : 0);
-    return CV_MAX(w, 40.f * U.scale);
+    float w = UIT_LABEL_W * U.scale - (d > 1 ? (d - 1) * ctx->style.tab.indent : 0);
+    return CV_MAX(w, UIT_LABEL_MIN_W * U.scale);
 }
 
 static float trail;                       /* px (x scale) of a static cell that closes the next row (uik_trail) */
@@ -274,7 +275,7 @@ bool uik_float(struct nk_context* ctx, const char* label, float* v, float lo, fl
         tipn(ctx, help);
         return used(uim_slider(ctx, v, label, v, lo, hi, step, NULL), v);
     }
-    uik_label_row(ctx, label, help, 44);
+    uik_label_row(ctx, label, help, UIT_VALUE_W);
     tipn(ctx, help);
     bool ch = used(ui_slider_float(ctx, lo, v, hi, step), v);
     char b[24];
@@ -292,7 +293,7 @@ bool uik_slider_i(struct nk_context* ctx, const char* label, int* v, int lo, int
         *v = (int)lroundf(f);
         return used(ch, v);
     }
-    uik_label_row(ctx, label, help, 44);
+    uik_label_row(ctx, label, help, UIT_VALUE_W);
     tipn(ctx, help);
     bool ch = used(ui_slider_int(ctx, lo, v, hi, 1), v);
     char b[24];

@@ -144,7 +144,7 @@ bool uii_search_panel(struct nk_context* ctx, float s, float row) {
         const char* hint = G.ui_palette ? "Search" : "Search  (Ctrl+K)";
         const struct nk_user_font* f = ctx->style.font;
         float pad = ctx->style.edit.padding.x + ctx->style.edit.border + 2 * s;
-        nk_draw_text(nk_window_get_canvas(ctx), nk_rect(b.x + pad, b.y, b.w - pad, b.h), hint, (int)strlen(hint), f, nk_rgba(0, 0, 0, 0), P.dim);
+        nk_draw_text(nk_window_get_canvas(ctx), nk_rect(b.x + pad, b.y + (b.h - f->height) * 0.5f, b.w - pad, f->height), hint, (int)strlen(hint), f, nk_rgba(0, 0, 0, 0), P.dim);
     }
     uii_scene_tabs(ctx, row);
     if (!qlen && !recent_open) return false;

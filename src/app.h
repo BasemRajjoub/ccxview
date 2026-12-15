@@ -568,6 +568,7 @@ typedef struct {
     bool      ui_glass;              /* glass panels: the view drawn behind the panels too */
     float     ui_glass_alpha;        /* their backgrounds' opacity, 0.2..1 */
     float     ui_glass_boxes, ui_glass_buttons, ui_glass_headers;   /* their widgets' opacity: fields, buttons, headers */
+    bool      tidy_ui;               /* icon arrows, the top bar's cells on one grid */
     bool      ui_float;              /* with glass: the panes as floating cards, a gap round each (ui_glass.c) */
     bool      ui_palette;            /* Ctrl+K: the command palette in the middle (ui_palette.c); off: the panel's search box */
     bool      ui_rail;               /* the left panel's tabs as an icon rail at the window's edge (ui_rail.c); off: a text strip */

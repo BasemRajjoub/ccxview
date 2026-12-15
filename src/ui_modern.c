@@ -14,6 +14,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include "ui_int.h"
+#include "ui_tokens.h"
 
 unsigned ui_mouse_mods;
 
@@ -88,7 +89,7 @@ nk_bool uim_checkbox_label(struct nk_context* ctx, const char* label, nk_bool* v
 bool uim_seg_fits(struct nk_context* ctx, const char* const* items, int n) {
     if (!uim_on(ctx) || n < 2 || n > 4) return false;
     float w = nk_widget_bounds(ctx).w, need = 0;
-    for (int i = 0; i < n; i++) need = CV_MAX(need, text_w(ctx, items[i]) + 12 * U.scale);
+    for (int i = 0; i < n; i++) need = CV_MAX(need, text_w(ctx, items[i]) + 2 * UIT_PAD * U.scale);
     return w > 0 && need * n <= w;
 }
 bool uim_segments(struct nk_context* ctx, const char* const* items, int n, int* cur) { return uim_segments_t(ctx, items, n, cur, NULL); }
@@ -109,10 +110,10 @@ bool uim_segments_t(struct nk_context* ctx, const char* const* items, int n, int
         struct nk_rect c = nk_rect(roundf(r.x + i * sw), r.y, roundf(r.x + (i + 1) * sw) - roundf(r.x + i * sw), r.h);
         bool sel = i == *cur, over = in && nk_input_is_mouse_hovering_rect(in, c);
         if (tips && tips[i]) { uii_test_mark_at(ctx, tips[i], c); if (over) tip_show(ctx, tips[i]); }
-        if (sel) nk_fill_rect(cb, shrink(c, 2 * s), rd - s, with_a(acc, dis ? 110 : CV_MAX(bg.a, 220)));
-        else if (over) nk_fill_rect(cb, shrink(c, 2 * s), rd - s, with_a(mix(bg, P.text, 0.1f), CV_MAX(bg.a, 160)));
+        if (sel) nk_fill_rect(cb, shrink(c, UIT_PAD_XS * s), rd, with_a(acc, dis ? 110 : CV_MAX(bg.a, 220)));
+        else if (over) nk_fill_rect(cb, shrink(c, UIT_PAD_XS * s), rd, with_a(mix(bg, P.text, 0.1f), CV_MAX(bg.a, 160)));
         else if (i > 0 && i - 1 != *cur)        /* a hairline between two plain ones */
-            nk_stroke_line(cb, c.x, c.y + 6 * s, c.x, c.y + c.h - 6 * s, 1.f, with_a(mix(bg, P.dim, 0.5f), 200));
+            nk_stroke_line(cb, c.x, c.y + UIT_PAD * s, c.x, c.y + c.h - UIT_PAD * s, 1.f, with_a(mix(bg, P.dim, 0.5f), 200));
         struct nk_color tc = sel ? ink_on(acc) : P.text;
         text_at(cb, st->font, c.x + 3 * s, c.y, c.w - 6 * s, c.h, items[i], with_a(tc, dis ? 120 : 255), 0);
         if (in && nk_input_mouse_clicked(in, NK_BUTTON_LEFT, c)) *cur = i;
@@ -149,7 +150,7 @@ bool uim_slider(struct nk_context* ctx, const void* id, const char* label, float
     if (!ws) return false;
     const struct nk_input* in = input_of(ctx, ws);
     bool dis = ws == NK_WIDGET_DISABLED;
-    float pad = 6 * s, x0 = r.x + pad, w = r.w - 2 * pad;
+    float pad = UIT_PAD * s, x0 = r.x + pad, w = r.w - 2 * pad;
     if (in && hi > lo && w > 0 && nk_input_has_mouse_click_down_in_rect(in, NK_BUTTON_LEFT, r, nk_true)) {
         if (!shown && in->mouse.buttons[NK_BUTTON_LEFT].clicked && (ui_mouse_mods & (SAPP_MODIFIER_CTRL | SAPP_MODIFIER_SUPER))) {
             snprintf(ed_buf, sizeof ed_buf, "%g", *v);
@@ -163,7 +164,7 @@ bool uim_slider(struct nk_context* ctx, const void* id, const char* label, float
     bool over = in && nk_input_is_mouse_hovering_rect(in, r);
     struct nk_command_buffer* cb = nk_window_get_canvas(ctx);
     struct nk_color bg = fill_of(over ? &st->property.hover : &st->property.normal), acc = fill_of(&st->checkbox.cursor_normal);
-    float rd = CV_MIN(r.h * 0.5f, 7 * s), t = hi > lo ? CV_MIN(CV_MAX((*v - lo) / (hi - lo), 0.f), 1.f) : 0;
+    float rd = G.tidy_ui ? UIT_RADIUS * s : CV_MIN(r.h * 0.5f, 7 * s), t = hi > lo ? CV_MIN(CV_MAX((*v - lo) / (hi - lo), 0.f), 1.f) : 0;
     nk_fill_rect(cb, r, rd, bg);
     float fx = x0 + t * w;                    /* the filled part, the accent's tint; a bar at the value */
     struct nk_color fc = with_a(mix(bg, acc, 0.32f), dis ? bg.a / 2 : CV_MAX(bg.a, 150));
@@ -174,12 +175,12 @@ bool uim_slider(struct nk_context* ctx, const void* id, const char* label, float
     if (!shown) { snprintf(b, sizeof b, fabsf(*v) >= 100 ? "%.0f" : "%.3g", *v); shown = b; }
     struct nk_color tc = with_a(P.text, dis ? 120 : 255);
     float vw = text_w(ctx, shown);
-    text_at(cb, st->font, r.x + 10 * s, r.y, r.w - vw - 26 * s, r.h, label, tc, -1);
-    text_at(cb, st->font, r.x + 10 * s, r.y, r.w - 20 * s, r.h, shown, tc, 1);
+    text_at(cb, st->font, r.x + UIT_PAD_L * s, r.y, r.w - vw - (2 * UIT_PAD_L + UIT_PAD) * s, r.h, label, tc, -1);
+    text_at(cb, st->font, r.x + UIT_PAD_L * s, r.y, r.w - 2 * UIT_PAD_L * s, r.h, shown, tc, 1);
     return *v != old;
 }
 
-/* ---- chips: rounded toggles, the ones on filled; one in the next cell, or a wrapping row of them */
+/* ---- chips: toggles (pills; Tidy controls: shaped as buttons, the state by colour only), the ones on filled; one in the next cell, or a wrapping row of them */
 bool uim_chip(struct nk_context* ctx, const char* label, nk_bool* v) {
     const struct nk_style* st = &ctx->style;
     struct nk_rect r;
@@ -189,12 +190,14 @@ bool uim_chip(struct nk_context* ctx, const char* label, nk_bool* v) {
     float s = U.scale;
     struct nk_color bg = fill_of(&st->combo.normal), acc = fill_of(&st->checkbox.cursor_normal);
     struct nk_command_buffer* cb = nk_window_get_canvas(ctx);
-    struct nk_rect c = nk_rect(r.x, r.y + 2 * s, r.w, r.h - 4 * s);
+    bool tidy = G.tidy_ui;
+    struct nk_rect c = tidy ? r : nk_rect(r.x, r.y + UIT_PAD_XS * s, r.w, r.h - 2 * UIT_PAD_XS * s);
+    float rd = tidy ? UIT_RADIUS * s : c.h * 0.5f;
     bool on = *v, over = in && nk_input_is_mouse_hovering_rect(in, r);
     struct nk_color f = on ? with_a(acc, CV_MAX(bg.a, 220)) : over ? with_a(mix(bg, P.text, 0.1f), CV_MAX(bg.a, 140)) : bg;
-    nk_fill_rect(cb, c, c.h * 0.5f, f);
-    if (!on) nk_stroke_rect(cb, c, c.h * 0.5f, 1.f, with_a(mix(bg, P.dim, 0.6f), 220));
-    text_at(cb, st->font, c.x + 4 * s, c.y, c.w - 8 * s, c.h, label, on ? ink_on(acc) : P.text, 0);
+    nk_fill_rect(cb, c, rd, f);
+    if (!on && !tidy) nk_stroke_rect(cb, c, rd, 1.f, with_a(mix(bg, P.dim, 0.6f), 220));
+    text_at(cb, st->font, c.x + UIT_PAD_S * s, c.y, c.w - 2 * UIT_PAD_S * s, c.h, label, on ? ink_on(acc) : P.text, 0);
     if (in && nk_input_mouse_clicked(in, NK_BUTTON_LEFT, r)) { *v = !*v; return true; }
     return false;
 }
@@ -205,13 +208,13 @@ bool uim_chips(struct nk_context* ctx, float row, int n, const char* const* labe
         int k = 0;
         float used = 0;
         while (i + k < n) {
-            float cw = text_w(ctx, labels[i + k]) + 24 * s;
+            float cw = text_w(ctx, labels[i + k]) + UIT_CHIP_PAD * s;
             if (k && used + gap + cw > avail) break;
             used += (k ? gap : 0) + cw; k++;
         }
         nk_layout_row_begin(ctx, NK_STATIC, row, k);
         for (int j = 0; j < k; j++, i++) {
-            nk_layout_row_push(ctx, CV_MIN(text_w(ctx, labels[i]) + 24 * s, avail));
+            nk_layout_row_push(ctx, CV_MIN(text_w(ctx, labels[i]) + UIT_CHIP_PAD * s, avail));
             if (tips && tips[i]) tip(ctx, tips[i]);
             ch |= uim_chip(ctx, labels[i], v[i]);
         }

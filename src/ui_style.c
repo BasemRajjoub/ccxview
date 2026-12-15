@@ -13,10 +13,12 @@
 #include <math.h>
 #include "ui_int.h"
 #include "icons.h"
+#include "ui_tokens.h"
 
 /* the embedded fonts (font_data.c, from scripts/embed-fonts.py): Inter for text,
    the math symbols Inter lacks from Noto Sans Math, and the Lucide icons */
 extern const unsigned char cv_font_text[], cv_font_math[], cv_font_icons[];
+extern const char* nk_ccx_symbol_icon[];   /* vendor/nuklear.h */
 extern const unsigned cv_font_text_size, cv_font_math_size, cv_font_icons_size;
 
 /* ---- scale + font -------------------------------------------------------------- */
@@ -190,14 +192,15 @@ static void restyle(struct nk_context* ctx, float s) {
     SV(st->scrollh.padding); SV(st->scrollv.padding);
 
     {   /* rounded controls, square windows */
-        st->button.rounding = 4 * s; st->contextual_button.rounding = 3 * s; st->menu_button.rounding = 3 * s;
-        st->combo.rounding = 4 * s; st->combo.button.rounding = 3 * s;
-        st->property.rounding = 4 * s; st->property.edit.rounding = 3 * s;
-        st->edit.rounding = 4 * s; st->selectable.rounding = 3 * s;
-        st->slider.rounding = 3 * s; st->progress.rounding = 3 * s; st->progress.cursor_rounding = 3 * s;
-        st->scrollv.rounding = st->scrollh.rounding = 4 * s;
-        st->scrollv.rounding_cursor = st->scrollh.rounding_cursor = 4 * s;
-        st->tab.rounding = 4 * s; st->window.rounding = 0;
+        const float r = UIT_RADIUS * s;
+        st->button.rounding = st->contextual_button.rounding = st->menu_button.rounding = r;
+        st->combo.rounding = st->combo.button.rounding = r;
+        st->property.rounding = st->property.edit.rounding = r;
+        st->edit.rounding = st->selectable.rounding = r;
+        st->slider.rounding = st->progress.rounding = st->progress.cursor_rounding = r;
+        st->scrollv.rounding = st->scrollh.rounding = r;
+        st->scrollv.rounding_cursor = st->scrollh.rounding_cursor = r;
+        st->tab.rounding = r; st->window.rounding = 0;
         st->window.popup_border = 1; st->checkbox.border = 0;
     }
     if (themes[U.theme].nk < 0) {
@@ -242,6 +245,15 @@ static void restyle(struct nk_context* ctx, float s) {
 
 void apply_scale(struct nk_context* ctx) {
     float s = desktop_scale() * U.zoom;
+    {   /* Tidy controls: Nuklear's triangles and +/- as Lucide icons (vendor patch); the pixel font has none */
+        bool on = G.tidy_ui && !U.pixel_font;
+        nk_ccx_symbol_icon[NK_SYMBOL_TRIANGLE_DOWN] = on ? IC_CHEVRON_DOWN : NULL;
+        nk_ccx_symbol_icon[NK_SYMBOL_TRIANGLE_UP] = on ? IC_CHEVRON_UP : NULL;
+        nk_ccx_symbol_icon[NK_SYMBOL_TRIANGLE_LEFT] = on ? IC_CHEVRON_LEFT : NULL;
+        nk_ccx_symbol_icon[NK_SYMBOL_TRIANGLE_RIGHT] = on ? IC_CHEVRON_RIGHT : NULL;
+        nk_ccx_symbol_icon[NK_SYMBOL_PLUS] = on ? IC_PLUS : NULL;
+        nk_ccx_symbol_icon[NK_SYMBOL_MINUS] = on ? IC_MINUS : NULL;
+    }
     float px = roundf((U.pixel_font ? 13.f : U.font_size) * s);   /* ProggyClean is drawn for 13 */
     if (fabsf(s - U.scale) < 0.01f && px == U.px && U.pixel_font == U.baked_pixel && U.atlas_live) {
         if (U.restyle) { U.restyle = false; restyle(ctx, s); }

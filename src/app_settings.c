@@ -106,7 +106,7 @@ static const setting S[] = {
     B(idle_redraw), B(edit_blink), I(max_fps, 0, 1000), I(panel_tab, 0, CV_PTAB_N - 1),
     SEC("Glass panels: the 3D view behind the panels too, their opacity 0.2..1, their fields', buttons' and"),
     SEC("headers' opacity; floating: the panes as cards with a gap round them"),
-    B(ui_glass), F(ui_glass_alpha, 0.2f, 1), F(ui_glass_boxes, 0.2f, 1), F(ui_glass_buttons, 0.2f, 1),
+    B(ui_glass), B(tidy_ui), F(ui_glass_alpha, 0.2f, 1), F(ui_glass_boxes, 0.2f, 1), F(ui_glass_buttons, 0.2f, 1),
     F(ui_glass_headers, 0.2f, 1), B(ui_float),
     SEC("Command palette: Ctrl+K opens it in the middle of the window (0: Ctrl+K goes to the panel's search box)"),
     B(ui_palette),
