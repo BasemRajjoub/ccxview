@@ -20,7 +20,8 @@ $RUN run --rm -v "$PWD:/src:ro" -v "$PWD/dist:/out" "$IMG" bash -euo pipefail -c
     # culprit (the function; LTO leaves no line numbers here)
     for f in samples/*/*.frd samples/*/*.inp; do ./build/bench --quiet "$f"; done
     ! ./build/bin/ccxview --crash-test
-    scripts/symbolize.sh ccxview-crash.txt build/bin/ccxview | tee /dev/stderr | grep -q "crash_test_b at "
+    scripts/symbolize.sh ccxview-crash.txt build/bin/ccxview | tee crash.txt
+    grep -q "crash_test_b at " crash.txt
 
     scripts/pack-binaries.sh
     cp dist/*.tar.gz /out/'
