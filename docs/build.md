@@ -55,8 +55,14 @@ the same version.
 - `make uitest` (`scripts/ui-test.sh`): the real program driven by mouse events
   through its own event handler; checks that lists open, panels answer after
   every window is opened and closed, the wheel and drags do what they should.
-  A failed case saves a picture to `build/ui-test/`. Not run by the release
+  The cases run side by side in several programs (`UI_TEST_JOBS`), each on its own
+  Xvfb, about a minute in all; only failures are printed, with the picture saved of
+  each. `UI_TEST_ONLY="part of a name"` runs some of them. The render view's shadows
+  are off unless a case or `UI_TEST_RENDER=1` turns them on. Not run by the release
   workflow: run it locally before raising `VERSION`.
+- `ccxview model.frd --describe` prints what the window shows as text (field, how the
+  colours spread, deformation, where the model lies in the view, messages), with a
+  `note:` for what looks wrong: a change can be checked without opening a picture.
 - `make fuzz`: byte-flips every sample file through every reader.
 
 ## Timing
