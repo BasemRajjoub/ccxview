@@ -80,7 +80,9 @@ void panel_timebar(struct nk_context* ctx, float s, float row, float width) {
         snprintf(wide, sizeof wide, "%d/%d  step %d inc %d  t=-8.88888e-08", G.frd.n_steps, G.frd.n_steps, ls->step, ls->inc);
     } else snprintf(wide, sizeof wide, "%s", info);
     float info_w = CV_MIN(f0->width(f0->userdata, f0->height, wide, (int)strlen(wide)) + 12 * s, 260 * s);
-    float fixed = (32 + 32 + 32 + 32 + 32 + 48 + 96) * s + info_w + 11 * ctx->style.window.spacing.x;
+    const char* rate = app_interp_on() ? "s/inc  00.00" : "fps  00.00";   /* the speed box fits its name and value */
+    float rate_w = CV_MAX(96 * s, f0->width(f0->userdata, f0->height, rate, (int)strlen(rate)) + 58 * s);
+    float fixed = (32 + 32 + 32 + 32 + 32 + 48) * s + rate_w + info_w + 11 * ctx->style.window.spacing.x;
     nk_layout_row_begin(ctx, NK_STATIC, row, 9);
     nk_layout_row_push(ctx, 32 * s);
     tip(ctx, "First increment (Home)");
@@ -155,7 +157,7 @@ void panel_timebar(struct nk_context* ctx, float s, float row, float width) {
                                    mix(P.dim, P.plot_bg, 0.6f));
         }
     }
-    nk_layout_row_push(ctx, 96 * s);
+    nk_layout_row_push(ctx, rate_w);
     if (app_interp_on()) {
         tip(ctx, "Seconds per increment while playing (smooth steps)");
         nk_property_float(ctx, "#s/inc", 0.1f, &G.interp_sec, 10.f, 0.1f, 0.05f);

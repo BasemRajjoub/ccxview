@@ -10735,7 +10735,7 @@ nk_draw_list_path_rect_to(struct nk_draw_list *list, struct nk_vec2 a,
         nk_draw_list_path_line_to(list, nk_vec2(a.x,b.y));
     } else {
         /* ccxview: segments by radius; the 12-point circle table made corners visibly polygonal */
-        unsigned int seg = (unsigned int)NK_CLAMP(4.0f, r + 3.0f, 24.0f);
+        unsigned int seg = (unsigned int)NK_CLAMP(3.0f, r * 0.6f + 1.0f, 10.0f);   /* few on small radii: 16-bit indices cap a frame at 65536 vertices */
         float q = NK_PI * 0.5f;
         nk_draw_list_path_arc_to(list, nk_vec2(a.x + r, a.y + r), r, 2*q, 3*q, seg);
         nk_draw_list_path_arc_to(list, nk_vec2(b.x - r, a.y + r), r, 3*q, 4*q, seg);

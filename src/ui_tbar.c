@@ -14,7 +14,22 @@
 #include "icons.h"
 
 enum { MAXT = 96, IDLEN = 48 };
-typedef struct { char id[IDLEN]; const tb_custom* cu; const cv_cmd* cmd; float w; int nw; } tok;   /* "-" and "|": neither */
+typedef struct { char id[IDLEN]; const tb_custom* cu; const cv_cmd* cmd; float w, grow; int nw; } tok;   /* "-" and "|": neither */
+
+extern float uii_tb_grow;                                  /* ui_tbar_items.c: px added to the stretching cell */
+
+static float gap_w(float s) { return (G.tidy_ui ? 16 : 24) * s; }
+
+/* tidy: the cell (a multi-widget item: its total; a leading divider apart) up to a standard width */
+static void snap(tok* k, float s, float sp) {
+    static const float std[] = { 48, 64, 80, 96, 128, 160, 192 };
+    if (!G.tidy_ui || k->w <= 0 || !strncmp(k->id, "tb:pane", 7) || (!strcmp(k->id, "tb:lock") && !G.range_lock)) return;
+    bool lead = !strcmp(k->id, "tb:lock") || !strcmp(k->id, "tb:field");
+    float u = (lead ? k->w - gap_w(s) : k->w + (k->nw - 1) * sp) / s, to = ceilf(u / 64) * 64;
+    for (int i = (int)(sizeof std / sizeof *std) - 1; i >= 0; i--) if (u <= std[i] + 0.01f) to = std[i];
+    k->grow = CV_MAX(to - u, 0) * s;
+    k->w += k->grow;
+}
 
 static int split(const char* list, char t[][IDLEN], int max) {
     int n = 0;
@@ -54,11 +69,12 @@ static int parse(struct nk_context* ctx, float s, tok* out, int max) {
         tok* k = &out[m];
         memset(k, 0, sizeof *k);
         snprintf(k->id, sizeof k->id, "%s", t[i]);
-        if (is_sep(t[i])) { k->w = 24 * s; k->nw = 1; m++; continue; }
+        if (is_sep(t[i])) { k->w = gap_w(s); k->nw = 1; m++; continue; }
         if (is_brk(t[i])) { m++; continue; }
         if ((k->cu = uii_tb_find(t[i], strlen(t[i])))) {
             k->w = (k->cu->wfn ? k->cu->wfn() : k->cu->w) * s;
             k->nw = k->cu->nw;
+            snap(k, s, ctx->style.window.spacing.x);
             m++;
             continue;
         }
@@ -74,6 +90,7 @@ static int parse(struct nk_context* ctx, float s, tok* out, int max) {
         case CV_CMD_INT: case CV_CMD_FLOAT: k->w = CV_MAX(tw + 80 * s, 130 * s); break;
         default: k->w = tw + 26 * s; break;
         }
+        snap(k, s, ctx->style.window.spacing.x);
         m++;
     }
     return m;
@@ -94,7 +111,7 @@ static void draw_cmd(struct nk_context* ctx, float s, float row, const cv_cmd* c
     case CV_CMD_BOOL: {
         nk_bool v = cv_cmd_geti(c) != 0;
         tip(ctx, c->help);
-        if (nk_checkbox_label(ctx, c->label, &v)) { cv_cmd_seti(c, v); cv_cmd_used(c->id); }
+        if (G.tidy_ui ? uim_chip(ctx, c->label, &v) : nk_checkbox_label(ctx, c->label, &v)) { cv_cmd_seti(c, v); cv_cmd_used(c->id); }
         break; }
     case CV_CMD_ENUM: {
         int v = cv_cmd_geti(c);
@@ -121,9 +138,9 @@ static void draw_cmd(struct nk_context* ctx, float s, float row, const cv_cmd* c
 }
 
 static void draw_tok(struct nk_context* ctx, float s, float row, const tok* k) {
-    if (k->cu) k->cu->draw(ctx, s, row);
+    if (k->cu) { uii_tb_grow = k->grow; k->cu->draw(ctx, s, row); uii_tb_grow = 0; }
     else if (k->cmd) draw_cmd(ctx, s, row, k->cmd, k->w);
-    else if (is_sep(k->id)) { nk_layout_row_push(ctx, 24 * s); uii_vsep(ctx); }
+    else if (is_sep(k->id)) { nk_layout_row_push(ctx, gap_w(s)); uii_vsep(ctx); }
 }
 
 /* ---- the right-click menu ---------------------------------------------------------------- */
