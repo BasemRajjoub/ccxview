@@ -1,0 +1,169 @@
+{
+  "name": "ccxview",
+  "displayName": "ccxview",
+  "description": "View CalculiX results and models in VS Code, and let AI agents look at them and drive the view.",
+  "version": "0.2.0",
+  "publisher": "basemrajjoub",
+  "license": "SEE LICENSE IN ../LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BasemRajjoub/ccxview.git"
+  },
+  "engines": {
+    "vscode": "^1.101.0"
+  },
+  "categories": [
+    "Visualization"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "ccxview.viewer",
+        "displayName": "ccxview",
+        "priority": "default",
+        "selector": [
+          {
+            "filenamePattern": "*.frd"
+          }
+        ]
+      },
+      {
+        "viewType": "ccxview.viewerOption",
+        "displayName": "ccxview",
+        "priority": "option",
+        "selector": [
+          {
+            "filenamePattern": "*.inp"
+          },
+          {
+            "filenamePattern": "*.dat"
+          },
+          {
+            "filenamePattern": "*.fbd"
+          },
+          {
+            "filenamePattern": "*.stl"
+          }
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "command": "ccxview.open",
+        "title": "Open in ccxview",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "ccxview.openNative",
+        "title": "Open in ccxview (native window)"
+      },
+      {
+        "command": "ccxview.pick",
+        "title": "ccxview: Open a model...",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "ccxview.connectAgents",
+        "title": "ccxview: Connect AI agents",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "ccxview.refresh",
+        "title": "ccxview: Refresh models",
+        "icon": "$(refresh)"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "ccxview.open",
+          "when": "resourceExtname =~ /^\\.(frd|inp|dat|fbd|stl)$/i",
+          "group": "navigation@90"
+        },
+        {
+          "command": "ccxview.openNative",
+          "when": "resourceExtname =~ /^\\.(frd|inp|dat|fbd|stl)$/i",
+          "group": "navigation@91"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "ccxview.open",
+          "when": "resourceExtname =~ /^\\.(inp|dat|fbd)$/i && !activeCustomEditorId",
+          "group": "navigation"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "ccxview.pick",
+          "when": "view == ccxview.models",
+          "group": "navigation@0"
+        },
+        {
+          "command": "ccxview.connectAgents",
+          "when": "view == ccxview.models",
+          "group": "navigation@1"
+        },
+        {
+          "command": "ccxview.refresh",
+          "when": "view == ccxview.models",
+          "group": "navigation@2"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "ccxview.refresh",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "ccxview",
+      "properties": {
+        "ccxview.executable": {
+          "type": "string",
+          "default": "",
+          "description": "Path to a native ccxview executable, used for the native window and the agents' headless tools. Empty: the one bundled with the extension."
+        },
+        "ccxview.reloadOnChange": {
+          "type": "boolean",
+          "default": true,
+          "description": "Reload the view when the model's files change on disk (for example after a new ccx run)."
+        }
+      }
+    },
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "ccxview",
+        "label": "ccxview"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "ccxview",
+          "title": "ccxview",
+          "icon": "media/ccx.svg"
+        }
+      ]
+    },
+    "views": {
+      "ccxview": [
+        {
+          "id": "ccxview.models",
+          "name": "Models"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "ccxview.models",
+        "contents": "No CalculiX models (.frd, .inp) in this workspace.\n[Open a model...](command:ccxview.pick)\n[Connect AI agents](command:ccxview.connectAgents)"
+      }
+    ]
+  }
+}

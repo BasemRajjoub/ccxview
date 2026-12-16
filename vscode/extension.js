@@ -1,0 +1,311 @@
+// ccxview for VS Code: the Emscripten build of ccxview in a webview, plus a
+// localhost bridge through which mcp.js lets AI agents open and look at views.
+const vscode = require('vscode');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const http = require('http');
+const crypto = require('crypto');
+const { spawn } = require('child_process');
+const agents = require('./agents');
+
+const HOME = path.join(os.homedir(), '.ccxview-vscode');
+const BRIDGES = path.join(HOME, 'bridges');
+const SIBLINGS = /\.(frd|inp|dat|sta|cvg|cel|nam|ccxview|fbd)$/i;
+
+const views = new Map();        // key(fsPath) -> view
+const pendingArgs = new Map();  // key(fsPath) -> args for the view about to open
+const key = p => process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p);
+
+function executable(ctx) {
+  const set = vscode.workspace.getConfiguration('ccxview').get('executable');
+  if (set) return set;
+  return path.join(ctx.extensionPath, 'bin', process.platform === 'win32' ? 'ccxview.exe' : 'ccxview');
+}
+
+// The model, the files ccxview reads beside it, and what its deck *INCLUDEs.
+function modelFiles(file) {
+  const dir = path.dirname(file);
+  const stem = path.basename(file, path.extname(file)).toLowerCase();
+  const out = new Map([[path.basename(file), file]]);
+  for (const n of fs.readdirSync(dir)) {
+    const l = n.toLowerCase();
+    if (SIBLINGS.test(n) && (l.startsWith(stem + '.') || l.startsWith(stem + '_')))
+      out.set(n, path.join(dir, n));
+  }
+  const queue = [...out].filter(([n]) => /\.inp$/i.test(n)).map(e => e[1]);
+  while (queue.length) {
+    const deck = queue.pop();
+    if (fs.statSync(deck).size > 256 * 1024 * 1024) continue;
+    for (const m of fs.readFileSync(deck, 'latin1').matchAll(/^\*INCLUDE\s*,\s*INPUT\s*=\s*"?([^",\r\n]+)/gim)) {
+      const abs = path.resolve(dir, m[1].trim());
+      const rel = path.relative(dir, abs).split(path.sep).join('/');
+      if (rel.startsWith('..') || path.isAbsolute(rel) || out.has(rel) || !fs.existsSync(abs)) continue;
+      out.set(rel, abs);
+      queue.push(abs);
+    }
+  }
+  return out;
+}
+
+class View {
+  constructor(ctx, file, panel, args) {
+    Object.assign(this, { ctx, file, panel, args, log: [], waiters: [], shots: new Map(), ready: false });
+    panel.webview.onDidReceiveMessage(m => this.onMessage(m));
+    this.render();
+  }
+
+  render() {
+    const web = this.panel.webview;
+    const media = vscode.Uri.file(path.join(this.ctx.extensionPath, 'media'));
+    const files = modelFiles(this.file);
+    const roots = new Set([path.dirname(this.file)]);
+    const dir = path.dirname(this.file);
+    let extra = 0;
+    // a flag value that names a file (--compare run1.frd, --stl pin.stl) is mounted too
+    const argv = this.args.map(a => {
+      const abs = path.resolve(dir, a);
+      if (a.startsWith('-') || !fs.existsSync(abs) || !fs.statSync(abs).isFile()) return a;
+      const sub = 'arg' + (extra++);
+      for (const [rel, p] of modelFiles(abs)) { files.set(sub + '/' + rel, p); roots.add(path.dirname(p)); }
+      return '/ccx/' + sub + '/' + path.basename(abs);
+    });
+    web.options = {
+      enableScripts: true,
+      localResourceRoots: [media, ...[...roots].map(r => vscode.Uri.file(r))],
+    };
+    const nonce = crypto.randomBytes(16).toString('hex');
+    const config = {
+      script: web.asWebviewUri(vscode.Uri.joinPath(media, 'ccxview.js')).toString(),
+      files: [...files].map(([name, p]) => ({ name, url: web.asWebviewUri(vscode.Uri.file(p)).toString() })),
+      argv: ['/ccx/' + path.basename(this.file), ...argv],
+      nonce,
+    };
+    this.ready = false;
+    this.log = [];
+    web.html = `<!doctype html>
+<html><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}' ${web.cspSource} 'wasm-unsafe-eval'; style-src 'unsafe-inline'; connect-src ${web.cspSource} data: blob:; img-src ${web.cspSource} data: blob:; font-src ${web.cspSource} data:; worker-src blob:;">
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: #333; overflow: hidden; }
+  #canvas { display: block; width: 100vw; height: 100vh; outline: none; }
+  #status { position: fixed; left: 0; right: 0; top: 45%; text-align: center; color: #bbb;
+            font: 15px system-ui, sans-serif; pointer-events: none; white-space: pre-wrap; }
+</style>
+</head><body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="status">loading ccxview...</div>
+<script nonce="${nonce}">window.CCX = ${JSON.stringify(config).replace(/</g, '\\u003c')};</script>
+<script nonce="${nonce}" src="${web.asWebviewUri(vscode.Uri.joinPath(media, 'boot.js'))}"></script>
+</body></html>`;
+  }
+
+  onMessage(m) {
+    if (m.type === 'log') { if (this.log.length < 500) this.log.push(m.text); }
+    else if (m.type === 'ready' || m.type === 'failed') {
+      this.ready = m.type === 'ready';
+      if (m.text) this.log.push(m.text);
+      for (const w of this.waiters.splice(0)) w();
+    } else if (m.type === 'shot') {
+      const done = this.shots.get(m.id);
+      this.shots.delete(m.id);
+      if (done) done(m);
+    } else if (m.type === 'download') {
+      vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(path.join(path.dirname(this.file), path.basename(m.name))) })
+        .then(uri => uri && vscode.workspace.fs.writeFile(uri, Buffer.from(m.data, 'base64')));
+    }
+  }
+
+  waitReady(ms = 90000) {
+    if (this.ready) return Promise.resolve();
+    return new Promise(res => { this.waiters.push(res); setTimeout(res, ms); });
+  }
+
+  screenshot() {
+    const id = crypto.randomBytes(6).toString('hex');
+    return new Promise((res, rej) => {
+      const t = setTimeout(() => { this.shots.delete(id); rej(new Error('the view did not answer (is its tab visible?)')); }, 15000);
+      this.shots.set(id, m => { clearTimeout(t); m.error ? rej(new Error(m.error)) : res(m.data); });
+      this.panel.webview.postMessage({ type: 'shot', id });
+    });
+  }
+}
+
+function provider(ctx) {
+  return {
+    openCustomDocument: uri => ({ uri, dispose() {} }),
+    resolveCustomEditor(doc, panel) {
+      const file = doc.uri.fsPath, k = key(file);
+      const view = new View(ctx, file, panel, pendingArgs.get(k) || []);
+      pendingArgs.delete(k);
+      views.set(k, view);
+      let timer;
+      const watcher = vscode.workspace.createFileSystemWatcher(
+        new vscode.RelativePattern(vscode.Uri.file(path.dirname(file)), '*'));
+      const stem = path.basename(file, path.extname(file)).toLowerCase();
+      const changed = uri => {
+        if (!vscode.workspace.getConfiguration('ccxview').get('reloadOnChange')) return;
+        const n = path.basename(uri.fsPath).toLowerCase();
+        if (!n.startsWith(stem + '.') || !/\.(frd|inp|dat)$/.test(n)) return;
+        clearTimeout(timer);   // a solver writes in bursts: wait until it is quiet
+        timer = setTimeout(() => { if (fs.existsSync(file)) view.render(); }, 1500);
+      };
+      watcher.onDidChange(changed);
+      watcher.onDidCreate(changed);
+      panel.onDidDispose(() => {
+        clearTimeout(timer);
+        watcher.dispose();
+        if (views.get(k) === view) views.delete(k);
+      });
+    },
+  };
+}
+
+async function show(file, args, beside) {
+  file = path.resolve(file);
+  if (!fs.existsSync(file)) throw new Error('no such file: ' + file);
+  const k = key(file);
+  let view = views.get(k);
+  if (view) {
+    if (args) { view.args = args; view.render(); }
+    view.panel.reveal(undefined, true);
+  } else {
+    pendingArgs.set(k, args || []);
+    const type = /\.frd$/i.test(file) ? 'ccxview.viewer' : 'ccxview.viewerOption';
+    await vscode.commands.executeCommand('vscode.openWith', vscode.Uri.file(file), type,
+      { viewColumn: beside ? vscode.ViewColumn.Beside : vscode.ViewColumn.Active, preserveFocus: beside });
+    for (let i = 0; i < 100 && !(view = views.get(k)); i++) await new Promise(r => setTimeout(r, 100));
+    if (!view) throw new Error('the view did not open');
+  }
+  await view.waitReady();
+  return { file, ready: view.ready, log: view.log.slice(-40) };
+}
+
+function startBridge(ctx) {
+  const token = crypto.randomBytes(24).toString('hex');
+  const server = http.createServer((req, res) => {
+    const reply = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
+    if (req.method !== 'POST' || req.headers.authorization !== 'Bearer ' + token) return reply(403, { error: 'forbidden' });
+    let body = '';
+    req.on('data', d => { body += d; });
+    req.on('end', async () => {
+      try {
+        const p = body ? JSON.parse(body) : {};
+        if (req.url === '/show') return reply(200, await show(p.file, p.args || [], true));
+        if (req.url === '/views') return reply(200, { views: [...views.values()].map(v => ({ file: v.file, args: v.args, visible: v.panel.visible, ready: v.ready })) });
+        if (req.url === '/screenshot') {
+          const all = [...views.values()];
+          const v = p.file ? views.get(key(p.file)) : all.find(x => x.panel.active) || all.find(x => x.panel.visible);
+          if (!v) throw new Error(p.file ? 'that file has no open ccxview view' : 'no ccxview view is visible');
+          if (!v.panel.visible) { v.panel.reveal(undefined, true); await new Promise(r => setTimeout(r, 800)); }
+          return reply(200, { file: v.file, data: await v.screenshot() });
+        }
+        reply(404, { error: 'unknown route' });
+      } catch (e) { reply(500, { error: String(e.message || e) }); }
+    });
+  });
+  const info = path.join(BRIDGES, process.pid + '.json');
+  server.listen(0, '127.0.0.1', () => {
+    fs.writeFileSync(info, JSON.stringify({
+      pid: process.pid, port: server.address().port, token,
+      folders: (vscode.workspace.workspaceFolders || []).map(f => f.uri.fsPath),
+    }), { mode: 0o600 });
+  });
+  ctx.subscriptions.push({ dispose() { server.close(); fs.rmSync(info, { force: true }); } });
+}
+
+// The sidebar behind the CCX icon: the workspace's models, one click opens one.
+function sidebar(ctx) {
+  const changed = new vscode.EventEmitter();
+  let found = [];
+  const scan = async () => {
+    const all = await vscode.workspace.findFiles('**/*.{frd,inp,FRD,INP}', '**/{node_modules,.git}/**', 2000);
+    // a deck with its results beside it is one model: list the .frd
+    const frd = new Set(all.filter(u => /\.frd$/i.test(u.fsPath)).map(u => key(u.fsPath.slice(0, -4))));
+    found = all.filter(u => /\.frd$/i.test(u.fsPath) || !frd.has(key(u.fsPath.slice(0, -4))))
+      .sort((a, b) => a.fsPath.localeCompare(b.fsPath));
+    changed.fire();
+  };
+  const watcher = vscode.workspace.createFileSystemWatcher('**/*.{frd,inp}', false, true, false);
+  let timer;
+  const soon = () => { clearTimeout(timer); timer = setTimeout(scan, 500); };
+  watcher.onDidCreate(soon);
+  watcher.onDidDelete(soon);
+  scan();
+  ctx.subscriptions.push(watcher, changed, vscode.workspace.onDidChangeWorkspaceFolders(soon),
+    vscode.commands.registerCommand('ccxview.refresh', scan),
+    vscode.window.registerTreeDataProvider('ccxview.models', {
+      onDidChangeTreeData: changed.event,
+      getChildren: el => el ? [] : found,
+      getTreeItem: uri => {
+        const item = new vscode.TreeItem(uri);
+        const dir = path.dirname(vscode.workspace.asRelativePath(uri, false));
+        item.description = dir === '.' ? '' : dir;
+        item.command = { command: 'ccxview.open', title: 'Open in ccxview', arguments: [uri] };
+        return item;
+      },
+    }));
+}
+
+async function connectAgents(mcp) {
+  const spec = agents.serverSpec(mcp);
+  const copy = { label: '$(clippy) Copy configuration', detail: 'for any other MCP client' };
+  const picked = await vscode.window.showQuickPick([...agents.targets(), copy], {
+    canPickMany: true, title: 'Add the ccxview MCP server to...',
+    placeHolder: 'GitHub Copilot in VS Code already has it. Pick the other agents you use.',
+  });
+  for (const t of picked || []) {
+    if (t === copy) {
+      await vscode.env.clipboard.writeText(JSON.stringify({ mcpServers: { ccxview: spec } }, null, 2));
+      vscode.window.showInformationMessage('ccxview: MCP configuration copied.');
+      continue;
+    }
+    try {
+      const where = t.add(spec);
+      vscode.window.showInformationMessage('ccxview: added to ' + t.label + ' (' + where + '). Restart it to pick the server up.');
+    } catch (e) { vscode.window.showErrorMessage('ccxview, ' + t.label + ': ' + (e.stderr || e.message)); }
+  }
+}
+
+function activate(ctx) {
+  fs.mkdirSync(BRIDGES, { recursive: true });
+  // a path that survives extension updates, for agents configured outside VS Code
+  const mcp = path.join(HOME, 'mcp.js');
+  fs.copyFileSync(path.join(ctx.extensionPath, 'mcp.js'), mcp);
+  const writeConfig = () => fs.writeFileSync(path.join(HOME, 'config.json'), JSON.stringify({ executable: executable(ctx) }));
+  writeConfig();
+  startBridge(ctx);
+  sidebar(ctx);
+
+  const opts = { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: false };
+  const target = uri => uri || vscode.window.activeTextEditor?.document.uri;
+  ctx.subscriptions.push(
+    vscode.window.registerCustomEditorProvider('ccxview.viewer', provider(ctx), opts),
+    vscode.window.registerCustomEditorProvider('ccxview.viewerOption', provider(ctx), opts),
+    vscode.workspace.onDidChangeConfiguration(e => e.affectsConfiguration('ccxview.executable') && writeConfig()),
+    vscode.commands.registerCommand('ccxview.open', uri => {
+      uri = target(uri);
+      if (!uri) return vscode.window.showInformationMessage('ccxview: open or select a model file first.');
+      return show(uri.fsPath, null, false).catch(e => vscode.window.showErrorMessage('ccxview: ' + e.message));
+    }),
+    vscode.commands.registerCommand('ccxview.openNative', uri => {
+      uri = target(uri);
+      const child = spawn(executable(ctx), uri ? [uri.fsPath] : [], { detached: true, stdio: 'ignore' });
+      child.on('error', e => vscode.window.showErrorMessage('ccxview: ' + e.message));
+      child.unref();
+    }),
+    vscode.commands.registerCommand('ccxview.connectAgents', () => connectAgents(mcp)),
+    vscode.commands.registerCommand('ccxview.pick', async () => {
+      const uris = await vscode.window.showOpenDialog({ filters: { 'CalculiX models': ['frd', 'inp', 'dat', 'fbd', 'stl'] } });
+      if (uris?.length) vscode.commands.executeCommand('ccxview.open', uris[0]);
+    }),
+    vscode.lm.registerMcpServerDefinitionProvider('ccxview', {
+      provideMcpServerDefinitions: () => [
+        new vscode.McpStdioServerDefinition('ccxview', process.execPath, [mcp], { ELECTRON_RUN_AS_NODE: '1' }),
+      ],
+    }),
+  );
+}
+
+module.exports = { activate, deactivate() {} };
