@@ -397,9 +397,17 @@ const tools = {
       if (!frd) throw new Error('no .frd with increments');
       const n = (await scanFrd(frd)).times.length;
       if (n > 200) throw new Error(`${n} increments: ask for single steps`);
-      const lines = await Promise.all(Array.from({ length: n }, (_, i) => values(f, a, i + 1)
-        .then(res => `${res.position}: ${summary(res, { ...a, top: 0 }).slice(0, a.nodes ? undefined : 2).join(' | ')}`,
-          e => `${i + 1}: ${e.message.split('\n')[0]}`)));
+      // three at a time: each increment gets a working copy of the model
+      const lines = new Array(n);
+      let next = 0;
+      await Promise.all(Array.from({ length: Math.min(3, n) }, async () => {
+        while (next < n) {
+          const i = next++;
+          lines[i] = await values(f, a, i + 1)
+            .then(res => `${res.position}: ${summary(res, { ...a, top: 0 }).slice(0, a.nodes ? undefined : 2).join(' | ')}`,
+              e => `${i + 1}: ${e.message.split('\n')[0]}`);
+        }
+      }));
       return text([a.field || a.calc || 'default field', ...lines].join('\n'));
     },
   },
