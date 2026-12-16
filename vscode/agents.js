@@ -6,16 +6,30 @@ const { execFileSync } = require('child_process');
 
 function which(cmd) {
   try {
-    const out = execFileSync(process.platform === 'win32' ? 'where.exe' : 'which', [cmd], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
-    return out.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    const out = process.platform === 'win32'
+      ? execFileSync('where.exe', [cmd], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true })
+      : execFileSync('/bin/sh', ['-c', 'command -v "$1"', 'sh', cmd], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    return out.split(/\r?\n/).map(s => s.trim()).filter(s => s && path.isAbsolute(s));
   } catch { return []; }
 }
 
-// Node if the user has it; otherwise VS Code's own binary running as Node.
+// Node if the user has it; otherwise VS Code's own binary running as Node. On macOS
+// and Linux by full path: apps started from the Dock or a desktop menu (Claude
+// Desktop) do not get the shell's PATH, where nvm or Homebrew put node.
 function serverSpec(mcp) {
-  return which('node').length
-    ? { command: 'node', args: [mcp] }
-    : { command: process.execPath, args: [mcp], env: { ELECTRON_RUN_AS_NODE: '1' } };
+  const node = which('node')[0];
+  if (!node) return { command: process.execPath, args: [mcp], env: { ELECTRON_RUN_AS_NODE: '1' } };
+  return { command: process.platform === 'win32' ? 'node' : node, args: [mcp] };
+}
+
+// where the Claude Code installers put it, for a VS Code whose PATH lacks it
+function findClaude() {
+  const found = which('claude');
+  if (process.platform === 'win32') return found.find(p => /\.(exe|cmd)$/i.test(p)) || found[0];
+  if (found[0]) return found[0];
+  const home = os.homedir();
+  return [path.join(home, '.local', 'bin', 'claude'), path.join(home, '.claude', 'local', 'claude'),
+    '/opt/homebrew/bin/claude', '/usr/local/bin/claude'].find(p => fs.existsSync(p));
 }
 
 // the file as it was before we first touched it
@@ -58,10 +72,9 @@ function addToml(file, spec) {
 }
 
 function claudeCode(spec) {
-  const found = which('claude');
-  const bin = found.find(p => /\.(exe|cmd)$/i.test(p)) || found[0];
+  const bin = findClaude();
   if (!bin) throw new Error('the "claude" command was not found on PATH');
-  const run = args => /\.cmd$/i.test(bin)
+  const run = args => process.platform === 'win32' && /\.cmd$/i.test(bin)
     ? execFileSync('cmd.exe', ['/c', bin, ...args], { encoding: 'utf8', windowsHide: true, stdio: 'pipe' })
     : execFileSync(bin, args, { encoding: 'utf8', windowsHide: true, stdio: 'pipe' });
   try { run(['mcp', 'remove', '--scope', 'user', 'ccxview']); } catch {}

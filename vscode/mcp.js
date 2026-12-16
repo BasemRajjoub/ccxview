@@ -10,16 +10,64 @@ const path = require('path');
 const http = require('http');
 const crypto = require('crypto');
 const readline = require('readline');
-const { execFile } = require('child_process');
+const { execFile, execFileSync, spawn } = require('child_process');
 
 const HOME = path.join(os.homedir(), '.ccxview-vscode');
-const VERSION = '0.2.1';
+const VERSION = '0.3.0';
 
 function executable() {
   if (process.env.CCXVIEW_EXE) return process.env.CCXVIEW_EXE;
-  try { return JSON.parse(fs.readFileSync(path.join(HOME, 'config.json'), 'utf8')).executable; }
-  catch { return 'ccxview'; }
+  let cfg;
+  try { cfg = JSON.parse(fs.readFileSync(path.join(HOME, 'config.json'), 'utf8')); } catch { return 'ccxview'; }
+  if (cfg.executable) return cfg.executable;
+  throw new Error(`the ccxview extension has no native ccxview for ${cfg.platform || process.platform + '-' + process.arch} ` +
+    '(there are: Windows x64, Linux x64, macOS Apple Silicon). Build ccxview and set the VS Code setting ' +
+    '"ccxview.executable" (or the CCXVIEW_EXE environment variable) to it. ccxview_show works without it.');
 }
+
+// a vsix packed on Windows carries no exec bit; a vsix downloaded on macOS may be quarantined
+const prepared = new Set();
+function prepare(exe) {
+  if (prepared.has(exe) || process.platform === 'win32' || !path.isAbsolute(exe) || !fs.existsSync(exe)) return;
+  prepared.add(exe);
+  try { fs.accessSync(exe, fs.constants.X_OK); } catch { try { fs.chmodSync(exe, 0o755); } catch {} }
+  if (process.platform === 'darwin') try { execFileSync('xattr', ['-d', 'com.apple.quarantine', exe], { stdio: 'ignore' }); } catch {}
+}
+
+// Linux: ccxview draws through X11/GLX. Pictures are made on a private Xvfb (no
+// window on the user's desktop), else on $DISPLAY, else there is nothing to draw on.
+let xvfb = null;
+function display() {
+  if (process.platform !== 'linux') return Promise.resolve(undefined);
+  return xvfb ||= new Promise(res => {
+    const fallback = () => { xvfb = null; res(process.env.DISPLAY || null); };
+    let x;
+    try {
+      x = spawn('Xvfb', ['-displayfd', '3', '-screen', '0', '3840x2400x24', '-nolisten', 'tcp'],
+        { stdio: ['ignore', 'ignore', 'ignore', 'pipe'] });
+    } catch { return fallback(); }
+    let got = '', done = false;
+    const finish = d => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      x.stdio[3].destroy();
+      x.unref();
+      if (d) { xvfb = Promise.resolve(d); res(d); } else fallback();
+    };
+    const timer = setTimeout(() => { x.kill(); finish(null); }, 15000);
+    x.stdio[3].on('data', s => { got += s; if (/\n/.test(got)) finish(':' + got.trim()); });
+    x.on('error', () => finish(null));
+    x.on('exit', () => { xvfb = null; finish(null); });
+    const stop = () => { try { x.kill(); } catch {} };
+    process.on('exit', stop);
+  });
+}
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(0));
+
+const NO_DISPLAY = 'ccxview needs an X display to render on Linux, and there is none: install Xvfb ' +
+  '(Debian/Ubuntu: sudo apt install xvfb; Fedora: sudo dnf install xorg-x11-server-Xvfb; Arch: sudo pacman -S xorg-server-xvfb), ' +
+  'or run the agent inside a desktop session that has DISPLAY set. ccxview_info and ccxview_help work without one.';
 
 // a few ccxview at a time: each one loads a model and opens a GL context
 let running = 0;
@@ -31,10 +79,20 @@ async function slot(fn) {
   finally { if (queue.length) queue.shift()(); else running--; }
 }
 
-function run(args, cwd, timeout = 180000) {
+async function run(args, cwd, timeout = 180000) {
+  const exe = executable();
+  prepare(exe);
+  const env = { ...process.env };
+  if (!args.includes('--check') && !args.includes('--help')) {   // the rest opens a GL window
+    const d = await display();
+    if (d === null) throw new Error(NO_DISPLAY);
+    if (d) env.DISPLAY = d;
+  }
   return slot(() => new Promise((res, rej) => {
-    execFile(executable(), args, { cwd, timeout, maxBuffer: 32 << 20, windowsHide: true }, (err, out, errout) => {
+    execFile(exe, args, { cwd, env, timeout, maxBuffer: 32 << 20, windowsHide: true }, (err, out, errout) => {
       if (err) {
+        if (err.code === 'ENOENT') return rej(new Error(`ccxview was not found at ${exe}. Set "ccxview.executable" in VS Code or CCXVIEW_EXE.`));
+        if (err.code === 'EACCES') return rej(new Error(`${exe} is not executable: chmod +x "${exe}"`));
         if (err.killed) return rej(new Error(`ccxview did not finish within ${timeout / 1000} s`));
         return rej(new Error([out, errout].filter(s => s && s.trim()).join('\n').trim() || String(err.message)));
       }

@@ -1,4 +1,5 @@
 build.sh
 .gitignore
 *.vsix
-bin/*.ini
+**/*.ini
+**/ccxview-crash*.txt

@@ -2,15 +2,28 @@
 
 Look at CalculiX results in VS Code, and let your AI agent look at them too.
 
-Windows for now (the extension bundles `ccxview.exe`).
+One `ccxview.vsix` for Windows (x64, also Windows on Arm), Linux (x64) and macOS (Apple
+Silicon): it carries the native ccxview for each. The viewer tab runs anywhere VS Code does.
 
 ## Install
 
-1. `code --install-extension ccxview.vsix`
+1. `code --install-extension ccxview.vsix` (or in VS Code: Extensions, `...`, **Install from VSIX...**)
 2. Click **CCX** in the activity bar on the left. Your workspace's models are listed; click one.
 3. For AI agents: click the plug icon at the top of that panel (**Connect AI agents**) and tick
    the ones you use: Claude Code, Claude Desktop, Cursor, Windsurf, Gemini CLI, Codex.
    GitHub Copilot in VS Code has it without this step. Restart the agent once.
+
+**Linux:** the agents' pictures and exports are drawn on a hidden X server, so install Xvfb
+once: `sudo apt install xvfb` (Debian, Ubuntu), `sudo dnf install xorg-x11-server-Xvfb`
+(Fedora), `sudo pacman -S xorg-server-xvfb` (Arch). Without it they use your desktop's
+display, and a ccxview window flashes up for each picture; with neither (a bare server)
+they say so. The tab needs none of this.
+
+**macOS:** while an agent makes a picture or an export, a ccxview window briefly appears
+and takes the focus (the native program has no hidden mode on macOS yet).
+
+**Other systems** (Linux on Arm, Intel Macs): the tab works; for the rest build ccxview
+and set `ccxview.executable` to it.
 
 ## Ask your agent
 
@@ -37,11 +50,12 @@ Windows for now (the extension bundles `ccxview.exe`).
 
 The three tab tools (`ccxview_show`, `ccxview_view_screenshot`, `ccxview_logs`) need VS Code
 open. All the others run ccxview hidden in the background: no window opens, your focus is not
-taken, and they work with VS Code closed. `ccxview_export`, `ccxview_report` and the `save`
+taken (on macOS, see above), and they work with VS Code closed. `ccxview_export`, `ccxview_report` and the `save`
 of `ccxview_image` refuse to replace a file that already exists unless called with
 `overwrite: true`.
 
 ## Build
 
-`bash build.sh` makes `ccxview.vsix` from the latest ccxview release; `bash build.sh --install`
-also installs it.
+`bash build.sh` makes `ccxview.vsix` from the latest ccxview release (Git Bash, Linux or macOS;
+needs node, gh, unzip, tar); `bash build.sh --install` also installs it. Local builds instead of
+the release: `WEB_HTML=`, `WIN_EXE=`, `LINUX_DIR=` (ccxview with its `lib/`), `MAC_EXE=`.

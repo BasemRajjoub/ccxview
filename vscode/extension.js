@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const http = require('http');
 const crypto = require('crypto');
-const { spawn } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
 const agents = require('./agents');
 
 const HOME = path.join(os.homedir(), '.ccxview-vscode');
@@ -17,10 +17,29 @@ const views = new Map();        // key(fsPath) -> view
 const pendingArgs = new Map();  // key(fsPath) -> args for the view about to open
 const key = p => process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p);
 
+// the native builds in the package, by platform-arch (Windows on Arm runs the x64 one)
+const BUNDLED = {
+  'win32-x64': 'win32-x64/ccxview.exe', 'win32-arm64': 'win32-x64/ccxview.exe',
+  'linux-x64': 'linux-x64/ccxview', 'darwin-arm64': 'darwin-arm64/ccxview',
+};
+const PLATFORM = process.platform + '-' + process.arch;
+
+// null: no native ccxview for this machine (the tab still works, it is WebAssembly)
 function executable(ctx) {
   const set = vscode.workspace.getConfiguration('ccxview').get('executable');
   if (set) return set;
-  return path.join(ctx.extensionPath, 'bin', process.platform === 'win32' ? 'ccxview.exe' : 'ccxview');
+  return BUNDLED[PLATFORM] ? path.join(ctx.extensionPath, 'bin', BUNDLED[PLATFORM]) : null;
+}
+
+const NO_NATIVE = `ccxview has no native build for ${PLATFORM} (there are: Windows x64, Linux x64, macOS Apple Silicon). ` +
+  'The viewer tab works without it; for the native window and the agents\' pictures, build ccxview and set "ccxview.executable".';
+
+// a vsix packed on Windows carries no exec bit; a vsix downloaded on macOS may be quarantined
+function makeRunnable(exe) {
+  if (!exe || process.platform === 'win32' || !fs.existsSync(exe)) return;
+  try { fs.accessSync(exe, fs.constants.X_OK); } catch { try { fs.chmodSync(exe, 0o755); } catch {} }
+  if (process.platform === 'darwin')
+    try { execFileSync('xattr', ['-d', 'com.apple.quarantine', exe], { stdio: 'ignore' }); } catch {}
 }
 
 // The model, the files ccxview reads beside it, and what its deck *INCLUDEs.
@@ -274,7 +293,11 @@ function activate(ctx) {
   // a path that survives extension updates, for agents configured outside VS Code
   const mcp = path.join(HOME, 'mcp.js');
   fs.copyFileSync(path.join(ctx.extensionPath, 'mcp.js'), mcp);
-  const writeConfig = () => fs.writeFileSync(path.join(HOME, 'config.json'), JSON.stringify({ executable: executable(ctx) }));
+  const writeConfig = () => {
+    const exe = executable(ctx);
+    makeRunnable(exe);
+    fs.writeFileSync(path.join(HOME, 'config.json'), JSON.stringify({ executable: exe, platform: PLATFORM }));
+  };
   writeConfig();
   startBridge(ctx);
   sidebar(ctx);
@@ -292,7 +315,10 @@ function activate(ctx) {
     }),
     vscode.commands.registerCommand('ccxview.openNative', uri => {
       uri = target(uri);
-      const child = spawn(executable(ctx), uri ? [uri.fsPath] : [], { detached: true, stdio: 'ignore' });
+      const exe = executable(ctx);
+      if (!exe) return vscode.window.showErrorMessage(NO_NATIVE);
+      makeRunnable(exe);
+      const child = spawn(exe, uri ? [uri.fsPath] : [], { detached: true, stdio: 'ignore' });
       child.on('error', e => vscode.window.showErrorMessage('ccxview: ' + e.message));
       child.unref();
     }),

@@ -2,7 +2,7 @@
   "name": "ccxview",
   "displayName": "ccxview",
   "description": "View CalculiX results and models in VS Code, and let AI agents look at them and drive the view.",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "publisher": "basemrajjoub",
   "license": "SEE LICENSE IN ../LICENSE",
   "repository": {
@@ -127,7 +127,7 @@
         "ccxview.executable": {
           "type": "string",
           "default": "",
-          "description": "Path to a native ccxview executable, used for the native window and the agents' headless tools. Empty: the one bundled with the extension."
+          "description": "Path to a native ccxview executable, used for the native window and the agents' headless tools. Empty: the one bundled with the extension (Windows x64, Linux x64, macOS Apple Silicon)."
         },
         "ccxview.reloadOnChange": {
           "type": "boolean",
