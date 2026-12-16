@@ -13,7 +13,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-get() { gh release download -R BasemRajjoub/ccxview -D "$tmp" -p "$1"; }
+get() { gh release download ${TAG:+"$TAG"} -R BasemRajjoub/ccxview -D "$tmp" -p "$1"; }   # TAG unset: the latest
 
 web="${WEB_HTML:-}"
 win="${WIN_EXE:-${EXE:-}}"

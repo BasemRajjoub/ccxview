@@ -6,6 +6,7 @@
 #         |-- windows --+-- publish    the draft becomes public with what these delivered
 #         |-- web ------'-- pages      GitHub Pages, from the web job alone
 #         `-- macos                    adds its archive whenever it is done
+#   publish + macos -- vsix            the VS Code extension, from the four archives above
 #   sanitizers                         unit tests beside the builds; hold up nothing
 #
 # Each build adds its own archive, so one that fails stops no other. "Re-run failed jobs"
@@ -160,6 +161,24 @@ jobs:
       contents: write
     steps:
       - run: gh release edit "${{ needs.plan.outputs.tag }}" --draft=false --latest -R "$GITHUB_REPOSITORY"
+
+  # needs all four archives: macos too, which publish does not wait for
+  vsix:
+    needs: [plan, linux, windows, web, macos, publish]
+    if: >-
+      !cancelled() && github.event_name == 'push' &&
+      needs.linux.result == 'success' && needs.windows.result == 'success' &&
+      needs.web.result == 'success' && needs.macos.result == 'success' && needs.publish.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash vscode/build.sh
+      - run: gh release upload "$TAG" vscode/ccxview.vsix --clobber
 
   # in its own job: deploy-pages lists the run's artifacts, and an upload from the same job
   # may not be listed yet
