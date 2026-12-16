@@ -2,7 +2,7 @@
   "name": "ccxview",
   "displayName": "ccxview",
   "description": "View CalculiX results and models in VS Code, and let AI agents look at them and drive the view.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publisher": "basemrajjoub",
   "license": "SEE LICENSE IN ../LICENSE",
   "repository": {
