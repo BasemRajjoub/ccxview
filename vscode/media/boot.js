@@ -7,6 +7,11 @@
   const status = document.getElementById('status');
   const log = t => vscode.postMessage({ type: 'log', text: String(t) });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
+  window.addEventListener('error', e => log('js error: ' + e.message + ' (' + e.filename + ':' + e.lineno + ')'));
+  window.addEventListener('unhandledrejection', e => log('unhandled rejection: ' + (e.reason?.stack || e.reason)));
+  canvas.addEventListener('webglcontextlost', () => log('webgl context lost'));
+  const warn = console.warn.bind(console);
+  console.warn = (...a) => { warn(...a); log('warn: ' + a.join(' ')); };
 
   // keep the last frame readable, for screenshots
   const getContext = HTMLCanvasElement.prototype.getContext;

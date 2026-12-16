@@ -12,7 +12,7 @@ const readline = require('readline');
 const { execFile } = require('child_process');
 
 const HOME = path.join(os.homedir(), '.ccxview-vscode');
-const VERSION = '0.2.0';
+const VERSION = '0.2.1';
 
 function executable() {
   if (process.env.CCXVIEW_EXE) return process.env.CCXVIEW_EXE;
@@ -50,13 +50,48 @@ function model(file) {
 }
 
 // The program prints the description once per described frame: keep the last.
-const lastDescribe = out => out.slice(Math.max(0, out.lastIndexOf('\nmodel: ') + 1)).trim();
+const lastDescribe = out => out.slice(Math.max(0, out.lastIndexOf('\nmodel: ') + 1)).replace(/\r/g, '').trim();
 
-function checkField(spec, described) {
-  if (!spec) return;
-  const shown = /^field: (.*)$/m.exec(described);
-  if (!shown || !shown[1].toLowerCase().startsWith(spec.split(':')[0].toLowerCase()))
-    throw new Error(`field "${spec}" is not available at this step (ccxview shows: ${shown ? shown[1] : 'none'}). ccxview_info lists the fields.`);
+// ccxview exits 0 and shows something else when it cannot do what was asked: what
+// it says in --describe is what tells a wrong answer from a right one.
+function checkRun(a, described) {
+  const msgs = (/^messages: \d+\n([\s\S]*)/m.exec(described)?.[1] || '').split('\n').map(l => l.trim()).filter(Boolean);
+  if (/^model: .*, 0 nodes, 0 elements, 0 surface triangles/m.test(described))
+    throw new Error(['the model did not load: 0 nodes, 0 elements', ...msgs].join('\n'));
+  const refused = msgs.filter(m => m.startsWith('--'));
+  if (refused.length) throw new Error(refused.join('\n') + '\nccxview_info lists the fields and their components.');
+  if (a.step != null && String(a.step) !== 'all') {
+    const at = /^position: (\d+) of (\d+)/m.exec(described), n = +a.step;
+    if (!at) throw new Error(`increment ${a.step} was asked for, but the model has no results`);
+    if (n === 0 || (n > 0 && n !== +at[1])) throw new Error(`there is no increment ${a.step}: the model has ${at[2]} (1..${at[2]})`);
+  }
+  if (a.field && !a.calc) {
+    const shown = /^field: (.*)$/m.exec(described);
+    if (!shown || !shown[1].toLowerCase().startsWith(a.field.split(':')[0].toLowerCase()))
+      throw new Error(`field "${a.field}" is not available at this step (ccxview shows: ${shown ? shown[1] : 'none'}). ccxview_info lists the fields.`);
+  }
+}
+
+// what ccxview would ignore without a word
+function checkArgs(a, file) {
+  if (a.range) {
+    const r = String(a.range).split(',');
+    if (r.length !== 2 || r.some(x => !x.trim() || !Number.isFinite(+x))) throw new Error('range must be LO,HI, e.g. 0,250');
+  }
+  if (a.only) {
+    const sets = [...deckNames(modelFiles(file)).elsets];
+    if (!sets.some(s => s.toLowerCase() === a.only.toLowerCase()))
+      throw new Error(`no element set "${a.only}"` + (sets.length ? '. There are: ' + list(sets) : ': the model has no deck with element sets'));
+  }
+}
+
+// ccxview up to 0.2.8 ignores --size when a side is 200 px or less
+function sizeFor(asked) {
+  const m = /^(\d+)x(\d+)$/.exec(asked);
+  if (!m || !+m[1] || !+m[2]) throw new Error('size must be WIDTHxHEIGHT, e.g. 800x560');
+  const k = Math.max(1, 208 / Math.min(+m[1], +m[2]));
+  const size = Math.round(m[1] * k) + 'x' + Math.round(m[2] * k);
+  return { size, note: k > 1 ? `\nsize ${size}: ${asked} is below the smallest ccxview renders` : '' };
 }
 
 // --- the options shared by pictures, exports and the live tab
@@ -229,7 +264,7 @@ async function values(file, a, step) {
     else args.push('--export', 'csv');
     const r = await run([...args, '--describe'], dir);
     const d = lastDescribe(r.out);
-    if (!a.calc) checkField(a.field, d);
+    checkRun({ ...a, step }, d);
     const csv = made().find(n => /\.csv$/i.test(n));
     if (!csv) throw new Error(a.set ? `nothing selected by set "${a.set}". ccxview_info lists the sets.` : 'no values were written\n' + d);
     return {
@@ -374,23 +409,27 @@ const tools = {
     inputSchema: obj({
       file, ...view,
       looks: { type: 'array', items: { type: 'string' }, description: 'one picture per entry, e.g. ["iso","+x","+z"]' },
-      size: { type: 'string', description: 'WIDTHxHEIGHT, default 800x560; larger costs more tokens' },
+      size: { type: 'string', description: 'WIDTHxHEIGHT, default 800x560 (1280x800 with ui); larger costs more tokens' },
+      ui: { type: 'boolean', description: 'include the program UI (panels, toolbars), for checking or debugging the interface' },
       save: { type: 'string', description: 'absolute .png path to write as well' },
     }),
     call: async a => {
-      const f = model(a.file), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ccxview-mcp-'));
+      const f = model(a.file);
+      checkArgs(a, f);
+      const { size, note } = sizeFor(a.size || (a.ui ? '1280x800' : '800x560'));
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ccxview-mcp-'));
       try {
         const looks = a.looks?.length ? a.looks.slice(0, 7) : [a.look];
         const shots = await Promise.all(looks.map(async (look, i) => {
           const png = path.join(dir, i + '.png');
-          const r = await run([f, '--no-sidecar', '--no-panels', '--size', a.size || '800x560', ...viewArgs({ ...a, look }), '--describe', '--shot', png], path.dirname(f));
+          const r = await run([f, '--no-sidecar', ...(a.ui ? [] : ['--no-panels']), '--size', size, ...viewArgs({ ...a, look }), '--describe', '--shot', png], path.dirname(f));
           const d = lastDescribe(r.out);
-          if (!a.calc) checkField(a.field, d);
+          checkRun(a, d);
           if (!fs.existsSync(png)) throw new Error('no picture was written\n' + d);
           const keep = /^(position|field|legend|deformation):/;
           return { png, info: d.split('\n').filter(l => keep.test(l)).join('\n') };
         }));
-        const content = [{ type: 'text', text: shots[0].info }];
+        const content = [{ type: 'text', text: shots[0].info + note }];
         shots.forEach((s, i) => {
           if (a.save) {
             const to = shots.length === 1 ? path.resolve(a.save) : path.resolve(a.save).replace(/(\.png)?$/i, `_${looks[i].replace('+', 'p').replace('-', 'm')}.png`);
@@ -412,18 +451,20 @@ const tools = {
       file, kind: { type: 'string', enum: KINDS }, ...view,
       size: { type: 'string', description: 'WIDTHxHEIGHT, default 1280x720 (gif 640x480)' },
       out: { type: 'string', description: 'absolute folder or file path; default: beside the model' },
+      overwrite: { type: 'boolean', description: 'replace files that already exist (default: refuse)' },
     }, ['file', 'kind']),
     call: async a => {
       if (!KINDS.includes(a.kind)) throw new Error('kind must be one of ' + KINDS.join(', '));
       const f = model(a.file);
+      checkArgs(a, f);
+      const { size, note } = sizeFor(a.size || (a.kind.startsWith('gif') ? '640x480' : '1280x720'));
       return staged(f, async (copy, dir, made) => {
-        const size = a.size || (a.kind.startsWith('gif') ? '640x480' : '1280x720');
         const args = [copy, '--no-sidecar', '--no-panels', '--size', size, ...viewArgs(a)];
         if (a.kind === 'png') args.push('--shot', path.join(dir, path.basename(f, path.extname(f)) + '.png'));
         else args.push('--export', a.kind);
         const r = await run([...args, '--describe'], dir, 600000);
         const d = lastDescribe(r.out);
-        if (!a.calc) checkField(a.field, d);
+        checkRun(a, d);
         const names = made();
         if (!names.length) throw new Error('nothing was written\n' + d);
         let dest = path.dirname(f), rename = null;
@@ -435,6 +476,9 @@ const tools = {
           }
         }
         fs.mkdirSync(dest, { recursive: true });
+        const taken = names.map(n => path.join(dest, rename || n)).filter(p => fs.existsSync(p));
+        if (taken.length && !a.overwrite)
+          throw new Error(`already exists, nothing was written: ${list(taken, 6)}\nPass another "out", or overwrite: true if replacing it is intended.`);
         const saved = names.map(n => {
           const to = path.join(dest, rename || n);
           fs.cpSync(path.join(dir, n), to, { recursive: true });
@@ -443,7 +487,7 @@ const tools = {
         const size_ = p => fs.statSync(p).isDirectory() ? '' : ` (${Math.ceil(fs.statSync(p).size / 1024)} kB)`;
         return text(saved.length > 12
           ? `${saved.length} files in ${dest}, ${path.basename(saved[0])} ... ${path.basename(saved[saved.length - 1])}`
-          : saved.map(p => p + size_(p)).join('\n'));
+          : saved.map(p => p + size_(p)).join('\n') + note);
       });
     },
   },
@@ -475,8 +519,28 @@ const tools = {
     inputSchema: obj({ file, ...view }),
     call: async a => {
       const f = model(a.file);
-      const r = await bridge('/show', { file: f, args: viewArgs(a) }, f);
+      checkArgs(a, f);
+      const args = viewArgs(a);
+      // the tab cannot say that the model or an option was refused; the program can
+      let problem = null;
+      try { checkRun(a, lastDescribe((await run([f, '--no-sidecar', ...args, '--describe'], path.dirname(f))).out)); }
+      catch (e) { problem = e.message; }
+      const r = await bridge('/show', { file: f, args }, f);
+      if (problem) throw new Error('opened in VS Code, but:\n' + problem);
       return text(r.ready ? 'shown in VS Code' : 'opened in VS Code, but the view has not reported ready\n' + r.log.slice(-10).join('\n'));
+    },
+  },
+
+  ccxview_logs: {
+    description: 'For debugging: console output of the ccxview tab open in VS Code (WASM build: load log, messages, warnings, JS errors). Without file: the active tab.',
+    inputSchema: obj({ file, grep: { type: 'string', description: 'only lines matching this regular expression' } }, []),
+    call: async a => {
+      const f = a.file ? model(a.file) : undefined;
+      const r = await bridge('/logs', { file: f }, f);
+      let lines = r.log;
+      if (a.grep) { const re = new RegExp(a.grep, 'i'); lines = lines.filter(l => re.test(l)); }
+      const cut = Math.max(0, lines.length - 120);
+      return text([`${r.file}  ready: ${r.ready}  ${lines.length} lines` + (cut ? `, last 120` : ''), ...lines.slice(cut)].join('\n'));
     },
   },
 

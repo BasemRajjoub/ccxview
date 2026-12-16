@@ -78,7 +78,7 @@ class View {
     const config = {
       script: web.asWebviewUri(vscode.Uri.joinPath(media, 'ccxview.js')).toString(),
       files: [...files].map(([name, p]) => ({ name, url: web.asWebviewUri(vscode.Uri.file(p)).toString() })),
-      argv: ['/ccx/' + path.basename(this.file), ...argv],
+      argv: ['/ccx/' + path.basename(this.file), '--verbose', ...argv],
       nonce,
     };
     this.ready = false;
@@ -102,7 +102,7 @@ class View {
   }
 
   onMessage(m) {
-    if (m.type === 'log') { if (this.log.length < 500) this.log.push(m.text); }
+    if (m.type === 'log') { this.log.push(m.text); if (this.log.length > 1000) this.log.splice(0, 500); }
     else if (m.type === 'ready' || m.type === 'failed') {
       this.ready = m.type === 'ready';
       if (m.text) this.log.push(m.text);
@@ -194,10 +194,11 @@ function startBridge(ctx) {
         const p = body ? JSON.parse(body) : {};
         if (req.url === '/show') return reply(200, await show(p.file, p.args || [], true));
         if (req.url === '/views') return reply(200, { views: [...views.values()].map(v => ({ file: v.file, args: v.args, visible: v.panel.visible, ready: v.ready })) });
-        if (req.url === '/screenshot') {
+        if (req.url === '/screenshot' || req.url === '/logs') {
           const all = [...views.values()];
           const v = p.file ? views.get(key(p.file)) : all.find(x => x.panel.active) || all.find(x => x.panel.visible);
           if (!v) throw new Error(p.file ? 'that file has no open ccxview view' : 'no ccxview view is visible');
+          if (req.url === '/logs') return reply(200, { file: v.file, ready: v.ready, log: v.log });
           if (!v.panel.visible) { v.panel.reveal(undefined, true); await new Promise(r => setTimeout(r, 800)); }
           return reply(200, { file: v.file, data: await v.screenshot() });
         }
