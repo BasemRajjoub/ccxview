@@ -27,15 +27,19 @@ Windows for now (the extension bundles `ccxview.exe`).
 |---|---|
 | `ccxview_info` | size, increments, fields, sets, materials |
 | `ccxview_values` | max / min / mean with node id and position; values at nodes; per set, box, limit; per increment |
-| `ccxview_image` | a picture: field, step, rotation, section cut, deformation, colours, labels; several angles at once |
+| `ccxview_image` | a picture: field, step, rotation, section cut, deformation, colours, labels; several angles at once; `ui` includes the program's panels |
 | `ccxview_export` | mp4, gif, png, csv, vtk, ParaView pvd, frame sequences |
 | `ccxview_report` | model summary, Markdown or PDF |
 | `ccxview_show` | opens or changes a tab in VS Code |
 | `ccxview_view_screenshot` | what you are looking at in that tab, after you rotated or clicked |
+| `ccxview_logs` | console output of that tab (load log, warnings, errors), for debugging |
 | `ccxview_help` | the full command line, for anything else |
 
-All of them except the last two tab tools run ccxview hidden in the background: no window
-opens, your focus is not taken, and they work with VS Code closed.
+The three tab tools (`ccxview_show`, `ccxview_view_screenshot`, `ccxview_logs`) need VS Code
+open. All the others run ccxview hidden in the background: no window opens, your focus is not
+taken, and they work with VS Code closed. `ccxview_export`, `ccxview_report` and the `save`
+of `ccxview_image` refuse to replace a file that already exists unless called with
+`overwrite: true`.
 
 ## Build
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // MCP server (stdio, no dependencies) for ccxview. Everything runs the native
-// program hidden and in the background, except ccxview_show and
-// ccxview_view_screenshot, which talk to the extension in an open VS Code.
+// program hidden and in the background, except ccxview_show,
+// ccxview_view_screenshot and ccxview_logs, which talk to the extension in an
+// open VS Code.
 // Answers are kept short on purpose: they are read by a language model.
 const fs = require('fs');
 const os = require('os');
