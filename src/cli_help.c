@@ -20,7 +20,7 @@ static const char help[] =
 "  --opt KEY=VALUE            any ccxview.ini setting for this run (repeatable)\n"
 "  --no-sidecar               neither read nor write the model's .ccxview\n"
 "  --software                 CPU rendering\n"
-"  --size WxH                 window size in pixels\n"
+"  --size WxH                 window size in pixels, at least 64x64\n"
 "  --max-fps N                at most N frames a second (0: the display's rate)\n"
 "  --no-idle-skip             draw every frame\n"
 "  --watch                    reload when the file changes\n"

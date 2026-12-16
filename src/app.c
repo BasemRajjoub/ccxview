@@ -1500,7 +1500,8 @@ sapp_desc sokol_main(int argc, char* argv[]) {
         else if (!strcmp(argv[i], "--conv")) O.conv = true;
         else if (!strcmp(argv[i], "--size") && i + 1 < argc) {
             int w, h;
-            if (sscanf(argv[++i], "%dx%d", &w, &h) == 2 && w > 200 && h > 200) { O.win_w = w; O.win_h = h; size_set = true; }
+            if (sscanf(argv[++i], "%dx%d", &w, &h) == 2 && w >= 64 && h >= 64) { O.win_w = w; O.win_h = h; size_set = true; }
+            else fprintf(stderr, "ccxview: --size %s ignored: WxH, at least 64x64\n", argv[i]);
         }
         else if (!strcmp(argv[i], "--software")) software = true;
         else if (!strcmp(argv[i], "--crash-test")) crash_test = true;
