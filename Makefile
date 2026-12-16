@@ -93,17 +93,27 @@ build/video_mp4_nosan.o: src/video_mp4.c src/video_impl.h
 # an undefined-behaviour finding fails the test, as a bad address does
 SAN = -fsanitize=address,undefined -fno-sanitize-recover=undefined
 # clang's object-size check misreads the vendored H.264 encoder's backwards fill of an array
-build/obj/test/src/video_h264.o: SAN += -fno-sanitize=object-size
-TEST_OBJ = $(patsubst %.c,build/obj/test/%.o,tests/test_main.c $(filter-out src/video_mp4.c,$(CORE)) $(CORE_EXTRA) src/gpu.c)
+build/obj/test/src/video_h264.o: SAN += -fno-sanitize=object-size,pointer-overflow   # and clang 21 flags its offsets on a null pointer
+ifneq (,$(findstring MINGW,$(UNAME)))   # no libdl; the system libraries, and sokol_app is not linked in
+  TEST_EXTRA = vendor/tinyfiledialogs.c
+  TEST_DL = -lopengl32 -lcomdlg32 -lole32 -lshell32 -luser32 -lgdi32 -Wl,-Xlink=-force:unresolved
+else
+  TEST_DL = -ldl
+endif
+TEST_OBJ = $(patsubst %.c,build/obj/test/%.o,tests/test_main.c $(filter-out src/video_mp4.c,$(CORE)) $(CORE_EXTRA) $(TEST_EXTRA) src/gpu.c)
 build/obj/test/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -DCV_DEBUG $(SAN) $(DEPS) -c $< -o $@
 build/test_main: $(TEST_OBJ) build/video_mp4_nosan.o
-	$(CC) $(CFLAGS) $(SAN) $^ -o $@ -lm -lpthread -ldl
+	$(CC) $(CFLAGS) $(SAN) $^ -o $@ -lm -lpthread $(TEST_DL)
 
 NDOF_TEST_GC = -Wl,--gc-sections
 ifeq ($(UNAME),Darwin)
   NDOF_TEST_GC = -Wl,-dead_strip
+endif
+ifneq (,$(findstring MINGW,$(UNAME)))
+  # lld reports the unused part's undefined symbols before it strips that part
+  NDOF_TEST_GC += -Wl,-Xlink=-force:unresolved
 endif
 build/test_ndof_camera: tests/test_ndof_camera.c src/app_cam.c src/ndof.c $(wildcard src/*.h)
 	@mkdir -p build

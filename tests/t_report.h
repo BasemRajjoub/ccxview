@@ -2,13 +2,12 @@
 #include "../src/report.h"
 
 static char* rep_text(const cv_frd* f, const cv_inp* d, const cv_report_opts* o) {
-    char* buf = NULL; size_t n = 0;
-    FILE* fp = open_memstream(&buf, &n);
-    if (!fp) return NULL;
+    FILE* fp = tmp_open();                /* not open_memstream: Windows has none */
     bool ok = cv_report_md(fp, f, d, o);
-    fclose(fp);
-    if (!ok) { free(buf); return NULL; }
-    return buf;
+    buf_t b = slurp(fp);
+    if (!ok) { free(b.p); return NULL; }
+    b.p[b.n] = 0;
+    return b.p;
 }
 
 /* material properties, sections, named loads, step options: the parser keeps them and the report shows them */

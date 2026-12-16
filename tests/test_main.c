@@ -46,6 +46,10 @@ static int g_fail = 0, g_checks = 0;
 
 /* ---- helpers ---- */
 
+#ifdef _WIN32   /* ndof.c asks sokol for the window: there is none here */
+const void* sapp_win32_get_hwnd(void) { return NULL; }
+#endif
+
 typedef struct { char* p; size_t n; } buf_t;
 
 /* A scratch file the writer fills and slurp reads back. tmpfile() fails on
