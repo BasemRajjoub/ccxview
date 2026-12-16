@@ -6199,7 +6199,9 @@ _SOKOL_PRIVATE void _sapp_macos_frame(void) {
 - (void)applicationDidFinishLaunching:(NSNotification*)aNotification {
     _SOKOL_UNUSED(aNotification);
     // NOTE: keep activationPolicy in front of window creation (see https://github.com/floooh/sokol/issues/1500)
-    NSApp.activationPolicy = NSApplicationActivationPolicyRegular;
+    // ccxview patch: CCXVIEW_HEADLESS=1 (scripted runs): no Dock icon, no focus, nothing to see
+    const bool headless = getenv("CCXVIEW_HEADLESS") != 0;
+    NSApp.activationPolicy = headless ? NSApplicationActivationPolicyAccessory : NSApplicationActivationPolicyRegular;
     _sapp_macos_init_cursors();
     if ((_sapp.window_width == 0) || (_sapp.window_height == 0)) {
         _sapp_macos_init_default_dimensions();
@@ -6241,8 +6243,15 @@ _SOKOL_PRIVATE void _sapp_macos_frame(void) {
         /* ^^^ on GL, this already toggles a rendered frame, so set the valid flag before */
         [_sapp.macos.window toggleFullScreen:self];
     }
-    [NSApp activateIgnoringOtherApps:YES];
-    [_sapp.macos.window makeKeyAndOrderFront:nil];
+    if (headless) {   // ccxview patch: ordered in, so GL has a surface to draw on, but transparent
+        _sapp.macos.window.alphaValue = 0.0;
+        _sapp.macos.window.hasShadow = NO;
+        _sapp.macos.window.ignoresMouseEvents = YES;
+        [_sapp.macos.window orderBack:nil];
+    } else {
+        [NSApp activateIgnoringOtherApps:YES];
+        [_sapp.macos.window makeKeyAndOrderFront:nil];
+    }
     _sapp_macos_update_dimensions();
 
     // workaround for window not being focused during a long init callback
@@ -6257,7 +6266,9 @@ _SOKOL_PRIVATE void _sapp_macos_frame(void) {
         subtype:NSEventSubtypeApplicationActivated
         data1:0
         data2:0];
-    [NSApp postEvent:focusevent atStart:YES];
+    if (!headless) {
+        [NSApp postEvent:focusevent atStart:YES];
+    }
 }
 
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication*)sender {
@@ -13296,7 +13307,10 @@ _SOKOL_PRIVATE void _sapp_x11_create_window(Visual* visual_or_null, int depth) {
     }
     _sapp.x11.colormap = XCreateColormap(_sapp.x11.display, _sapp.x11.root, visual, AllocNone);
     _SAPP_STRUCT(XSetWindowAttributes, wa);
-    const uint32_t wamask = CWBorderPixel | CWColormap | CWEventMask;
+    // ccxview patch: CCXVIEW_HEADLESS=1 (scripted runs): off the screen, unknown to the window manager
+    const bool headless = getenv("CCXVIEW_HEADLESS") != 0;
+    const uint32_t wamask = CWBorderPixel | CWColormap | CWEventMask | (headless ? CWOverrideRedirect : 0);
+    wa.override_redirect = headless ? True : False;
     wa.colormap = _sapp.x11.colormap;
     wa.border_pixel = 0;
     wa.event_mask = StructureNotifyMask | KeyPressMask | KeyReleaseMask |
@@ -13319,7 +13333,7 @@ _SOKOL_PRIVATE void _sapp_x11_create_window(Visual* visual_or_null, int depth) {
     _sapp_x11_grab_error_handler();
     _sapp.x11.window = XCreateWindow(_sapp.x11.display,
                                      _sapp.x11.root,
-                                     0, 0,
+                                     headless ? -x11_window_width - 100 : 0, 0,
                                      (uint32_t)x11_window_width,
                                      (uint32_t)x11_window_height,
                                      0,     /* border width */
@@ -13377,7 +13391,7 @@ _SOKOL_PRIVATE void _sapp_x11_show_window(void) {
         XMapWindow(_sapp.x11.display, _sapp.x11.window);
         XEvent dummy;
         _sapp_x11_wait_for_event(VisibilityNotify, 0.1, &dummy);
-        XRaiseWindow(_sapp.x11.display, _sapp.x11.window);
+        if (!getenv("CCXVIEW_HEADLESS")) XRaiseWindow(_sapp.x11.display, _sapp.x11.window);  // ccxview patch
         XFlush(_sapp.x11.display);
     }
 }

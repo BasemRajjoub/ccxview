@@ -16,11 +16,12 @@ Silicon): it carries the native ccxview for each. The viewer tab runs anywhere V
 **Linux:** the agents' pictures and exports are drawn on a hidden X server, so install Xvfb
 once: `sudo apt install xvfb` (Debian, Ubuntu), `sudo dnf install xorg-x11-server-Xvfb`
 (Fedora), `sudo pacman -S xorg-server-xvfb` (Arch). Without it they use your desktop's
-display, and a ccxview window flashes up for each picture; with neither (a bare server)
-they say so. The tab needs none of this.
+display: ccxview after 0.2.8 keeps its window off the screen there, 0.2.8 shows it briefly
+for each picture. With neither (a bare server) they say so. The tab needs none of this.
 
-**macOS:** while an agent makes a picture or an export, a ccxview window briefly appears
-and takes the focus (the native program has no hidden mode on macOS yet).
+**macOS:** ccxview after 0.2.8 makes the agents' pictures and exports without showing a
+window or taking the focus. With 0.2.8 a ccxview window briefly appears and takes the focus
+each time.
 
 **Other systems** (Linux on Arm, Intel Macs): the tab works; for the rest build ccxview
 and set `ccxview.executable` to it.
@@ -50,7 +51,8 @@ and set `ccxview.executable` to it.
 
 The three tab tools (`ccxview_show`, `ccxview_view_screenshot`, `ccxview_logs`) need VS Code
 open. All the others run ccxview hidden in the background: no window opens, your focus is not
-taken (on macOS, see above), and they work with VS Code closed. `ccxview_export`, `ccxview_report` and the `save`
+taken (except with ccxview 0.2.8 on macOS, or on Linux without Xvfb, see above), and they
+work with VS Code closed. `ccxview_export`, `ccxview_report` and the `save`
 of `ccxview_image` refuse to replace a file that already exists unless called with
 `overwrite: true`.
 

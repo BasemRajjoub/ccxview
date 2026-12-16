@@ -35,7 +35,8 @@ function prepare(exe) {
 }
 
 // Linux: ccxview draws through X11/GLX. Pictures are made on a private Xvfb (no
-// window on the user's desktop), else on $DISPLAY, else there is nothing to draw on.
+// window on the user's desktop), else on $DISPLAY (CCXVIEW_HEADLESS keeps the window off the
+// screen there), else there is nothing to draw on.
 let xvfb = null;
 function display() {
   if (process.platform !== 'linux') return Promise.resolve(undefined);
@@ -82,7 +83,7 @@ async function slot(fn) {
 async function run(args, cwd, timeout = 180000) {
   const exe = executable();
   prepare(exe);
-  const env = { ...process.env };
+  const env = { ...process.env, CCXVIEW_HEADLESS: '1' };   // macOS, Linux: render without a visible window
   if (!args.includes('--check') && !args.includes('--help')) {   // the rest opens a GL window
     const d = await display();
     if (d === null) throw new Error(NO_DISPLAY);
