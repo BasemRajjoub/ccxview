@@ -1,3 +1,4 @@
 build.sh
 .gitignore
 *.vsix
+bin/*.ini
