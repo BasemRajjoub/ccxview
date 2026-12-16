@@ -7,21 +7,19 @@ Silicon): it carries the native ccxview for each. The viewer tab runs anywhere V
 
 ## Install
 
-1. `code --install-extension ccxview.vsix` (or in VS Code: Extensions, `...`, **Install from VSIX...**)
+1. Download [ccxview.vsix](https://github.com/BasemRajjoub/ccxview/releases/latest/download/ccxview.vsix), then
+   `code --install-extension ccxview.vsix` (or in VS Code: Extensions, `...`, **Install from VSIX...**)
 2. Click **CCX** in the activity bar on the left. Your workspace's models are listed; click one.
 3. For AI agents: click the plug icon at the top of that panel (**Connect AI agents**) and tick
    the ones you use: Claude Code, Claude Desktop, Cursor, Windsurf, Gemini CLI, Codex.
    GitHub Copilot in VS Code has it without this step. Restart the agent once.
 
-**Linux:** the agents' pictures and exports are drawn on a hidden X server, so install Xvfb
-once: `sudo apt install xvfb` (Debian, Ubuntu), `sudo dnf install xorg-x11-server-Xvfb`
-(Fedora), `sudo pacman -S xorg-server-xvfb` (Arch). Without it they use your desktop's
-display: ccxview after 0.2.8 keeps its window off the screen there, 0.2.8 shows it briefly
-for each picture. With neither (a bare server) they say so. The tab needs none of this.
+**Linux:** the agents' pictures and exports are drawn off the screen on your desktop's display,
+or on a private X server if Xvfb is installed. On a machine without a desktop, install Xvfb:
+`sudo apt install xvfb` (Debian, Ubuntu), `sudo dnf install xorg-x11-server-Xvfb` (Fedora),
+`sudo pacman -S xorg-server-xvfb` (Arch). The tab needs none of this.
 
-**macOS:** ccxview after 0.2.8 makes the agents' pictures and exports without showing a
-window or taking the focus. With 0.2.8 a ccxview window briefly appears and takes the focus
-each time.
+**macOS:** the agents' pictures and exports are made without showing a window or taking the focus.
 
 **Other systems** (Linux on Arm, Intel Macs): the tab works; for the rest build ccxview
 and set `ccxview.executable` to it.
@@ -51,7 +49,7 @@ and set `ccxview.executable` to it.
 
 The three tab tools (`ccxview_show`, `ccxview_view_screenshot`, `ccxview_logs`) need VS Code
 open. All the others run ccxview hidden in the background: no window opens, your focus is not
-taken (except with ccxview 0.2.8 on macOS, or on Linux without Xvfb, see above), and they
+taken, and they
 work with VS Code closed. `ccxview_export`, `ccxview_report` and the `save`
 of `ccxview_image` refuse to replace a file that already exists unless called with
 `overwrite: true`.
