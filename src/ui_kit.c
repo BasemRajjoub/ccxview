@@ -225,9 +225,16 @@ bool uik_check(struct nk_context* ctx, const char* label, nk_bool* v, const char
 }
 
 bool uik_check2(struct nk_context* ctx, const char* la, nk_bool* a, const char* ta, const char* lb, nk_bool* b, const char* tb) {
-    row_n(ctx, 2);
+    /* side by side when both labels fit beside their boxes, else one under the other */
+    const struct nk_user_font* f = ctx->style.font;
+    const struct nk_panel* l = ctx->current->layout;
+    float cell = (l->bounds.w - l->row.tree_depth * ctx->style.tab.indent - ctx->style.window.spacing.x) * 0.5f;
+    float tw = CV_MAX(f->width(f->userdata, f->height, la, (int)strlen(la)), f->width(f->userdata, f->height, lb, (int)strlen(lb)));
+    int cols = tw + 1.7f * f->height <= cell ? 2 : 1;
+    row_n(ctx, cols);
     tipn(ctx, ta);
     bool ch = nk_checkbox_label(ctx, la, a);
+    if (cols == 1) row_n(ctx, 1);
     tipn(ctx, tb);
     return used(nk_checkbox_label(ctx, lb, b), b) || used(ch, a);
 }

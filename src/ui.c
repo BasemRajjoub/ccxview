@@ -320,7 +320,9 @@ void ui_frame(struct nk_context* ctx, int fw, int fh) {
     const float sx = panel_w > 0 ? sl + panel_w : rx;                 /* the Scene card's right edge */
     const float ix = insp_w > 0 ? W - g - insp_w : W;                 /* the Inspector card's left edge */
     const float tx = sx + g, ty = g + tool_h;                         /* the Toolbar card's left, bottom */
-    const float bx = sx + g, bw = (insp_w > 0 ? ix - g : W - g) - bx;   /* Timebar */
+    /* the time bar takes the full width; the rail and the side panes end above it */
+    const float fb = H - status_h - (G.loaded && !G.hide_panels ? bar_h : 0);   /* their bottom, docked */
+    const float pb = yb - (G.loaded && !G.hide_panels ? bar_h + g : 0);         /* and floating */
     G.vp_x = (int)sx;
     G.vp_y = (int)ty;
     G.vp_w = CV_MAX((int)(ix - sx), 1);
@@ -335,8 +337,8 @@ void ui_frame(struct nk_context* ctx, int fw, int fh) {
         G.vp_x = 0; G.vp_y = 0; G.vp_w = fw; G.vp_h = fh;
     }
 
-    if (rw > 0) uii_rail(ctx, s, g > 0 ? nk_rect(g, g, rw, yb - g) : nk_rect(0, 0, rw, H - status_h));
-    struct nk_rect r = g > 0 ? nk_rect(sl, g, panel_w, yb - g) : nk_rect(sl, 0, panel_w, H - status_h);
+    if (rw > 0) uii_rail(ctx, s, g > 0 ? nk_rect(g, g, rw, pb - g) : nk_rect(0, 0, rw, fb));
+    struct nk_rect r = g > 0 ? nk_rect(sl, g, panel_w, pb - g) : nk_rect(sl, 0, panel_w, fb);
     if (panel_w > 0 && uii_pane_begin(ctx, "Scene", r, NK_WINDOW_BORDER)) {
         nk_window_set_bounds(ctx, "Scene", r);
         panel_scene(ctx, s, row);
@@ -352,22 +354,22 @@ void ui_frame(struct nk_context* ctx, int fw, int fh) {
         }
         uii_pane_end(ctx);
 
-        r = g > 0 ? nk_rect(bx, yb - bar_h, bw, bar_h) : nk_rect(sx, H - status_h - bar_h, W - sx - insp_w, bar_h);
+        r = g > 0 ? nk_rect(g, yb - bar_h, W - 2 * g, bar_h) : nk_rect(0, fb, W, bar_h);
         if (uii_pane_begin(ctx, "Timebar", r, fixed)) {
             nk_window_set_bounds(ctx, "Timebar", r);
             panel_timebar(ctx, s, trow, r.w - 2 * ctx->style.window.padding.x);
         }
         uii_pane_end(ctx);
 
-        r = g > 0 ? nk_rect(ix, ty + g, insp_w, yb - ty - g) : nk_rect(W - insp_w, tool_h, insp_w, H - status_h - tool_h);
+        r = g > 0 ? nk_rect(ix, ty + g, insp_w, pb - ty - g) : nk_rect(W - insp_w, tool_h, insp_w, fb - tool_h);
         if (insp_w > 0 && uii_pane_begin(ctx, "Inspector", r, NK_WINDOW_BORDER)) {
             nk_window_set_bounds(ctx, "Inspector", r);
             uii_panel_inspector(ctx, s, row);
         }
         if (insp_w > 0) uii_pane_end(ctx);
     }
-    if (g > 0) uii_pane_edges(ctx, s, W, g, sl, panel_w > 0 ? sx : -1, insp_w > 0 ? ix : -1, ty, yb);
-    else uii_pane_edges(ctx, s, W, 0, sl, panel_w > 0 && G.loaded ? sx : -1, insp_w > 0 ? W - insp_w : -1, tool_h, H - status_h);
+    if (g > 0) uii_pane_edges(ctx, s, W, g, sl, panel_w > 0 ? sx : -1, insp_w > 0 ? ix : -1, ty, pb);
+    else uii_pane_edges(ctx, s, W, 0, sl, panel_w > 0 && G.loaded ? sx : -1, insp_w > 0 ? W - insp_w : -1, tool_h, fb);
     window_title(ctx, s, row);
     window_legend(ctx, s, row);
     uii_window_contact_key(ctx, s, row);

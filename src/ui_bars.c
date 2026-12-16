@@ -82,11 +82,20 @@ void panel_timebar(struct nk_context* ctx, float s, float row, float width) {
     float info_w = CV_MIN(f0->width(f0->userdata, f0->height, wide, (int)strlen(wide)) + 12 * s, 260 * s);
     const char* rate = app_interp_on() ? "s/inc  00.00" : "fps  00.00";   /* the speed box fits its name and value */
     float rate_w = CV_MAX(96 * s, f0->width(f0->userdata, f0->height, rate, (int)strlen(rate)) + 58 * s);
-    float fixed = (32 + 32 + 32 + 32 + 32 + 48) * s + rate_w + info_w + 11 * ctx->style.window.spacing.x;
-    nk_layout_row_begin(ctx, NK_STATIC, row, 9);
-    nk_layout_row_push(ctx, 32 * s);
-    tip(ctx, "First increment (Home)");
-    if (nk_button_label(ctx, G.tidy_ui && !ui_get_pixel_font() ? IC_SKIP_BACK : "|<")) app_set_pos(0);
+    float sp = ctx->style.window.spacing.x;
+    float fixed = (32 + 32 + 32 + 32 + 32 + 48) * s + rate_w + info_w + 11 * sp;
+    /* a bar too narrow for all of it drops the text, then the speed box, then first / last
+       (Home / End), so what stays is whole and the slider keeps some room */
+    bool show_info = width >= fixed + 60 * s;
+    if (!show_info) fixed -= info_w + sp;
+    bool show_rate = width >= fixed + 60 * s;
+    if (!show_rate) fixed -= rate_w + sp;
+    bool show_ends = width >= fixed + 60 * s;
+    if (!show_ends) fixed -= 64 * s + 2 * sp;
+    nk_layout_row_begin(ctx, NK_STATIC, row, 5 + 2 * show_ends + show_rate + show_info);
+    if (show_ends) nk_layout_row_push(ctx, 32 * s);
+    if (show_ends) tip(ctx, "First increment (Home)");
+    if (show_ends && nk_button_label(ctx, G.tidy_ui && !ui_get_pixel_font() ? IC_SKIP_BACK : "|<")) app_set_pos(0);
     nk_layout_row_push(ctx, 32 * s);
     if (nk_button_label(ctx, IC_STEP_BACK)) app_step_by(-1);
     nk_layout_row_push(ctx, 32 * s);
@@ -94,13 +103,13 @@ void panel_timebar(struct nk_context* ctx, float s, float row, float width) {
     if (nk_button_label(ctx, G.playing ? IC_PAUSE : IC_PLAY)) app_play_toggle();
     nk_layout_row_push(ctx, 32 * s);
     if (nk_button_label(ctx, IC_STEP_FORWARD)) app_step_by(1);
-    nk_layout_row_push(ctx, 32 * s);
-    tip(ctx, "Last increment (End)");
-    if (nk_button_label(ctx, G.tidy_ui && !ui_get_pixel_font() ? IC_SKIP_FORWARD : ">|")) app_set_pos(app_step_count() - 1);
+    if (show_ends) nk_layout_row_push(ctx, 32 * s);
+    if (show_ends) tip(ctx, "Last increment (End)");
+    if (show_ends && nk_button_label(ctx, G.tidy_ui && !ui_get_pixel_font() ? IC_SKIP_FORWARD : ">|")) app_set_pos(app_step_count() - 1);
     nk_layout_row_push(ctx, 48 * s);
     tip(ctx, "Playback: loop, swing back and forth, or once");
     if (nk_button_label(ctx, (const char* const[]){ "loop", "swing", "once" }[G.play_mode % 3])) G.play_mode = (G.play_mode + 1) % 3;
-    nk_layout_row_push(ctx, CV_MAX(width - fixed, 60 * s));
+    nk_layout_row_push(ctx, CV_MAX(width - fixed, 30 * s));
     struct nk_rect sb = nk_widget_bounds(ctx);
     int st = app_step_pos();
     if (n > 1 && nk_input_is_mouse_hovering_rect(&ctx->input, sb) && ctx->input.mouse.scroll_delta.y != 0) {
@@ -157,16 +166,19 @@ void panel_timebar(struct nk_context* ctx, float s, float row, float width) {
                                    mix(P.dim, P.plot_bg, 0.6f));
         }
     }
-    nk_layout_row_push(ctx, rate_w);
-    if (app_interp_on()) {
+    if (show_rate) nk_layout_row_push(ctx, rate_w);
+    if (!show_rate) {
+    } else if (app_interp_on()) {
         tip(ctx, "Seconds per increment while playing (smooth steps)");
         nk_property_float(ctx, "#s/inc", 0.1f, &G.interp_sec, 10.f, 0.1f, 0.05f);
     } else {
         tip(ctx, "Increments per second while playing");
         nk_property_float(ctx, "#fps", 0.5f, &G.fps, 60.f, 1.f, 0.1f);
     }
-    nk_layout_row_push(ctx, info_w);
-    nk_label(ctx, info, NK_TEXT_LEFT);
+    if (show_info) {
+        nk_layout_row_push(ctx, info_w);
+        nk_label(ctx, info, NK_TEXT_LEFT);
+    }
     nk_layout_row_end(ctx);
 }
 
@@ -520,6 +532,8 @@ void panel_status(struct nk_context* ctx, float s, float row, float width) {
     float ub = 150 * s;                    /* the units button */
     float ab = 60 * s;                     /* About */
     float tb = 60 * s;                     /* the tooltips switch */
+    /* a narrow window: the file name gives way, so the buttons to its right stay whole */
+    pw = CV_MIN(pw, CV_MAX(width - bw - ub - ab - tb - 5 * sw - 15 * ctx->style.window.spacing.x - 10, 60 * s));
     nk_layout_row_begin(ctx, NK_STATIC, row, (exporting ? 5 : loading ? 4 : 3) + 8);
     nk_layout_row_push(ctx, pw);
     nk_label(ctx, G.loaded ? cv_basename(G.path) : "", NK_TEXT_LEFT);

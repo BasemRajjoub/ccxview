@@ -147,9 +147,17 @@ static void kind_row(struct nk_context* ctx, float s, float row) {
         "A click picks a face of an element: its surfaces, area, normal, the field over it; Ctrl+click: in or out",
         "A click picks the element's edge nearest it: its nodes, length, the field along it; Ctrl+click: in or out",
     };
+    /* each chip its word's width and an equal share of the rest: "element" is the long one */
+    static const char* const word[CV_PK_N] = { "node", "element", "face", "edge" };
+    const struct nk_user_font* f = ctx->style.font;
+    float tw[CV_PK_N], sum = 0;
+    for (int k = 0; k < CV_PK_N; k++) sum += tw[k] = f->width(f->userdata, f->height, word[k], (int)strlen(word[k]));
+    float room = ctx->current->layout->bounds.w - 34 * s - CV_PK_N * ctx->style.window.spacing.x;
     nk_layout_row_template_begin(ctx, row);
     nk_layout_row_template_push_static(ctx, 34 * s);
-    for (int k = 0; k < CV_PK_N; k++) nk_layout_row_template_push_dynamic(ctx);
+    for (int k = 0; k < CV_PK_N; k++)
+        if (room > sum && !ui_get_pixel_font()) nk_layout_row_template_push_static(ctx, tw[k] + (room - sum) / CV_PK_N);
+        else nk_layout_row_template_push_dynamic(ctx);
     nk_layout_row_template_end(ctx);
     nk_label_colored(ctx, "pick", NK_TEXT_LEFT, P.dim);
     uii_kind_boxes(ctx, tips);
@@ -187,8 +195,12 @@ static void model_summary(struct nk_context* ctx, float s, float row) {
     snprintf(t, sizeof t, "units: %s", a);
     nk_label(ctx, t, NK_TEXT_LEFT);
     uii_hsep(ctx, s);
-    uik_cols(ctx, 1);
-    nk_label_colored(ctx, "click the model: a node and its element", NK_TEXT_LEFT, P.dim);
+    const char* hint = "click the model: a node and its element";
+    const struct nk_user_font* hf = ctx->style.font;
+    bool fits = hf->width(hf->userdata, hf->height, hint, (int)strlen(hint)) + 2 * ctx->style.text.padding.x <= ctx->current->layout->bounds.w;
+    nk_layout_row_dynamic(ctx, fits ? row : 2.f * row, 1);
+    if (fits) nk_label_colored(ctx, hint, NK_TEXT_LEFT, P.dim);
+    else nk_label_colored_wrap(ctx, hint, P.dim);
 }
 
 /* the probed node and element: the value, what can be done from them, then all about them */
