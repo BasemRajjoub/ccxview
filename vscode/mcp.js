@@ -420,6 +420,7 @@ const tools = {
       size: { type: 'string', description: 'WIDTHxHEIGHT, default 800x560 (1280x800 with ui); larger costs more tokens' },
       ui: { type: 'boolean', description: 'include the program UI (panels, toolbars), for checking or debugging the interface' },
       save: { type: 'string', description: 'absolute .png path to write as well' },
+      overwrite: { type: 'boolean', description: 'replace a saved picture that already exists (default: refuse)' },
     }),
     call: async a => {
       const f = model(a.file);
@@ -428,6 +429,10 @@ const tools = {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ccxview-mcp-'));
       try {
         const looks = a.looks?.length ? a.looks.slice(0, 7) : [a.look];
+        const saveTo = i => looks.length === 1 ? path.resolve(a.save) : path.resolve(a.save).replace(/(\.png)?$/i, `_${looks[i].replace('+', 'p').replace('-', 'm')}.png`);
+        const taken = a.save ? looks.map((_, i) => saveTo(i)).filter(p => fs.existsSync(p)) : [];
+        if (taken.length && !a.overwrite)
+          throw new Error(`already exists, nothing was written: ${list(taken, 7)}\nPass another "save", or overwrite: true if replacing it is intended.`);
         const shots = await Promise.all(looks.map(async (look, i) => {
           const png = path.join(dir, i + '.png');
           const r = await run([f, '--no-sidecar', ...(a.ui ? [] : ['--no-panels']), '--size', size, ...viewArgs({ ...a, look }), '--describe', '--shot', png], path.dirname(f));
@@ -440,7 +445,7 @@ const tools = {
         const content = [{ type: 'text', text: shots[0].info + note }];
         shots.forEach((s, i) => {
           if (a.save) {
-            const to = shots.length === 1 ? path.resolve(a.save) : path.resolve(a.save).replace(/(\.png)?$/i, `_${looks[i].replace('+', 'p').replace('-', 'm')}.png`);
+            const to = saveTo(i);
             fs.mkdirSync(path.dirname(to), { recursive: true });
             fs.copyFileSync(s.png, to);
             content[0].text += '\nsaved ' + to;
@@ -502,11 +507,13 @@ const tools = {
 
   ccxview_report: {
     description: 'Markdown summary of the model definition: mesh and quality, materials, sections, loads, constraints, contact, steps. With out (.md or .pdf) it is saved and only the path returned.',
-    inputSchema: obj({ file, out: { type: 'string', description: 'absolute .md or .pdf path' } }),
+    inputSchema: obj({ file, out: { type: 'string', description: 'absolute .md or .pdf path' }, overwrite: { type: 'boolean', description: 'replace out if it already exists (default: refuse)' } }),
     call: async a => {
       const f = model(a.file), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ccxview-mcp-'));
       const out = a.out ? path.resolve(a.out) : path.join(dir, 'report.md');
       try {
+        if (a.out && fs.existsSync(out) && !a.overwrite)
+          throw new Error(`already exists, nothing was written: ${out}\nPass another "out", or overwrite: true if replacing it is intended.`);
         fs.mkdirSync(path.dirname(out), { recursive: true });
         const before = fs.existsSync(out) ? fs.statSync(out).mtimeMs : null;
         await run([f, '--no-sidecar', '--report', out], path.dirname(f));
