@@ -18,9 +18,11 @@ fi
 # on Windows and the same everywhere.
 PLATFORM='src/base.h src/os.c src/gpu.c src/log.c src/filedlg.c src/ndof.c src/web.c src/sokol_impl.c'
 VENDOR_GLUE='src/calc.c src/report_pdf.c src/video_h264.c src/video_mp4.c src/video_impl.h'   # wrap vendored code
-others=$(for f in src/*.c src/*.h; do
-    case " $PLATFORM $VENDOR_GLUE " in *" $f "*) ;; *) echo "$f" ;; esac
-done)
+listed() {  # (a function: bash 3.2, macOS's sh, cannot read a case inside $(...))
+    case " $PLATFORM $VENDOR_GLUE " in *" $1 "*) return 0 ;; esac
+    return 1
+}
+others=$(for f in src/*.c src/*.h; do listed "$f" || echo "$f"; done)
 glue=$(for f in $VENDOR_GLUE; do echo "$f"; done)
 bad() {     # $1: what to use instead; $2: ERE; $3: files
     hits=$(grep -nE "$2" $3 /dev/null | grep -vE '^[^:]+:[0-9]+:[[:space:]]*(/\*|\*|//)')
