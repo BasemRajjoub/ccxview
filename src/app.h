@@ -853,6 +853,28 @@ void app_clip_hover(float px, float py, bool over_view);   /* the mouse moved: w
    plane): what lies where n . p > d is not drawn, and a click passes through it; false: no cut */
 bool app_clip_plane(float n[3], float* d);
 size_t app_clip_text(char* out, size_t n);       /* the plane and the centre as text, for the clipboard */
+/* Saved clip planes, kept with the model (its .ccxview): named presets of the one clip
+   plane, ticked on and off. An axis plane through a node follows the node (it is placed
+   where the node is drawn when switched on); else it stays at its coordinate. */
+enum { CV_CLIP_SAVED_MAX = 32 };
+typedef struct {
+    char     name[48];
+    bool     three;          /* through three nodes (ids), else along axis */
+    bool     flip;           /* invert: the other side kept */
+    int      axis;           /* 0..2 */
+    float    at;             /* the axis plane's coordinate (model units) */
+    uint32_t node;           /* the axis plane's node (file id), 0: none */
+    uint32_t ids[3];         /* the three nodes (file ids) */
+} cv_clip_saved;
+int  app_clip_saved_count(void);
+const cv_clip_saved* app_clip_saved_at(int i);
+bool app_clip_save(const char* name);            /* the plane shown now, under name ("": plane N); false: no plane, or full */
+bool app_clip_saved_add(const cv_clip_saved* p); /* one read back from the file */
+void app_clip_saved_delete(int i);
+void app_clip_saved_clear(void);
+bool app_clip_saved_show(int i);                 /* the clip plane to it; false: a node of it is gone */
+bool app_clip_saved_shown(int i);                /* the clip is on, and on this plane */
+void app_clip_saved_text(int i, char* out, size_t n);   /* what it is: "X = 12.5", "X through node 940", "nodes 1, 2, 3" */
 bool app_sel_csv(void);                          /* the selection to <model>_selection.csv */
 size_t app_sel_ids(char* out, size_t n);         /* its element ids, 16 a line, comma separated (an *ELSET body) */
 void app_menu_open(float x, float y);            /* the context menu at this pixel, what lies there picked */

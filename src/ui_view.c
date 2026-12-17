@@ -173,6 +173,7 @@ void section_view(struct nk_context* ctx, float s, float row) {
             G.clip_axis = ax; G.clip_free = false;
         }
         if (G.clip_on) uii_clip_body(ctx);
+        uii_clip_saved(ctx);
         /* crop box: elements whose centre is outside are removed, so the cut
            shows real element faces, not a hollow shell */
         if (uik_check(ctx, "Crop box", &G.crop_on, "Remove elements whose centre lies outside the box, so the cut shows real element faces"))

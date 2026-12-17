@@ -59,3 +59,42 @@ void uii_clip_body(struct nk_context* ctx) {
         uik_note(ctx, t);
     }
 }
+
+/* Saved planes: the plane shown kept under a name, with the model (its .ccxview); a
+   tick shows one (the clip on, at that plane), unticking it switches the clip off.
+   Shown with the clip off too, so a saved plane is one click away. */
+void uii_clip_saved(struct nk_context* ctx) {
+    static char name[48];
+    float s = ui_scale();
+    int n = app_clip_saved_count();
+    if (!G.clip_on && !n) return;
+    if (G.clip_on) {
+        uik_wide_row(ctx, 56 * s);
+        tip(ctx, "A name for the plane shown (empty: plane 1, plane 2 ...)");
+        nk_edit_string_zero_terminated(ctx, NK_EDIT_FIELD, name, (int)sizeof name, nk_filter_default);
+        uii_test_mark(ctx, "#clip save");
+        tip(ctx, "Keep the plane shown under this name, with the model (its .ccxview): tick it below to come back to it");
+        if (nk_button_label(ctx, "save") && app_clip_save(name)) name[0] = 0;
+    }
+    int drop = -1;
+    for (int i = 0; i < n; i++) {
+        const cv_clip_saved* p = app_clip_saved_at(i);
+        char what[96], tp[200], mk[80];
+        app_clip_saved_text(i, what, sizeof what);
+        snprintf(tp, sizeof tp, "%s: show this plane (untick: the clip off)", what);
+        uik_wide_row(ctx, 40 * s);
+        nk_bool on = app_clip_saved_shown(i);
+        snprintf(mk, sizeof mk, "#clip plane %s", p->name);
+        uii_test_mark(ctx, mk);
+        tip(ctx, tp);
+        if (nk_checkbox_label(ctx, p->name, &on)) {
+            if (on && !app_clip_saved_show(i)) snprintf(G.note, sizeof G.note, "clip: a node of \"%s\" is not in this model", p->name), G.note_t = cv_now();
+            if (!on) G.clip_on = false;
+        }
+        snprintf(mk, sizeof mk, "#clip del %s", p->name);
+        uii_test_mark(ctx, mk);
+        tip(ctx, "Forget this saved plane");
+        if (nk_button_label(ctx, "del")) drop = i;
+    }
+    if (drop >= 0) app_clip_saved_delete(drop);
+}

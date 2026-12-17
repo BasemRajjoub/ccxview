@@ -3,7 +3,7 @@
    (camera, step, field, clip, crop, symmetry, layers, colours), units, groups
    switched off, ticked and hidden sets, hand-hidden elements, the path, the kept
    stress classification lines, the named selections, the history node, the
-   comparison run, imported STL files, measurements, labels and symbols. Restored when the model opens, written a moment after it changes
+   comparison run, imported STL files, measurements, saved clip planes, labels and symbols. Restored when the model opens, written a moment after it changes
    (and before another file opens, and at quit). ccxview never writes the
    solver's own files: a .frd may still be being written. The view state files
    (Export > save view state) are the view part alone, with the same keys.
@@ -650,6 +650,41 @@ static void measure_get(const cv_cfg* c) {
     }
 }
 
+/* ---- saved clip planes: clip_plane1 = axis x 12.5 0 940 name | nodes 1 2 3 0 name
+   (axis, coordinate, inverted, node id or 0; or the three node ids, inverted; then the name) */
+
+static void clipsave_put(cv_cfg* c) {
+    static const char ax[] = "xyz";
+    for (int i = 0; i < app_clip_saved_count(); i++) {
+        const cv_clip_saved* p = app_clip_saved_at(i);
+        char key[24], v[160];
+        if (p->three) snprintf(v, sizeof v, "nodes %u %u %u %d %s", p->ids[0], p->ids[1], p->ids[2], p->flip, p->name);
+        else snprintf(v, sizeof v, "axis %c %.9g %d %u %s", ax[p->axis], p->at, p->flip, p->node, p->name);
+        snprintf(key, sizeof key, "clip_plane%d", i + 1);
+        cv_cfg_set(c, key, v);
+    }
+}
+
+static void clipsave_get(const cv_cfg* c) {
+    app_clip_saved_clear();
+    for (int k = 0; k < c->n; k++) {
+        if (!numbered(c->a[k].key, "clip_plane")) continue;
+        cv_clip_saved p = {0};
+        char a = 0, name[64] = "";
+        int fl = 0, used = 0;
+        const char* v = c->a[k].val;
+        if (sscanf(v, "nodes %u %u %u %d %n", &p.ids[0], &p.ids[1], &p.ids[2], &fl, &used) >= 4 && used) p.three = true;
+        else if (sscanf(v, "axis %c %f %d %u %n", &a, &p.at, &fl, &p.node, &used) >= 4 && used && strchr("xyzXYZ", a) && a) {
+            p.axis = (a | 32) - 'x';
+            if (!isfinite(p.at)) continue;
+        } else continue;
+        p.flip = fl != 0;
+        snprintf(name, sizeof name, "%s", v + used);
+        snprintf(p.name, sizeof p.name, "%s", name);
+        app_clip_saved_add(&p);
+    }
+}
+
 /* ---- labels moved by hand: label1 = node 940 12 -30 (kind, id, offset in px) ------ */
 
 static void moved_put(cv_cfg* c) {
@@ -769,6 +804,7 @@ static const part PARTS[] = {
     { "scl",     scl_put,     scl_get,     false },   /* node indices: read again after a reload (it may renumber) */
     { "stl",     stl_put,     stl_get,     true  },
     { "measure", measure_put, measure_get, true  },
+    { "clip planes", clipsave_put, clipsave_get, true },
     { "labels",  moved_put,   moved_get,   true  },
     { "selections", nsel_put, nsel_get,    false },
 };
@@ -883,6 +919,7 @@ void app_sidecar_load(bool reload) {
         SC.said = false;
         app_scl_clear();
         app_label_moved_clear();
+        app_clip_saved_clear();
         memset(&G.home, 0, sizeof G.home);   /* the home view is the model's own */
     }
     if (!app_sidecar_on() || !app_sidecar_path(SC.path, sizeof SC.path)) return;
@@ -915,6 +952,7 @@ void app_sidecar_forget(void) {
     bool gone = have && cv_remove(p);
     app_scl_clear();
     app_measure_clear();                    /* the same path reopened keeps these otherwise */
+    app_clip_saved_clear();
     app_stl_clear();
     app_label_moved_clear();
     snprintf(G.note, sizeof G.note, gone ? "forgot %s: the model opened afresh" : "nothing kept for this model (%s): opened afresh",

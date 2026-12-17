@@ -760,6 +760,11 @@ it was left, and at first the filters and the kept ones are folded:
   Clip & crop, copy), so three nodes on a hole edge give the hole's centre and a cut across it. Nodes are
   typed by their file id or picked with a click; the plane is kept in the model's view file. "cut edges"
   draws the element edges on the filled cut (ParaView's Surface With Edges), "invert" keeps the other side.
+- Saved clip planes (View > Clip & crop, "save"): the plane shown is kept under a name, with the model in
+  its `.ccxview` (`clip_plane1 = axis x 12.5 0 940 plane 1`: axis, coordinate, inverted, node id or 0,
+  name; or `nodes 1 2 3 0 name`). Each one is a tick: ticked, the clip plane goes to it; unticked, the
+  clip is off. A plane put through a node along X, Y or Z stays through that node: switched on, it is
+  placed where the node is drawn then (the step and deformation shown). One plane cuts at a time.
 - Clip plane with the cut filled, crop box, mirror symmetry, cyclic symmetry,
   replicate (rows of copies of a periodic model).
 - Labels on the model (Fields > Labels), any mix at once: node or element ids, the field's value at

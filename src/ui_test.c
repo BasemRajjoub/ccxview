@@ -6,6 +6,7 @@
    time: a press on a window makes that window the active one, able to take input.
    A failed case saves the window as DIR/ui-test-N.png. scripts/ui-test.sh runs it. */
 #include "app.h"
+#include "cfg.h"
 #include "ui.h"
 #include "sokol_app.h"
 #include "sokol_gfx.h"
@@ -925,6 +926,33 @@ static bool clip_is_free(struct nk_context* ctx) { return G.clip_free && G.clip_
 static bool clip_is_axis(struct nk_context* ctx) { return G.clip_on && !G.clip_free; }
 static bool clipped(struct nk_context* ctx) { return G.clip_on && !G.menu_on; }
 static void unclip(struct nk_context* ctx) { G.clip_on = false; }
+/* saved clip planes: one through the first node along X, kept in the .ccxview */
+static void clip_node_x(struct nk_context* ctx) {
+    app_clip_saved_clear(); G.clip_axis = 0; G.clip_flip = false; app_clip_node(G.frd.node_id[0]);
+}
+static bool csv_one(struct nk_context* ctx) {
+    const cv_clip_saved* p = app_clip_saved_at(0);
+    return app_clip_saved_count() == 1 && p && !p->three && p->axis == 0 && p->node == G.frd.node_id[0] &&
+           !strcmp(p->name, "plane 1") && app_clip_saved_shown(0);
+}
+static void clip_nudge(struct nk_context* ctx) { G.clip_pos = G.clip_pos > 0.5f ? G.clip_pos - 0.2f : G.clip_pos + 0.2f; }
+static bool csv_not_shown(struct nk_context* ctx) { return G.clip_on && !app_clip_saved_shown(0); }
+static bool csv_shown(struct nk_context* ctx) { return G.clip_on && app_clip_saved_shown(0); }
+static bool csv_off(struct nk_context* ctx) { return !G.clip_on && app_clip_saved_count() == 1; }
+static bool csv_in_file(struct nk_context* ctx) {          /* written, and read back as it was */
+    char path[1100];
+    if (!app_sidecar_save() || !app_sidecar_path(path, sizeof path)) return false;
+    cv_cfg c = {0};
+    bool ok = cv_cfg_load(&c, path) && strstr(cv_cfg_get(&c, "clip_plane1", ""), "plane 1") != NULL;
+    cv_cfg_free(&c);
+    return ok;
+}
+static void csv_reread(struct nk_context* ctx) { app_clip_saved_clear(); app_sidecar_load(false); }
+static bool csv_back(struct nk_context* ctx) {
+    const cv_clip_saved* p = app_clip_saved_at(0);
+    return app_clip_saved_count() == 1 && p && p->node == G.frd.node_id[0] && !strcmp(p->name, "plane 1");
+}
+static bool csv_none(struct nk_context* ctx) { return app_clip_saved_count() == 0; }
 /* the selection CSV beside the model: a header and a row per selected element */
 static bool csv_saved(struct nk_context* ctx) {
     char path[1100];
@@ -2567,6 +2595,15 @@ static const step script[] = {
     AT_TIP("Scene", "Pick three nodes: click them"), CLICK, WAIT(2), EXPECT(clip_arm_three, "three clicks wait"),
     DO(clip_three_now), WAIT(3), EXPECT(clip_is_free, "the plane through three nodes, the circle known"),
     AT_TIP("Scene", "Back to a plane along the axis"), CLICK, WAIT(2), EXPECT(clip_is_axis, "an axis plane again"),
+    DO(clip_done), WAIT(2),
+
+    CASE("clip plane: saved under a name, ticked off and on, kept in the .ccxview, deleted"),
+    DO(clip_panel), DO(clip_node_x), WAIT(3), AT_TIP("Scene", "#clip save"), CLICK, WAIT(2), EXPECT(csv_one, "plane 1 saved through the node, shown"),
+    DO(clip_nudge), WAIT(2), EXPECT(csv_not_shown, "the plane moved: the saved one is not ticked"),
+    AT_TIP("Scene", "#clip plane plane 1"), CLICK, WAIT(2), EXPECT(csv_shown, "ticked: back at the saved plane"),
+    AT_TIP("Scene", "#clip plane plane 1"), CLICK, WAIT(2), EXPECT(csv_off, "unticked: the clip off, the plane kept"),
+    EXPECT(csv_in_file, "in the model's .ccxview"), DO(csv_reread), WAIT(10), EXPECT(csv_back, "read back from it"),
+    AT_TIP("Scene", "#clip del plane 1"), CLICK, WAIT(2), EXPECT(csv_none, "deleted"),
     DO(clip_done), WAIT(2),
 
     CASE("menu: look from +X"),

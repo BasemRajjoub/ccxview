@@ -8,6 +8,7 @@
 #include "cap.h"
 #include "clipplane.h"
 #include <stdio.h>
+#include <math.h>
 
 static bool node_xyz(uint32_t id, double p[3]) {
     uint32_t i = cv_frd_node_index(&G.frd, id);
@@ -20,9 +21,12 @@ static bool node_xyz(uint32_t id, double p[3]) {
 
 static void note(const char* t) { snprintf(G.note, sizeof G.note, "%s", t); G.note_t = cv_now(); }
 
+static uint32_t last_node;   /* the node the axis plane was last put through (file id) */
+
 bool app_clip_node(uint32_t id) {
     double p[3], lo[3] = { G.bmin.x, G.bmin.y, G.bmin.z }, hi[3] = { G.bmax.x, G.bmax.y, G.bmax.z };
     if (!node_xyz(id, p)) { note("clip: that node is not in the model"); return false; }
+    last_node = id;
     G.clip_free = false;
     int k = G.clip_axis % 3;
     /* exact, not held to 0..1: a node drawn displaced beyond the model's box is still met */
@@ -157,4 +161,116 @@ size_t app_clip_text(char* out, size_t n) {
                                     "circle centre %g, %g, %g  radius %g\n",
                             G.clip_ids[0], G.clip_ids[1], G.clip_ids[2], G.clip_fn[0], G.clip_fn[1], G.clip_fn[2], G.clip_fd,
                             G.clip_c[0], G.clip_c[1], G.clip_c[2], G.clip_r);
+}
+
+/* ---- saved planes ------------------------------------------------------------------- */
+
+static cv_clip_saved saved[CV_CLIP_SAVED_MAX];
+static int n_saved;
+
+int app_clip_saved_count(void) { return n_saved; }
+const cv_clip_saved* app_clip_saved_at(int i) { return i >= 0 && i < n_saved ? &saved[i] : NULL; }
+void app_clip_saved_clear(void) { n_saved = 0; }
+
+void app_clip_saved_delete(int i) {
+    if (i < 0 || i >= n_saved) return;
+    memmove(&saved[i], &saved[i + 1], (size_t)(n_saved - i - 1) * sizeof *saved);
+    n_saved--;
+}
+
+/* the axis plane's coordinate now (model units) */
+static double axis_at(void) {
+    const float lo[3] = { G.bmin.x, G.bmin.y, G.bmin.z }, hi[3] = { G.bmax.x, G.bmax.y, G.bmax.z };
+    int k = G.clip_axis % 3;
+    return lo[k] + (double)(hi[k] - lo[k]) * G.clip_pos;
+}
+
+static double tol(void) { return 1e-5 * (G.diag > 0 ? G.diag : 1.0); }
+
+/* a name: printable, one line */
+static void set_name(cv_clip_saved* p, const char* name) {
+    size_t j = 0;
+    for (const char* c = name; c && *c && j + 1 < sizeof p->name; c++)
+        p->name[j++] = (unsigned char)*c < 32 ? ' ' : *c;
+    while (j && p->name[j - 1] == ' ') j--;
+    p->name[j] = 0;
+    if (!p->name[0]) {                               /* plane N: the first N no other has */
+        for (int n = 1;; n++) {
+            char t[48];
+            snprintf(t, sizeof t, "plane %d", n);
+            bool used = false;
+            for (int i = 0; i < n_saved; i++) used |= !strcmp(saved[i].name, t);
+            if (!used) { snprintf(p->name, sizeof p->name, "%s", t); break; }
+        }
+    }
+}
+
+bool app_clip_saved_add(const cv_clip_saved* p) {
+    if (n_saved >= CV_CLIP_SAVED_MAX || !p) return false;
+    cv_clip_saved q = *p;
+    q.axis = q.axis < 0 || q.axis > 2 ? 0 : q.axis;
+    if (!isfinite(q.at)) q.at = 0.f;
+    char name[48];
+    snprintf(name, sizeof name, "%s", p->name);
+    set_name(&q, name);
+    saved[n_saved++] = q;
+    return true;
+}
+
+bool app_clip_save(const char* name) {
+    if (!G.loaded || !G.clip_on) { note("clip: switch the clip plane on first"); return false; }
+    if (n_saved >= CV_CLIP_SAVED_MAX) { note("clip: no room for more saved planes"); return false; }
+    cv_clip_saved p = { .three = G.clip_free, .flip = G.clip_flip, .axis = G.clip_axis % 3 };
+    if (p.three) memcpy(p.ids, G.clip_ids, sizeof p.ids);
+    else {
+        p.at = (float)axis_at();
+        double q[3];                                 /* still through the node it was put through: keep that */
+        if (last_node && node_xyz(last_node, q) && fabs(q[p.axis] - p.at) <= tol()) p.node = last_node;
+    }
+    char nm[48];
+    snprintf(nm, sizeof nm, "%s", name ? name : "");
+    set_name(&p, nm);
+    saved[n_saved++] = p;
+    return true;
+}
+
+bool app_clip_saved_show(int i) {
+    const cv_clip_saved* p = app_clip_saved_at(i);
+    if (!p || !G.loaded) return false;
+    G.clip_arm = 0;
+    if (p->three) {
+        if (!app_clip_three(p->ids)) return false;
+    } else {
+        G.clip_axis = p->axis;
+        if (!p->node || !app_clip_node(p->node)) {   /* a node gone: its coordinate */
+            const float lo[3] = { G.bmin.x, G.bmin.y, G.bmin.z }, hi[3] = { G.bmax.x, G.bmax.y, G.bmax.z };
+            int k = p->axis;
+            G.clip_free = false;
+            G.clip_pos = hi[k] > lo[k] ? (p->at - lo[k]) / (hi[k] - lo[k]) : 0.5f;
+        }
+    }
+    G.clip_flip = p->flip;
+    G.clip_on = true;
+    return true;
+}
+
+bool app_clip_saved_shown(int i) {
+    const cv_clip_saved* p = app_clip_saved_at(i);
+    if (!p || !G.loaded || !G.clip_on || G.clip_flip != p->flip || G.clip_free != p->three) return false;
+    if (p->three) return !memcmp(G.clip_ids, p->ids, sizeof p->ids);
+    if (G.clip_axis % 3 != p->axis) return false;
+    double q[3], at = p->at;
+    if (p->node && node_xyz(p->node, q)) at = q[p->axis];
+    return fabs(axis_at() - at) <= tol();
+}
+
+void app_clip_saved_text(int i, char* out, size_t n) {
+    const cv_clip_saved* p = app_clip_saved_at(i);
+    if (!n) return;
+    out[0] = 0;
+    if (!p) return;
+    static const char ax[] = "XYZ";
+    if (p->three) snprintf(out, n, "nodes %u, %u, %u%s", p->ids[0], p->ids[1], p->ids[2], p->flip ? ", inverted" : "");
+    else if (p->node) snprintf(out, n, "%c through node %u%s", ax[p->axis], p->node, p->flip ? ", inverted" : "");
+    else snprintf(out, n, "%c = %.6g%s", ax[p->axis], p->at, p->flip ? ", inverted" : "");
 }
