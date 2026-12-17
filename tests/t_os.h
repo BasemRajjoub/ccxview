@@ -115,10 +115,13 @@ static void test_os(void) {
     else snprintf(shell, sizeof shell, "/bin/sh");
     CHECK(cv_is_exec(shell));
     CHECK(!cv_find_program("ccxview-surely-no-such-program", env, sizeof env));
-    const char* say[] = { shell, CV_OS_WINDOWS ? "/c" : "-c", CV_OS_WINDOWS ? "echo hello& cd& exit 3" : "echo hello; pwd; exit 3", NULL };
+    const char* say[] = { shell, CV_OS_WINDOWS ? "/c" : "-c",
+                          CV_OS_WINDOWS ? "echo hello& echo here> here.txt& exit 3" : "echo hello; echo here > here.txt; exit 3", NULL };
     CHECK_EQ(cv_run(say, root, out, 30), 3);
     CHECK(t_os_holds(out, "hello"));
-    CHECK(t_os_holds(out, "t_os_" T_OS_UNI));               /* it ran in the folder asked */
+    snprintf(f, sizeof f, "%s%chere.txt", root, sep);         /* it ran in the folder asked (cmd prints a folder in */
+    CHECK(t_os_holds(f, "here"));                            /* the console's code page, so ask for a file instead) */
+    CHECK(cv_remove(f));
     const char* nap[] = { shell, CV_OS_WINDOWS ? "/c" : "-c", CV_OS_WINDOWS ? "ping -n 30 127.0.0.1" : "sleep 30", NULL };
     t0 = cv_now();
     CHECK_EQ(cv_run(nap, root, out, 0.5), -1);              /* killed */
