@@ -896,7 +896,7 @@ static void do_keyword(P* p, const char* s, const char* e) {
 }
 
 /* the data line just read named a set or surface: entries [first, now) of kind came from it */
-static __attribute__((noinline)) void src_add(P* p, int kind, const char* tok, size_t first, size_t now) {
+static CV_NOINLINE void src_add(P* p, int kind, const char* tok, size_t first, size_t now) {
     if (now <= first || (tok[0] >= '0' && tok[0] <= '9')) return;
     cv_loadsrc s;
     s.kind = (uint8_t)kind; s.first = (uint32_t)first; s.n = (uint32_t)(now - first);
@@ -942,7 +942,7 @@ static int label_face(const char* lab) {
 }
 
 /* the data lines of sections and material properties (kept out of do_data: its hot paths are nodes and elements) */
-static __attribute__((noinline)) void data_props(P* p, const char* s, const char* e) {
+static CV_NOINLINE void data_props(P* p, const char* s, const char* e) {
     char f[32][64];
     switch (p->st) {
         case S_SECINFO: {                     /* shell: thickness; beam: dimensions, then the direction */

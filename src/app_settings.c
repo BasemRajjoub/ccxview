@@ -9,7 +9,6 @@
    field, sets, paths, kept lines) is in its <model>.ccxview instead (app_sidecar.c). */
 #include <stdarg.h>
 #include <math.h>
-#include <strings.h>
 #include "app_int.h"
 #include "web.h"
 #include "cfg.h"

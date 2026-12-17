@@ -12,11 +12,6 @@
    the ini across models: "STEEL=Stainless steel;..."), else like the one look.c guesses
    from its name and constants. */
 #include <math.h>
-#ifdef _WIN32
-#define strncasecmp _strnicmp
-#else
-#include <strings.h>
-#endif
 #include "app_int.h"
 #include "look.h"
 #include "nrm.h"

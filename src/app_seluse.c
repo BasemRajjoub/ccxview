@@ -6,7 +6,6 @@
 #include "app_int.h"
 #include <ctype.h>
 #include <stdio.h>
-#include <strings.h>
 
 /* ---- the deck sets it overlaps ----------------------------------------------------- */
 

@@ -27,7 +27,6 @@
 #include "sokol_nuklear.h"
 #include <ctype.h>
 #include <math.h>
-#include <strings.h>
 
 /* the release version, from the VERSION file: the build passes it bare
    (-DCV_VERSION_NUM=1.2.3, no quotes to survive every shell) */
@@ -43,11 +42,6 @@ const char* app_version(void) { return CV_VERSION; }
 
 /* --crash-test: a deliberate null write two calls deep, to check the crash report
    and that scripts/symbolize.sh names these two functions */
-#if defined(__GNUC__)
-#define CV_NOINLINE __attribute__((noinline))
-#else
-#define CV_NOINLINE
-#endif
 static int* volatile crash_test_ptr;          /* NULL, unknown to the optimiser */
 static CV_NOINLINE void crash_test_b(void) { cv_log_set_context("--crash-test"); *crash_test_ptr = 1; }
 static CV_NOINLINE void crash_test_a(void) { cv_logf("--crash-test: writing to NULL"); crash_test_b(); cv_logf("survived"); }

@@ -15,7 +15,6 @@
 #include "nk.h"
 #include "sokol_nuklear.h"
 #include <math.h>
-#include <strings.h>
 #include "ui_int.h"
 
 enum { LW = 52 };          /* the rows' labels, px at scale 1: the pane is narrow */

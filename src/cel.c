@@ -2,7 +2,6 @@
 #include "cel.h"
 #include "inp.h"
 #include <ctype.h>
-#include <strings.h>
 
 /* a set as read: its name and where it first stood in the file */
 typedef struct { char name[64]; int step, inc, att, it; uint32_t n, order; } rset;

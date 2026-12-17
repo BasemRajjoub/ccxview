@@ -30,6 +30,9 @@ clear the quarantine flag with `xattr -d com.apple.quarantine ccxview`. This bui
 less tested than Linux and Windows; please report problems.
 
 Dependencies: a C compiler and, on Linux, X11 and OpenGL development headers.
+The sources build with GCC, clang, mingw-w64 and MSVC. For MSVC's sake, use
+`strcasecmp` and `CV_NOINLINE` from `src/base.h`, never `<strings.h>` or
+`__attribute__` directly (`make test` checks this; the `msvc` workflow runs `build.bat`).
 Everything else is vendored (sokol, Nuklear, stb_image_write, stb_sprintf,
 TinyExpr, miniz, minih264e, minimp4, tinyfiledialogs), and the UI fonts are
 compiled in (Inter, Noto Sans Math, Lucide icons; regenerate with

@@ -8,7 +8,6 @@
 #include "ui.h"
 #include "nk.h"
 #include <math.h>
-#include <strings.h>
 
 extern const unsigned char cv_font_text[];
 extern const unsigned cv_font_text_size;

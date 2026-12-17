@@ -4,7 +4,6 @@
 #include "frd.h"         /* CV_PYR5 */
 #include <math.h>
 #include <string.h>
-#include <strings.h>
 
 #define DEG (3.14159265358979323846 / 180)
 

@@ -10,7 +10,6 @@
 #include "report.h"
 #include "web.h"
 #include "sokol_app.h"
-#include <strings.h>
 
 bool cv_save_png_rgb_region(const char* path, int x, int y, int w, int h, int fb_h);
 

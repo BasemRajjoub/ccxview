@@ -9,6 +9,17 @@
 #include <string.h>
 #include <stdio.h>
 
+/* What GCC, clang and mingw spell one way and MSVC (build.bat) another. Use these, not
+   <strings.h> or __attribute__ directly: scripts/check-sources.sh refuses those. */
+#ifdef _MSC_VER
+#define strcasecmp  _stricmp
+#define strncasecmp _strnicmp
+#define CV_NOINLINE __declspec(noinline)
+#else
+#include <strings.h>
+#define CV_NOINLINE __attribute__((noinline))
+#endif
+
 #define CV_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define CV_MAX(a, b) ((a) > (b) ? (a) : (b))
 #define CV_COUNT(a)  (sizeof(a) / sizeof((a)[0]))

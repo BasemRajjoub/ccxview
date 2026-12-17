@@ -1,0 +1,25 @@
+# msvc.yml -- build.bat with MSVC on every push and pull request that touches the sources.
+# The release builds Windows with mingw (release.yml), which accepts GCC-isms MSVC refuses
+# (<strings.h>, __attribute__): without this job build.bat breaks unnoticed (issue #67).
+name: msvc
+on:
+  push:
+    paths: [src/**, vendor/**, res/**, build.bat, VERSION, .github/workflows/msvc.yml]
+  pull_request:
+    paths: [src/**, vendor/**, res/**, build.bat, VERSION, .github/workflows/msvc.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-bat:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ilammy/msvc-dev-cmd@v1          # the "Developer Command Prompt": cl, rc, link on PATH
+      - name: build.bat
+        shell: cmd
+        run: call build.bat console
+      - name: it runs
+        shell: cmd
+        run: build\ccxview.exe --version

@@ -28,7 +28,6 @@
 #include "cel.h"
 #include "log.h"
 #include <math.h>
-#include <strings.h>
 
 typedef char cinfo_cats_fit[sizeof(((cv_cinfo*)0)->cat) / sizeof(int) == CV_CST_N ? 1 : -1];
 

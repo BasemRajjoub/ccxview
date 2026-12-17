@@ -13,7 +13,6 @@
 #include "sample.h"
 #include "sokol_app.h"
 #include <math.h>
-#include <strings.h>
 
 /* ---- background jobs ------------------------------------------------------------ */
 

@@ -7,11 +7,6 @@
 #include "app.h"
 #include "cgx.h"
 #include "fbd.h"
-#ifdef _WIN32
-#define strncasecmp _strnicmp
-#else
-#include <strings.h>
-#endif
 
 static struct {
     cv_fbd g;

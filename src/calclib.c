@@ -1,7 +1,6 @@
 #include "calclib.h"
 #include "cfg.h"
 #include "os.h"
-#include <strings.h>
 
 bool cv_calclib_default_path(char* out, size_t n) {
     char ini[1024];

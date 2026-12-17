@@ -18,7 +18,6 @@
 #include "os.h"
 #include <math.h>
 #include <ctype.h>
-#include <strings.h>
 
 enum { NAM_MAX = 8 };
 

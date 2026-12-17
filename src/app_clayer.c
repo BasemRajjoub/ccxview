@@ -21,7 +21,6 @@
 #include "app_int.h"
 #include "clayer.h"
 #include <math.h>
-#include <strings.h>
 
 const char* const cv_cby_names[CV_CBY_N] = { "gap", "pressure", "slip", "shear", "status" };
 const char* const cv_cdraw_names[CV_CDRAW_N] = { "layer", "links", "ccx" };

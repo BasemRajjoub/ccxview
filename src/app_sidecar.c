@@ -26,7 +26,6 @@
 #include "quality.h"
 #include "cpal.h"
 #include <math.h>
-#include <strings.h>
 
 /* ---- typed reads that never take a value out of range ----------------------------- */
 

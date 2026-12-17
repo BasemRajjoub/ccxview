@@ -9,7 +9,6 @@
 #include "seltopo.h"
 #include <math.h>
 #include <stdio.h>
-#include <strings.h>
 #include <ctype.h>
 
 static bool shown(uint32_t e) { return !G.vis || G.vis[e]; }
