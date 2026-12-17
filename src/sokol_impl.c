@@ -48,6 +48,7 @@ static unsigned char* cv_png_deflate(unsigned char* data, int len, int* out_len,
     return out;
 }
 #define STBIW_ZLIB_COMPRESS cv_png_deflate
+#define STBIW_WINDOWS_UTF8                  /* file names are UTF-8, as everywhere in ccxview */
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb_image_write.h"
 

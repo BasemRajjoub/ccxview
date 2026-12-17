@@ -229,11 +229,7 @@ void init_group_colors(void) {
    carrying the element's value (robust on every driver). Above ELEMTRI_MAX
    triangles that would cost too much memory, so the per-triangle texture path
    (gl_PrimitiveID) takes over. */
-#ifdef __EMSCRIPTEN__
-enum { ELEMTRI_MAX = 1 << 30 };           /* WebGL2 has no gl_PrimitiveID */
-#else
-enum { ELEMTRI_MAX = 4000000 };
-#endif
+enum { ELEMTRI_MAX = CV_OS_WEB ? 1 << 30 : 4000000 };    /* WebGL2 has no gl_PrimitiveID */
 
 void refresh_tri_values(void) {
     if (app_en_active()) {                     /* a value for every node of every element: its own streams */
@@ -607,7 +603,7 @@ void app_formulas_import(const char* path) {
     app_formulas();
     char m[1200];
     int bad = 0, dup = 0, first = 0;
-    FILE* f = fopen(path, "rb");
+    FILE* f = cv_fopen(path, "rb");
     if (f) {
         fseek(f, 0, SEEK_END);
         long sz = ftell(f);
@@ -639,7 +635,7 @@ void app_formulas_export(void) {
     char base[1024], path[1100];
     snprintf(base, sizeof base, "%s", G.loaded ? G.path : g_lib_path);
     char* dot = strrchr(base, '.');
-    char* sep = strrchr(base, cv_path_sep());
+    char* sep = cv_last_sep(base);
     if (dot && (!sep || dot > sep)) *dot = 0;
     snprintf(path, sizeof path, "%s_formulas.txt", base);
     bool ok = cv_calclib_save(&g_lib, path);

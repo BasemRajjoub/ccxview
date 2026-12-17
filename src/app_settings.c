@@ -586,7 +586,7 @@ void settings_add_recent(const char* path) {
     cv_cfg_add_recent(&C, abs);
     char dir[1024];
     snprintf(dir, sizeof dir, "%s", abs);
-    char* s = strrchr(dir, cv_path_sep());
+    char* s = cv_last_sep(dir);
     if (s) { *s = 0; cv_cfg_set(&C, "last_dir", dir); }
     /* written now, not only on a clean exit: closing the console, Ctrl+C or a
        crash would otherwise lose it. Scripted runs leave the file alone. */

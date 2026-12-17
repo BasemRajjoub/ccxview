@@ -71,9 +71,7 @@ unsigned char* cv_read_pixels_region(int x, int y, int w, int h, int fb_h);
 void cv_snk_before_shutdown(void);
 
 static void init(void) {
-#ifdef _WIN32
-    cv_set_window_icon(sapp_win32_get_hwnd());
-#endif
+    cv_set_window_icon(sapp_win32_get_hwnd());      /* (nothing elsewhere) */
     sg_setup(&(sg_desc){ .environment = sglue_environment(), .logger.func = app_log });
     snk_setup(&(snk_desc_t){
         .dpi_scale = 1.0f,               /* we work in framebuffer pixels; ui.c scales */
@@ -196,7 +194,7 @@ static void init(void) {
     app_view(CV_VIEW_ISO);
     ui_init();
     cv_exe_dir(G.exe_dir, sizeof G.exe_dir);
-    if (getenv("CCXVIEW_NO_NATIVE_DIALOG")) G.native_dlg_missing = true;
+    if (cv_has_env("CCXVIEW_NO_NATIVE_DIALOG")) G.native_dlg_missing = true;
     if (O.gp) G.show_gp = true;
     if (O.vectors) G.show_vec = true;
     if (O.tensor >= 0) { G.show_tensor = true; G.tensor_style = O.tensor; }
@@ -816,7 +814,7 @@ static bool video_begin(const char* suffix) {
     char base[1024];
     snprintf(base, sizeof base, "%s", G.path);
     char* dot = strrchr(base, '.');
-    char* sep = strrchr(base, cv_path_sep());
+    char* sep = cv_last_sep(base);
     if (dot && (!sep || dot > sep)) *dot = 0;
     int k = 0;
     do {
@@ -891,7 +889,7 @@ bool app_export_data(bool vtk) {
     char base[1024], path[1100], tag[24];
     snprintf(base, sizeof base, "%s", G.path);
     char* dot = strrchr(base, '.');
-    char* sep = strrchr(base, cv_path_sep());
+    char* sep = cv_last_sep(base);
     if (dot && (!sep || dot > sep)) *dot = 0;
     snprintf(path, sizeof path, "%s_%s.%s", base, step_tag(tag, sizeof tag), vtk ? "vtk" : "csv");
     const float* sc = G.has_field && G.field_src != 1 && !G.elem_mode ? G.scalar : NULL;
@@ -932,7 +930,7 @@ void export_now(void) {
     char base[1024], path[1100], tag[24];
     snprintf(base, sizeof base, "%s", G.path);
     char* dot = strrchr(base, '.');
-    char* sep = strrchr(base, cv_path_sep());
+    char* sep = cv_last_sep(base);
     if (dot && (!sep || dot > sep)) *dot = 0;
     int k = 0;
     if (G.seq_left > 0 && G.seq_steps) {
@@ -1110,7 +1108,7 @@ static void event(const sapp_event* ev) {
 
     switch (ev->type) {
         case SAPP_EVENTTYPE_FILES_DROPPED:
-#ifdef __EMSCRIPTEN__
+#if CV_OS_WEB
             cv_web_fetch_drops();
 #else
             {                                /* the model first, then the STLs as its imported geometry */
@@ -1336,12 +1334,10 @@ static void app_log(const char* tag, uint32_t level, uint32_t item, const char* 
     cv_logf("%s: %s%s (item %u, line %u)", tag ? tag : "?", level == 0 ? "PANIC " : level == 1 ? "error " : level == 2 ? "warning " : "",
             msg ? msg : "", item, line);
     if (level == 0 && tag && strcmp(tag, "sapp") == 0) {
-        bool gl_fail = false;
-#if defined(_WIN32)
-        gl_fail = item >= SAPP_LOGITEM_WIN32_WGL_FIND_PIXELFORMAT_FAILED && item <= SAPP_LOGITEM_WIN32_WGL_CREATE_CONTEXT_ATTRIBS_FAILED_OTHER;
-#elif defined(__linux__)
-        gl_fail = item >= SAPP_LOGITEM_LINUX_GLX_LOAD_LIBGL_FAILED && item <= SAPP_LOGITEM_LINUX_GLX_CREATE_WINDOW_FAILED;
-#endif
+        bool gl_fail =
+            CV_OS_WINDOWS ? item >= SAPP_LOGITEM_WIN32_WGL_FIND_PIXELFORMAT_FAILED && item <= SAPP_LOGITEM_WIN32_WGL_CREATE_CONTEXT_ATTRIBS_FAILED_OTHER
+          : CV_OS_LINUX   ? item >= SAPP_LOGITEM_LINUX_GLX_LOAD_LIBGL_FAILED && item <= SAPP_LOGITEM_LINUX_GLX_CREATE_WINDOW_FAILED
+          : false;
         if (gl_fail) cv_gpu_fallback();       /* returns only when no fallback exists */
     }
     slog_func(tag, level, item, msg, line, file, user);
@@ -1370,17 +1366,15 @@ static int tag_groups_arg(const char* v) {
 }
 
 sapp_desc sokol_main(int argc, char* argv[]) {
-#ifdef __EMSCRIPTEN__
+#if CV_OS_WEB
     cv_web_init();
 #endif
-#ifdef _WIN32
-    cv_attach_console();                      /* --check, --help etc. from a terminal */
-#endif
+    cv_attach_console();                      /* --check, --help etc. from a terminal (Windows; nothing elsewhere) */
     cv_gpu_remember_args(argc, argv);
     bool software = cv_gpu_is_software_run();
     const char* check = NULL;
     bool size_set = false, crash_test = false;
-    if (getenv("CCXVIEW_LOG")) cv_log_open(getenv("CCXVIEW_LOG"));
+    { char lp[2048]; const char* l = cv_getenv("CCXVIEW_LOG", lp, sizeof lp); if (l) cv_log_open(l); }
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--shot") && i + 1 < argc) O.shot_path = argv[++i];
         else if (!strcmp(argv[i], "--describe")) { O.describe = true; if (!O.shot_path) O.shot_path = ""; }
@@ -1521,13 +1515,13 @@ sapp_desc sokol_main(int argc, char* argv[]) {
         else if (!strcmp(argv[i], "--toolbar-window") && O.nopts < 32) O.opts[O.nopts++] = "tbar_edit=1";
         else if (!strcmp(argv[i], "--search") && i + 1 < argc) ui_search_set(argv[++i]);
         else if (!strcmp(argv[i], "--palette")) {      /* the palette open, a query typed when the next word is no file */
-            FILE* pf = i + 1 < argc ? fopen(argv[i + 1], "rb") : NULL;
+            FILE* pf = i + 1 < argc ? cv_fopen(argv[i + 1], "rb") : NULL;
             if (pf) fclose(pf);
             const char* q = i + 1 < argc && argv[i + 1][0] != '-' && !pf ? argv[++i] : NULL;
             ui_palette_open(q);
         }
         else if (!strcmp(argv[i], "--field-picker")) {   /* the top bar's field picker open, a query typed when the next word is no file */
-            FILE* pf = i + 1 < argc ? fopen(argv[i + 1], "rb") : NULL;
+            FILE* pf = i + 1 < argc ? cv_fopen(argv[i + 1], "rb") : NULL;
             if (pf) fclose(pf);
             ui_fpick_open(i + 1 < argc && argv[i + 1][0] != '-' && !pf ? argv[++i] : NULL);
         }
@@ -1635,7 +1629,7 @@ sapp_desc sokol_main(int argc, char* argv[]) {
     cv_log_install_crash_handler(".", "ccxview " CV_VERSION);
     if (crash_test) crash_test_a();
     if (software) cv_gpu_software_mode();
-    if (getenv("CCXVIEW_FAKE_NO_GPU") && !software) {   /* testing the fallback path */
+    if (cv_has_env("CCXVIEW_FAKE_NO_GPU") && !software) {   /* testing the fallback path */
         fprintf(stderr, "ccxview: CCXVIEW_FAKE_NO_GPU set, pretending the GL context failed\n");
         cv_gpu_fallback();
     }
@@ -1644,7 +1638,7 @@ sapp_desc sokol_main(int argc, char* argv[]) {
         .frame_cb = frame,
         .cleanup_cb = cleanup,
         .event_cb = event,
-#ifdef __EMSCRIPTEN__
+#if CV_OS_WEB
         .html5.canvas_selector = "#canvas",    /* the canvas follows the page: no width / height here */
         .max_dropped_files = 8,                /* a .frd with its siblings */
 #else

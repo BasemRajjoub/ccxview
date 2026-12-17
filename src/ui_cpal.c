@@ -60,7 +60,7 @@ static int from_current(void) {
 
 void app_cpal_import(const char* path) {
     char m[1200];
-    FILE* f = fopen(path, "rb");
+    FILE* f = cv_fopen(path, "rb");
     if (!f) { snprintf(m, sizeof m, "palettes: cannot read %s", path); cv_msg_add(&G.msgs, 0, false, m); return; }
     fseek(f, 0, SEEK_END);
     long sz = ftell(f);
@@ -93,7 +93,7 @@ static void export_json(int only) {
     if (G.loaded) snprintf(base, sizeof base, "%s", G.path);
     else if (!cv_cfg_default_path(base, sizeof base)) snprintf(base, sizeof base, "ccxview");
     char* dot = strrchr(base, '.');
-    char* sep = strrchr(base, cv_path_sep());
+    char* sep = cv_last_sep(base);
     if (dot && (!sep || dot > sep)) *dot = 0;
     const cv_pal* p = cv_pal_at(only);
     if (p) {
@@ -103,7 +103,7 @@ static void export_json(int only) {
         snprintf(path, sizeof path, "%s_palette_%s.json", base, nm);
     } else snprintf(path, sizeof path, "%s_palettes.json", base);
     char* j = cv_pal_export_json(only);
-    FILE* f = j ? fopen(path, "wb") : NULL;
+    FILE* f = j ? cv_fopen(path, "wb") : NULL;
     bool ok = f && fputs(j, f) >= 0;
     if (f && fclose(f)) ok = false;
     free(j);

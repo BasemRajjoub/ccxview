@@ -1,2 +1,4 @@
-/* ccxview Windows resources: the application icon (scripts/make_icon.py draws it) */
+/* ccxview Windows resources: the application icon (scripts/make_icon.py draws it) and the
+   manifest (UTF-8 code page, no elevation) */
 1 ICON "ccxview.ico"
+1 24 "ccxview.manifest"

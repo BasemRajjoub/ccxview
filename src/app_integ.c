@@ -366,7 +366,7 @@ bool app_integ_open_spec(const char* spec) {
 }
 
 void app_integ_csv_path(char* out, size_t n) {
-    const char* dot = strrchr(G.path, '.'), *sep = strrchr(G.path, cv_path_sep());
+    const char* dot = strrchr(G.path, '.'), *sep = cv_last_sep(G.path);
     int base = dot && dot > (sep ? sep : G.path) ? (int)(dot - G.path) : (int)strlen(G.path);
     char what[96];
     bool gen = !strcasecmp(GI.target, "selection") || !strcasecmp(GI.target, "shown");
@@ -377,7 +377,7 @@ void app_integ_csv_path(char* out, size_t n) {
 
 bool app_integ_csv(const char* path) {
     if (!GI.open || !GI.n) return false;
-    FILE* o = fopen(path, "wb");
+    FILE* o = cv_fopen(path, "wb");
     if (!o) return false;
     const char* lu = app_unit("DISP", 0);                    /* the volume and area in the length shown */
     if (GI.kind == CV_IK_NODES || !lu[0]) cv_fprintf(o, "step,time,%s", GI.kind == CV_IK_NODES ? "nodes" : GI.kind == CV_IK_SURFACE ? "area" : "volume");

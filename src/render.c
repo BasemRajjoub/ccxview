@@ -836,15 +836,12 @@ void cv_render_init(void) {
        the everyday view correct on every driver. */
     const char* body = kFS + strlen(GLSL_HDR);
     R.shd = make_shader(kFS);
-#ifdef __EMSCRIPTEN__
-    R.shd_prim = R.shd;                       /* WebGL2 has no gl_PrimitiveID; the expanded stream is used instead */
-#else
-    {
+    if (CV_OS_WEB) R.shd_prim = R.shd;        /* WebGL2 has no gl_PrimitiveID; the expanded stream is used instead */
+    else {
         static char prim[16384];
         snprintf(prim, sizeof prim, "%s#define PRIM 1\n%s", GLSL_HDR, body);
         R.shd_prim = make_shader(prim);
     }
-#endif
     /* the point variant: same source with SPHERE defined after the header */
     {
         static char sph[16384];

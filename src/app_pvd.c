@@ -65,7 +65,7 @@ bool app_export_pvd(void) {
     if (!G.loaded || g_run) return false;
     char dir[1024], name[256];
     snprintf(dir, sizeof dir, "%s", G.path);
-    char* sep = strrchr(dir, cv_path_sep());
+    char* sep = cv_last_sep(dir);
     snprintf(name, sizeof name, "%s", sep ? sep + 1 : dir);
     if (sep) *sep = 0; else snprintf(dir, sizeof dir, ".");
     char* dot = strrchr(name, '.');

@@ -30,9 +30,17 @@ clear the quarantine flag with `xattr -d com.apple.quarantine ccxview`. This bui
 less tested than Linux and Windows; please report problems.
 
 Dependencies: a C compiler and, on Linux, X11 and OpenGL development headers.
-The sources build with GCC, clang, mingw-w64 and MSVC. For MSVC's sake, use
-`strcasecmp` and `CV_NOINLINE` from `src/base.h`, never `<strings.h>` or
-`__attribute__` directly (`make test` checks this; the `msvc` workflow runs `build.bat`).
+The sources build with GCC, clang, mingw-w64, MSVC and Emscripten, and the platform
+lives in two places only: `src/base.h` names it (`CV_OS_WINDOWS`, `CV_OS_MACOS`,
+`CV_OS_LINUX`, `CV_OS_WEB`; `strcasecmp` and `CV_NOINLINE` for MSVC), and `src/os.h`
+does what the system does (files, folders, the environment, processes, sleep), with
+UTF-8 paths on every platform. Elsewhere, test `CV_OS_*` (a plain `if` where both
+branches compile) and call `cv_fopen`, `cv_remove`, `cv_rename`, `cv_mkdirs`,
+`cv_getenv`, `cv_run` ... instead of the C library; the few files that talk to a
+system directly (graphics driver, crash handler, native dialogs, 3D mouse, the web
+glue) are listed in `scripts/check-sources.sh`, which `make test` runs and which
+refuses anything else. The `ci` workflow builds every platform and runs the tests on
+Linux, macOS and Windows at each push.
 Everything else is vendored (sokol, Nuklear, stb_image_write, stb_sprintf,
 TinyExpr, miniz, minih264e, minimp4, tinyfiledialogs), and the UI fonts are
 compiled in (Inter, Noto Sans Math, Lucide icons; regenerate with

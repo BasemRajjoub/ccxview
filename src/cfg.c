@@ -3,12 +3,6 @@
 #include "os.h"
 #include <ctype.h>
 
-#ifdef _WIN32
-#include <direct.h>          /* _mkdir */
-#else
-#include <sys/stat.h>         /* mkdir */
-#endif
-
 /* Case-insensitive trim of key/value out of one line (no trailing '\n').
    Returns false for blank lines, comments (# or ;) and lines without '='. */
 static bool parse_kv(const char* s, const char* e, char* key, size_t keysz, char* val, size_t valsz) {
@@ -39,24 +33,25 @@ static bool ci_eq(const char* a, const char* b) {
 
 bool cv_cfg_default_path(char* out, size_t n) {
     out[0] = 0;
-#ifdef __EMSCRIPTEN__
-    /* the browser has no folder of its own: a MEMFS file mirrored to localStorage */
-    const char* home = getenv("HOME");
-    if (!home || !*home) return false;
-    int k = snprintf(out, n, "%s/.config/ccxview/ccxview.ini", home);
-#else
-    /* portable: the settings travel with the executable */
     char dir[1024];
-    if (!cv_exe_dir(dir, sizeof dir) || !dir[0]) return false;
-    int k = snprintf(out, n, "%s%cccxview.ini", dir, cv_path_sep());
-#endif
+    int k;
+    if (CV_OS_WEB) {
+        /* the browser has no folder of its own: a MEMFS file mirrored to localStorage */
+        const char* home = cv_getenv("HOME", dir, sizeof dir);
+        if (!home || !*home) return false;
+        k = snprintf(out, n, "%s/.config/ccxview/ccxview.ini", home);
+    } else {
+        /* portable: the settings travel with the executable */
+        if (!cv_exe_dir(dir, sizeof dir) || !dir[0]) return false;
+        k = snprintf(out, n, "%s%cccxview.ini", dir, cv_path_sep());
+    }
     return k > 0 && (size_t)k < n;
 }
 
 bool cv_cfg_load(cv_cfg* c, const char* path) {
     memset(c, 0, sizeof *c);
     snprintf(c->path, sizeof c->path, "%s", path ? path : "");
-    FILE* f = fopen(path ? path : "", "rb");
+    FILE* f = cv_fopen(path ? path : "", "rb");
     if (!f) return true;                              /* missing file: empty config, not an error */
 
     if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return true; }
@@ -109,35 +104,13 @@ static void dirname_of(const char* path, char* dir, size_t n) {
     dir[k] = 0;
 }
 
-/* mkdir -p: every component; failures (exists, no permission) are ignored and
-   show up as the fopen failing afterwards */
-static void ensure_dir(const char* dir) {
-    char tmp[1024];
-    snprintf(tmp, sizeof tmp, "%s", dir);
-    for (char* p = tmp + 1; *p; p++) {
-        if (*p != '/' && *p != '\\') continue;
-        *p = 0;
-#ifdef _WIN32
-        _mkdir(tmp);
-#else
-        mkdir(tmp, 0700);
-#endif
-        *p = '/';
-    }
-#ifdef _WIN32
-    if (tmp[0]) _mkdir(tmp);
-#else
-    if (tmp[0]) mkdir(tmp, 0700);
-#endif
-}
-
 bool cv_cfg_save(const cv_cfg* c) {
     if (!c->path[0]) return false;
     char dir[1024];
     dirname_of(c->path, dir, sizeof dir);
-    ensure_dir(dir);
+    if (dir[0]) cv_mkdirs(dir);      /* failures (no permission) show up as the open failing */
 
-    FILE* f = fopen(c->path, "wb");
+    FILE* f = cv_fopen(c->path, "wb");
     if (!f) return false;
 
     bool* written = NULL;

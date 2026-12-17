@@ -45,18 +45,17 @@ void ui_set_theme(const char* name) {
 }
 
 static float desktop_scale(void) {
-    const char* e = getenv("CCXVIEW_SCALE");
+    char b1[64], b2[64];
+    const char* e = cv_getenv("CCXVIEW_SCALE", b1, sizeof b1);
     if (e && atof(e) >= 0.25) return (float)atof(e);
     float s = sapp_dpi_scale();
-#if defined(__linux__)
-    /* X11 without an Xft.dpi resource reports 1; honour the toolkit variables. */
-    if (s < 1.01f) {
-        const char* g = getenv("GDK_SCALE");
-        const char* q = getenv("QT_SCALE_FACTOR");
+    if (CV_OS_LINUX && s < 1.01f) {
+        /* X11 without an Xft.dpi resource reports 1; honour the toolkit variables. */
+        const char* g = cv_getenv("GDK_SCALE", b1, sizeof b1);
+        const char* q = cv_getenv("QT_SCALE_FACTOR", b2, sizeof b2);
         if (g && atof(g) > 1) s = (float)atof(g);
         else if (q && atof(q) > 1) s = (float)atof(q);
     }
-#endif
     return s > 0.25f ? s : 1.f;
 }
 

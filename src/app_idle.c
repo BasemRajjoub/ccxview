@@ -16,12 +16,8 @@
 #include "ui.h"
 #include "nk.h"
 #include "sokol_app.h"
+#include "os.h"
 #include <math.h>
-#ifdef _WIN32
-#include <windows.h>
-#elif !defined(__EMSCRIPTEN__)
-#include <time.h>
-#endif
 
 #define WAKE_FRAMES 4
 #define HEARTBEAT   2.0      /* s between forced frames when idle */
@@ -58,23 +54,6 @@ void app_edit_frame_begin(void) {
 void app_edit_frame_end(bool editing) { g_edit = editing; g_dbl = false; }
 void app_wake_hover(void) { g_hover = WAKE_FRAMES; }
 
-/* Sleep alone is about 15 ms on Windows, which would halve a limit of 60 fps */
-static void nap(double s) {
-#ifdef _WIN32
-    static HANDLE timer;
-    static bool tried;
-    if (!tried) { tried = true; timer = CreateWaitableTimerExW(NULL, NULL, 0x2 /* high resolution, Windows 10 */, TIMER_ALL_ACCESS); }
-    LARGE_INTEGER due;
-    due.QuadPart = -(LONGLONG)(s * 1e7);
-    if (timer && SetWaitableTimer(timer, &due, 0, NULL, NULL, FALSE)) { WaitForSingleObject(timer, INFINITE); return; }
-    Sleep((DWORD)(s * 1000 + 0.5));
-#elif !defined(__EMSCRIPTEN__)
-    nanosleep(&(struct timespec){ 0, (long)(s * 1e9) }, NULL);
-#else
-    (void)s;
-#endif
-}
-
 enum { DRAW_NONE, DRAW_PACED, DRAW_ALWAYS };
 
 /* why a frame is wanted; gap: the least time between such frames (G.max_fps; 0: as the display goes) */
@@ -98,9 +77,7 @@ bool app_idle_skip(void) {
     int w = wanted(now, &gap);
     double wait = w == DRAW_NONE ? IDLE_SLEEP : w == DRAW_PACED ? gap - GAP_SLACK - (now - g_last_draw) : 0;
     if (wait > 0 && sapp_skip_present()) {                      /* where it cannot skip the swap (macOS): draw */
-#ifndef __EMSCRIPTEN__
-        nap(wait < IDLE_SLEEP ? wait : IDLE_SLEEP);
-#endif
+        cv_sleep(wait < IDLE_SLEEP ? wait : IDLE_SLEEP);      /* (nothing on the web: the browser paces itself) */
         return true;
     }
     if (g_left > 0) g_left--;

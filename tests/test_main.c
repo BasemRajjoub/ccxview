@@ -25,6 +25,7 @@ static int g_fail = 0, g_checks = 0;
     __FILE__, __LINE__, #a, #b, _a, _b); } } while (0)
 
 #include "t_cfg.h"
+#include "t_os.h"
 #include "t_idlist.h"
 #include "t_export.h"
 #include "t_vtu.h"
@@ -1776,6 +1777,8 @@ int main(void) {
     test_gif();
     test_calclib();
     test_cfg();
+    test_os();
+    test_cgx_run();
     test_cpal();
     test_viewcube();
     test_idlist();

@@ -10,6 +10,7 @@
 #define __USE_MINGW_ANSI_STDIO 1    /* PDFGen writes stream lengths with %zu; msvcrt's printf has no z */
 #endif
 #include "report.h"
+#include "os.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -291,7 +292,7 @@ static bool pic_line(char* s, char** cap, char** file) {
 }
 
 static uint8_t* slurp(const char* path, size_t* n) {
-    FILE* fp = fopen(path, "rb");
+    FILE* fp = cv_fopen(path, "rb");
     if (!fp) return NULL;
     uint8_t* b = NULL;
     long sz = fseek(fp, 0, SEEK_END) == 0 ? ftell(fp) : -1;
@@ -429,7 +430,9 @@ bool cv_report_pdf(const char* md, const char* path, const char* name, const cha
         pdf_add_text(r.pdf, pg, num, 7.5f, PAGE_W - MR - tw(&r, num, -1, false, 7.5f), MB - 26, GREY);
     }
 
-    bool ok = pdf_save(r.pdf, path) >= 0;
+    FILE* out = cv_fopen(path, "wb");                 /* pdfgen's own pdf_save opens with fopen: not UTF-8 on Windows */
+    bool ok = out && pdf_save_file(r.pdf, out) >= 0;
+    if (out && fclose(out) != 0) ok = false;
     pdf_destroy(r.pdf);
     free(lines);
     free(buf);

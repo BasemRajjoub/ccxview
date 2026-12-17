@@ -345,7 +345,7 @@ void window_path(struct nk_context* ctx, float s, float row, int fw, int fh) {
         tip(ctx, G.path_lin ? "Save the linearization to a CSV next to the result file" : "Save the path values to a CSV next to the result file");
         if (nk_button_label(ctx, "CSV")) {
             char vp[1100];
-            snprintf(vp, sizeof vp, G.path_lin ? "%.*s_linearized.csv" : "%.*s_path.csv", (int)(strrchr(G.path, '.') && strrchr(G.path, '.') > strrchr(G.path, cv_path_sep()) ? strrchr(G.path, '.') - G.path : (int)strlen(G.path)), G.path);
+            snprintf(vp, sizeof vp, G.path_lin ? "%.*s_linearized.csv" : "%.*s_path.csv", (int)(strrchr(G.path, '.') && strrchr(G.path, '.') > cv_last_sep(G.path) ? strrchr(G.path, '.') - G.path : (int)strlen(G.path)), G.path);
             snprintf(G.note, sizeof G.note, (G.path_lin ? app_lin_csv(vp) : app_path_csv(vp)) ? "saved %s" : "could not write %s", vp); G.note_t = cv_now();
         }
         if (G.path_dir) snprintf(where, sizeof where, "node %u %s", G.frd.node_id[G.path_end[0]], in_words[CV_MIN(G.path_dir, 4)]);
@@ -445,7 +445,7 @@ void window_history(struct nk_context* ctx, float s, float row, int fw, int fh) 
         nk_checkbox_label(ctx, "by step", &G.hist_by_step);
         if (nk_button_label(ctx, "CSV")) {
             char vp[1100];
-            snprintf(vp, sizeof vp, "%.*s_history.csv", (int)(strrchr(G.path, '.') && strrchr(G.path, '.') > strrchr(G.path, cv_path_sep()) ? strrchr(G.path, '.') - G.path : (int)strlen(G.path)), G.path);
+            snprintf(vp, sizeof vp, "%.*s_history.csv", (int)(strrchr(G.path, '.') && strrchr(G.path, '.') > cv_last_sep(G.path) ? strrchr(G.path, '.') - G.path : (int)strlen(G.path)), G.path);
             snprintf(G.note, sizeof G.note, app_hist_csv(vp) ? "saved %s" : "could not write %s", vp); G.note_t = cv_now();
         }
         struct nk_rect area;

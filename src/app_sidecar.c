@@ -785,25 +785,18 @@ static struct {
 } SC;
 
 bool app_sidecar_on(void) {
-#ifdef __EMSCRIPTEN__
-    return false;           /* the browser has no folder beside the model */
-#else
-    return G.sidecar && !O.no_sidecar && !G.sample_spec[0];
-#endif
+    return !CV_OS_WEB          /* the browser has no folder beside the model */
+        && G.sidecar && !O.no_sidecar && !G.sample_spec[0];
 }
 
 bool app_sidecar_path(char* out, size_t n) {
     if (n) out[0] = 0;
-    if (!G.path[0]) return false;
-#ifdef __EMSCRIPTEN__
-    return false;
-#else
+    if (!G.path[0] || CV_OS_WEB) return false;
     const char* base = cv_basename(G.path);
     const char* dot = strrchr(base, '.');
     size_t k = dot && dot > base ? (size_t)(dot - G.path) : strlen(G.path);
     int w = snprintf(out, n, "%.*s.ccxview", (int)k, G.path);
     return w > 0 && (size_t)w < n;
-#endif
 }
 
 /* every part's keys as text, a "# part" line before each: the file's body and the
@@ -829,7 +822,7 @@ static char* serialise(void) {
 }
 
 static bool write_text(const char* text) {
-    FILE* f = fopen(SC.path, "wb");
+    FILE* f = cv_fopen(SC.path, "wb");
     if (!f) {
         if (!SC.said) cv_logf("cannot write %s", SC.path);
         SC.said = true;
@@ -919,7 +912,7 @@ void app_sidecar_forget(void) {
     char p[1100], m[1024];
     bool have = app_sidecar_path(p, sizeof p);
     SC.armed = false;                       /* the reopen must not write it back */
-    bool gone = have && remove(p) == 0;
+    bool gone = have && cv_remove(p);
     app_scl_clear();
     app_measure_clear();                    /* the same path reopened keeps these otherwise */
     app_stl_clear();

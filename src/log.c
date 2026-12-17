@@ -34,7 +34,7 @@ void (*cv_msg_sink)(const char*) = sink;
 
 void cv_log_open(const char* path) {
     if (L.f) { fclose(L.f); L.f = NULL; }
-    if (path && *path) L.f = fopen(path, "a");
+    if (path && *path) L.f = cv_fopen(path, "a");
     if (L.f) { setvbuf(L.f, NULL, _IOLBF, 0); cv_logf("log opened"); }
 }
 

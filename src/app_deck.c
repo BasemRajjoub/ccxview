@@ -183,11 +183,7 @@ bool deck_read(const char* path, cv_inp* d) {
     if (!cv_map_open(&m, path)) return false;
     char dir[1024];
     snprintf(dir, sizeof dir, "%s", path);
-    char* sl = strrchr(dir, cv_path_sep());
-#ifdef _WIN32
-    char* sl2 = strrchr(dir, '/');
-    if (sl2 > sl) sl = sl2;
-#endif
+    char* sl = cv_last_sep(dir);
     if (sl) *sl = 0; else snprintf(dir, sizeof dir, ".");
     bool ok = cv_inp_parse(d, m.data, m.size, deck_file_reader, dir);
     cv_map_close(&m);

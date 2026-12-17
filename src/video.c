@@ -2,6 +2,7 @@
    video_h264.c and video_mp4.c (they share internal names); here only their
    declarations are used. */
 #include "video.h"
+#include "os.h"
 #include "video_impl.h"
 
 struct cv_video {
@@ -53,7 +54,7 @@ cv_video* cv_video_open(const char* path, int width, int height, int fps, int qu
     v->scratch = aligned_alloc64((size_t)ss, &v->scratch_mem);
     v->ys = (w + 7) & ~7; v->cs = (w / 2 + 7) & ~7;
     v->yuv = aligned_alloc64((size_t)v->ys * h + 2 * (size_t)v->cs * (h / 2), &v->yuv_mem);
-    v->f = fopen(path, "wb");
+    v->f = cv_fopen(path, "wb");
     if (!v->enc || !v->scratch || !v->yuv || !v->f || H264E_init(v->enc, &cp) != H264E_STATUS_SUCCESS) {
         cv_video_close(v);
         return NULL;
@@ -136,7 +137,7 @@ static int read_cb(int64_t offset, void* buffer, size_t size, void* token) {
 }
 
 int cv_video_count_frames(const char* path) {
-    FILE* f = fopen(path, "rb");
+    FILE* f = cv_fopen(path, "rb");
     if (!f) return -1;
     fseek(f, 0, SEEK_END);
     long size = ftell(f);

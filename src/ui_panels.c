@@ -529,13 +529,9 @@ static void section_calc(struct nk_context* ctx, float s, float row) {
         static const char* const bt[3] = { "Remove the picked formula from the library",
             "Add the formulas of a text file (name = expression, one per line); names already here are kept",
             "Write the library as <model>_formulas.txt next to the result file" };
-#ifdef __EMSCRIPTEN__
-        int hit = uik_buttons(ctx, NULL, 1, bl, bt);
-#else
-        int hit = uik_buttons(ctx, NULL, 3, bl, bt);
+        int hit = uik_buttons(ctx, NULL, CV_OS_WEB ? 1 : 3, bl, bt);   /* the web: no import or export */
         if (hit == 1) app_open_dialog(CV_DLG_FORMULAS);
         if (hit == 2) app_formulas_export();
-#endif
         if (hit == 0 && lsel >= 0 && lsel < lib->n) { app_formula_delete(lsel); lsel = -1; }
         nk_tree_pop(ctx);
     }
@@ -760,7 +756,7 @@ void section_export(struct nk_context* ctx, float s, float row) {
     else if (hit >= 0) app_export_report(NULL, hit == 1);
     {
         char vp[1100];
-        snprintf(vp, sizeof vp, "%.*s_view.ini", (int)(strrchr(G.path, '.') && strrchr(G.path, '.') > strrchr(G.path, cv_path_sep()) ? strrchr(G.path, '.') - G.path : (int)strlen(G.path)), G.path);
+        snprintf(vp, sizeof vp, "%.*s_view.ini", (int)(strrchr(G.path, '.') && strrchr(G.path, '.') > cv_last_sep(G.path) ? strrchr(G.path, '.') - G.path : (int)strlen(G.path)), G.path);
         static const char* const vl[2] = { "save view state", "load view state" };
         static const char* const vt[2] = { "Camera, step, field, layers, clip and crop to <model>_view.ini, to reproduce this picture later", NULL };
         hit = uik_buttons(ctx, NULL, 2, vl, vt);

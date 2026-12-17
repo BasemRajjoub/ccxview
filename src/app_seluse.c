@@ -169,7 +169,7 @@ void app_sel_inp_path(const char* name, char* out, size_t n) {
     char base[1024], nm[sizeof ns[0].name];
     snprintf(base, sizeof base, "%s", G.path);
     char* dot = strrchr(base, '.');
-    char* sep = strrchr(base, cv_path_sep());
+    char* sep = cv_last_sep(base);
     if (dot && (!sep || dot > sep)) *dot = 0;
     clean_name(nm, sizeof nm, name);
     snprintf(out, n, "%s_%s.inp", base, nm[0] ? nm : "selection");
@@ -180,7 +180,7 @@ bool app_sel_inp_save(const char* name) {
     char path[1200];
     app_sel_inp_path(name, path, sizeof path);
     char* t = app_sel_inp_text(name);
-    FILE* fp = t ? fopen(path, "w") : NULL;
+    FILE* fp = t ? cv_fopen(path, "w") : NULL;
     bool ok = fp && fprintf(fp, "** the selection %s, written by ccxview from %s (*INCLUDE, INPUT=...)\n%s", name, G.path, t) > 0;
     if (fp && fclose(fp) != 0) ok = false;
     free(t);

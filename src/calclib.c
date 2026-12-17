@@ -6,9 +6,7 @@ bool cv_calclib_default_path(char* out, size_t n) {
     char ini[1024];
     out[0] = 0;
     if (!cv_cfg_default_path(ini, sizeof ini)) return false;
-    char* sep = strrchr(ini, '/');
-    char* bs = strrchr(ini, '\\');
-    if (bs > sep) sep = bs;
+    char* sep = cv_last_sep(ini);
     if (sep) *sep = 0; else ini[0] = 0;
     int k = snprintf(out, n, "%s%cccxview_formulas.txt", ini[0] ? ini : ".", cv_path_sep());
     return k > 0 && (size_t)k < n;
@@ -117,7 +115,7 @@ char* cv_calclib_text(const cv_calclib* L) {
 
 bool cv_calclib_load(cv_calclib* L, const char* path, int* bad) {
     if (bad) *bad = 0;
-    FILE* f = fopen(path, "rb");
+    FILE* f = cv_fopen(path, "rb");
     if (!f) return true;
     fseek(f, 0, SEEK_END);
     long sz = ftell(f);
@@ -136,7 +134,7 @@ bool cv_calclib_load(cv_calclib* L, const char* path, int* bad) {
 bool cv_calclib_save(const cv_calclib* L, const char* path) {
     char* t = cv_calclib_text(L);
     if (!t) return false;
-    FILE* f = fopen(path, "wb");
+    FILE* f = cv_fopen(path, "wb");
     bool ok = f && fwrite(t, 1, strlen(t), f) == strlen(t);
     if (f && fclose(f) != 0) ok = false;
     free(t);

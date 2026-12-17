@@ -3,23 +3,9 @@
    as every platform ccxview runs on). */
 #include "export_vtu.h"
 #include "export.h"
-#include <sys/stat.h>
+#include "os.h"
 #include <stdlib.h>
 #include <string.h>
-#ifndef _WIN32
-#include <unistd.h>
-#endif
-#ifdef _WIN32
-#include <direct.h>
-#endif
-
-static void make_dir(const char* p) {
-#ifdef _WIN32
-    _mkdir(p);
-#else
-    mkdir(p, 0777);
-#endif
-}
 
 static bool wanted(const cv_frd* f, uint32_t e, const uint8_t* vis) {
     int t = f->etype[e];
@@ -60,7 +46,7 @@ bool cv_export_vtu(const char* path, const cv_frd* f, int s, const uint8_t* vis)
     size_t fmax = 1;
     for (int i = 0; i < st->nfields; i++) if (nodal(&st->fields[i])) fmax = CV_MAX(fmax, (size_t)st->fields[i].ncomp);
     float* buf = malloc(sizeof(float) * fmax * CV_MAX(f->n_nodes, 1));
-    FILE* o = fopen(path, "wb");
+    FILE* o = cv_fopen(path, "wb");
     bool ok = conn && offs && types && cd && buf && o;
     if (!ok) goto done;
 
@@ -114,22 +100,6 @@ done:
     return ok;
 }
 
-static uint64_t file_size(const char* path) {
-    FILE* o = fopen(path, "rb");
-    if (!o) return 0;
-    fseek(o, 0, SEEK_END);
-    long n = ftell(o);
-    fclose(o);
-    return n > 0 ? (uint64_t)n : 0;
-}
-
-static void rm_dir(const char* p) {
-#ifdef _WIN32
-    _rmdir(p);
-#else
-    rmdir(p);
-#endif
-}
 
 bool cv_pvd_begin(cv_pvd* p, const char* dir, const char* name, const cv_frd* f) {
     memset(p, 0, sizeof *p);
@@ -140,7 +110,7 @@ bool cv_pvd_begin(cv_pvd* p, const char* dir, const char* name, const cv_frd* f)
     if (!p->times) return false;
     char sub[1300];
     snprintf(sub, sizeof sub, "%s/%s", p->dir, p->name);
-    make_dir(sub);
+    cv_mkdir(sub);
     return true;
 }
 
@@ -151,7 +121,7 @@ bool cv_pvd_step(cv_pvd* p, const cv_frd* f, const uint8_t* vis) {
     char path[1700];
     snprintf(path, sizeof path, "%s/%s/%s", p->dir, p->name, p->file);
     if (!cv_export_vtu(path, f, s, vis)) { p->failed = true; return false; }
-    p->bytes += file_size(path);
+    p->bytes += cv_file_size(path);
     p->times[s] = (double)f->steps[s].time;
     p->done++;
     return true;
@@ -161,7 +131,7 @@ int cv_pvd_finish(cv_pvd* p) {
     int n = p->failed ? -1 : p->done;
     char pvd[1300];
     snprintf(pvd, sizeof pvd, "%s/%s.pvd", p->dir, p->name);
-    FILE* o = fopen(pvd, "wb");
+    FILE* o = cv_fopen(pvd, "wb");
     if (!o) n = -1;
     if (o) {
         fprintf(o, "<?xml version=\"1.0\"?>\n<VTKFile type=\"Collection\" version=\"0.1\" byte_order=\"LittleEndian\">\n<Collection>\n");
@@ -179,10 +149,10 @@ void cv_pvd_abort(cv_pvd* p) {
     char path[1700];
     for (int s = 0; s <= p->done; s++) {          /* the one being written when it failed, too */
         snprintf(path, sizeof path, "%s/%s/%s_%04d.vtu", p->dir, p->name, p->name, s + 1);
-        remove(path);
+        cv_remove(path);
     }
     snprintf(path, sizeof path, "%s/%s", p->dir, p->name);
-    rm_dir(path);                                  /* only when empty: never takes anything else */
+    cv_rmdir(path);                                  /* only when empty: never takes anything else */
     free(p->times);
     p->times = NULL;
 }

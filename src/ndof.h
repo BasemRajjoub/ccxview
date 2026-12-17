@@ -27,7 +27,7 @@ void cv_ndof_clear(void);                 /* drop held axes and buttons (the win
 typedef enum { CV_NDOF_NO_DRIVER, CV_NDOF_DRIVER, CV_NDOF_DEVICE, CV_NDOF_INPUT } cv_ndof_status;
 cv_ndof_status cv_ndof_get_status(void);
 int cv_ndof_version_cmp(const char* a, const char* b);   /* dotted versions: <0, 0, >0 */
-#ifdef __linux__
+#if CV_OS_LINUX
 void cv_ndof_set_socket(const char* path);   /* test hook: try only this AF_UNIX path (NULL: the usual ones) */
 #endif
 

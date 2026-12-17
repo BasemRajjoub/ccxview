@@ -160,7 +160,7 @@ static bool job_stem(char* out, size_t n) {
     if (!G.path[0]) return false;
     snprintf(out, n, "%s", G.path);
     char* dot = strrchr(out, '.');
-    char* sep = strrchr(out, cv_path_sep());
+    char* sep = cv_last_sep(out);
     if (dot && (!sep || dot > sep)) *dot = 0;
     return true;
 }
@@ -182,7 +182,7 @@ void app_contact_model(void) {
         /* jobname_WarnNode*.nam beside it */
         char dir[1024];
         snprintf(dir, sizeof dir, "%s", stem);
-        char* sep = strrchr(dir, cv_path_sep());
+        char* sep = cv_last_sep(dir);
         const char* base = sep ? sep + 1 : dir;
         char pre[300];
         snprintf(pre, sizeof pre, "%s_WarnNode", base);

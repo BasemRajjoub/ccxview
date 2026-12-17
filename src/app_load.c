@@ -930,7 +930,7 @@ void app_start_dir(char* out, size_t n) {
     const char* open = G.job.kind == JOB_LOAD ? G.job.path : G.loaded ? G.path : "";   /* the one loading, else the one open */
     if (open[0]) {
         snprintf(out, n, "%s", open);
-        char* s = strrchr(out, cv_path_sep());
+        char* s = cv_last_sep(out);
         if (s) { *s = 0; if (cv_is_dir(out)) return; }
     }
     if (settings_last_dir()[0] && cv_is_dir(settings_last_dir())) { snprintf(out, n, "%s", settings_last_dir()); return; }
@@ -960,12 +960,12 @@ void app_open_dialog(int kind) {
     if (G.dlg_running) {
         cv_filedlg_abandon();
         G.dlg_running = false;
-#ifndef __EMSCRIPTEN__
-        fallback = true;                    /* (the browser's picker is simply asked again) */
-        snprintf(G.note, sizeof G.note, "the system's file dialog did not answer: ccxview's own instead");
-        G.note_t = cv_now();
-        cv_logf("file dialog: the system's abandoned, the built-in browser instead");
-#endif
+        if (!CV_OS_WEB) {                   /* (the browser's picker is simply asked again) */
+            fallback = true;
+            snprintf(G.note, sizeof G.note, "the system's file dialog did not answer: ccxview's own instead");
+            G.note_t = cv_now();
+            cv_logf("file dialog: the system's abandoned, the built-in browser instead");
+        }
     }
     if (fallback) {
         if (!G.browser_open) snprintf(G.browse_dir, sizeof G.browse_dir, "%s", dir);
@@ -973,10 +973,8 @@ void app_open_dialog(int kind) {
         return;
     }
     char parent[64] = "";
-#if defined(__linux__) && !defined(__EMSCRIPTEN__)
-    uintptr_t xid = (uintptr_t)sapp_x11_get_window();
+    uintptr_t xid = CV_OS_LINUX ? (uintptr_t)sapp_x11_get_window() : 0;
     if (xid) snprintf(parent, sizeof parent, "x11:%lx", (unsigned long)xid);
-#endif
     if (!cv_filedlg_start(parent, dir, kind)) {      /* the abandoned one is still closing */
         if (!G.browser_open) snprintf(G.browse_dir, sizeof G.browse_dir, "%s", dir);
         G.browser_open = true;

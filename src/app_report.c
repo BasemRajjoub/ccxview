@@ -58,7 +58,7 @@ static void default_path(char* out, size_t n, bool pdf) {
     char base[1024];
     snprintf(base, sizeof base, "%s", G.path);
     char* dot = strrchr(base, '.');
-    char* sep = strrchr(base, cv_path_sep());
+    char* sep = cv_last_sep(base);
     if (dot && (!sep || dot > sep)) *dot = 0;
     snprintf(out, n, "%s_report.%s", base, pdf ? "pdf" : "md");
 }
@@ -68,7 +68,7 @@ static void default_path(char* out, size_t n, bool pdf) {
 static char* report_text(const char* path, const cv_frd* f, const cv_inp* d, const cv_report_opts* o) {
     char tmp[1200];
     snprintf(tmp, sizeof tmp, "%s.tmp", path);
-    FILE* fp = fopen(tmp, "w+b");
+    FILE* fp = cv_fopen(tmp, "w+b");
     if (!fp) return NULL;
     char* s = NULL;
     if (cv_report_md(fp, f, d, o) && fseek(fp, 0, SEEK_END) == 0) {
@@ -79,7 +79,7 @@ static char* report_text(const char* path, const cv_frd* f, const cv_inp* d, con
         }
     }
     fclose(fp);
-    remove(tmp);
+    cv_remove(tmp);
     return s;
 }
 
@@ -96,7 +96,7 @@ static bool write_report(const char* path, bool pdf, unsigned skip, const cv_rep
         ok = md && cv_report_pdf(md, path, cv_basename(G.path), dir);
         free(md);
     } else {
-        FILE* fp = fopen(path, "w");
+        FILE* fp = cv_fopen(path, "w");
         ok = fp && cv_report_md(fp, f, d, &o);
         if (fp && fclose(fp)) ok = false;
     }
@@ -140,7 +140,7 @@ static void finish(void) {
     if (S.pdf) for (int k = 0; k < S.n; k++) if (S.saved[k]) {   /* placed in the PDF: not needed beside it */
         char p[1500];
         snprintf(p, sizeof p, "%s%s%s", S.dir, S.dir[0] ? "/" : "", S.file[k]);
-        remove(p);
+        cv_remove(p);
     }
     S.on = false;
 }
@@ -151,11 +151,7 @@ void app_report_build(void) {
     S.pdf = G.rep_pdf;
     default_path(S.path, sizeof S.path, S.pdf);
     snprintf(S.dir, sizeof S.dir, "%s", S.path);
-    char* sep = strrchr(S.dir, cv_path_sep());
-#ifdef _WIN32
-    char* s2 = strrchr(S.dir, '/');
-    if (s2 && (!sep || s2 > sep)) sep = s2;
-#endif
+    char* sep = cv_last_sep(S.dir);
     const char* name = sep ? sep + 1 : S.path;
     char stem[300];
     snprintf(stem, sizeof stem, "%s", name);

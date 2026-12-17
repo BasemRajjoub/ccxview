@@ -475,10 +475,10 @@ bool app_sel_csv(void) {
     char base[1024], path[1100];
     snprintf(base, sizeof base, "%s", G.path);
     char* dot = strrchr(base, '.');
-    char* sep = strrchr(base, cv_path_sep());
+    char* sep = cv_last_sep(base);
     if (dot && (!sep || dot > sep)) *dot = 0;
     snprintf(path, sizeof path, "%s_selection.csv", base);
-    FILE* fp = fopen(path, "w");
+    FILE* fp = cv_fopen(path, "w");
     bool ok = fp != NULL;
     if (fp && !G.sel_n) {                            /* nodes only: a row per node */
         bool val = G.has_field && G.field_src != 1 && !G.elem_mode;

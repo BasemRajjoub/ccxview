@@ -374,7 +374,7 @@ static bool labels_sel(struct nk_context* ctx) { return G.label_sel_only && G.la
 static bool inp_saved(struct nk_context* ctx) {
     char path[1200];
     app_sel_inp_path("HOLEA", path, sizeof path);
-    FILE* f = fopen(path, "r");
+    FILE* f = cv_fopen(path, "r");
     if (!f) return false;
     char line[200]; int sets = 0;
     while (fgets(line, sizeof line, f)) sets += !strncmp(line, "*ELSET, ELSET=HOLEA", 19);
@@ -544,7 +544,7 @@ static bool contact_unfolded(struct nk_context* ctx) { return G.tree[CV_TREE_CON
 /* a model with a contact pair (a copy of samples/contact under build/: its .ccxview stays
    there): the pair's tick draws it or not, the CONTACT field and the colouring agree */
 static void copy_file(const char* from, const char* to) {
-    FILE* a = fopen(from, "rb"); FILE* b = a ? fopen(to, "wb") : NULL;
+    FILE* a = cv_fopen(from, "rb"); FILE* b = a ? cv_fopen(to, "wb") : NULL;
     char buf[65536]; size_t n;
     while (a && b && (n = fread(buf, 1, sizeof buf, a)) > 0) fwrite(buf, 1, n, b);
     if (a) fclose(a);
@@ -553,7 +553,7 @@ static void copy_file(const char* from, const char* to) {
 static void open_pair_model(struct nk_context* ctx) {
     copy_file("samples/contact/contact.frd", "build/ui-test/model/contact.frd");
     copy_file("samples/contact/contact.inp", "build/ui-test/model/contact.inp");
-    remove("build/ui-test/model/contact.ccxview");
+    cv_remove("build/ui-test/model/contact.ccxview");
     app_open("build/ui-test/model/contact.frd");
 }
 static bool pair_model_open(struct nk_context* ctx) {
@@ -932,7 +932,7 @@ static bool csv_saved(struct nk_context* ctx) {
     char* dot = strrchr(path, '.');
     if (dot) *dot = 0;
     strncat(path, "_selection.csv", sizeof path - strlen(path) - 1);
-    FILE* f = fopen(path, "r");
+    FILE* f = cv_fopen(path, "r");
     if (!f) return false;
     int lines = 0, c;
     while ((c = fgetc(f)) != EOF) lines += c == '\n';
@@ -996,7 +996,7 @@ static bool report_pdf_saved(struct nk_context* ctx) {
     const char* p = strstr(G.note, "saved ");
     const char* e = p ? strstr(p, "_report.pdf") : NULL;
     if (!e || cv_file_size(p + 6) < 1000) return false;
-    FILE* fp = fopen(p + 6, "rb");
+    FILE* fp = cv_fopen(p + 6, "rb");
     char h[5] = {0};
     bool ok = fp && fread(h, 1, 5, fp) == 5 && !memcmp(h, "%PDF-", 5);
     if (fp) fclose(fp);
@@ -1015,11 +1015,11 @@ static void pvd_paths(char* pvd, char* sub, size_t n) {
 static void pvd_start_held(struct nk_context* ctx) {
     char a[1100], b[1100];
     pvd_paths(a, b, sizeof a);
-    remove(a); remove(b);
+    cv_remove(a); cv_remove(b);
     app_pvd_hold(true);
     app_export_pvd();
 }
-static void pvd_start_free(struct nk_context* ctx) { app_pvd_hold(false); char a[1100], b[1100]; pvd_paths(a, b, sizeof a); remove(a); app_export_pvd(); }
+static void pvd_start_free(struct nk_context* ctx) { app_pvd_hold(false); char a[1100], b[1100]; pvd_paths(a, b, sizeof a); cv_remove(a); app_export_pvd(); }
 static bool pvd_box(struct nk_context* ctx) { return app_pvd_running() && find_mark("Exporting for ParaView", "#pvd box") && win_of(ctx, "pvddim"); }
 static bool pvd_cancelled(struct nk_context* ctx) {
     char a[1100], b[1100];
@@ -1053,7 +1053,7 @@ static bool rep_pdf_pictures(struct nk_context* ctx) {
     if (app_report_busy() || !report_pdf_saved(ctx)) return false;
     const char* p = strstr(G.note, "saved ") + 6;
     size_t n = (size_t)cv_file_size(p);
-    FILE* fp = fopen(p, "rb");
+    FILE* fp = cv_fopen(p, "rb");
     char* b = fp ? malloc(n + 1) : NULL;
     bool ok = b && fread(b, 1, n, fp) == n;
     if (fp) fclose(fp);
@@ -1079,7 +1079,7 @@ static void export_end(struct nk_context* ctx) {
 /* the formula library: Fields open and scrolled down to the Calculated section, its saved list unfolded */
 static void formulas_open(struct nk_context* ctx) {
     O.formula_lib = "build/ui-test/formulas.txt";
-    remove(O.formula_lib);
+    cv_remove(O.formula_lib);
     for (int k = 0; k < CV_TREE_N; k++) G.tree[k] = k == CV_TREE_FIELDS;
     tab_by_trees();
     calc_draft_set("S1 - S3"); app_pick_calc(calc_draft());
@@ -1091,7 +1091,7 @@ static void formulas_other_formula(struct nk_context* ctx) { calc_draft_set("S1"
 static bool formulas_picked(struct nk_context* ctx) { return !strcmp(G.calc_expr, "S1 - S3") && G.field_src == 2; }
 static bool formulas_none(struct nk_context* ctx) { return app_formulas()->n == 0; }
 static void formulas_end(struct nk_context* ctx) {
-    ui_lib_open = NK_MINIMIZED; remove("build/ui-test/formulas.txt");
+    ui_lib_open = NK_MINIMIZED; cv_remove("build/ui-test/formulas.txt");
     struct nk_window* w = win_of(ctx, "Scene"); if (w) w->scrollbar.y = 0;
 }
 static bool convergence_gone(struct nk_context* ctx) { return !G.show_conv; }
@@ -1201,7 +1201,7 @@ static bool scene_still(struct nk_context* ctx) { return !scene_scrolled(ctx); }
 static void open_rebar_model(struct nk_context* ctx) {
     copy_file("samples/elements/elements.frd", "build/ui-test/model/elements.frd");
     copy_file("samples/elements/elements.inp", "build/ui-test/model/elements.inp");
-    remove("build/ui-test/model/elements.ccxview");
+    cv_remove("build/ui-test/model/elements.ccxview");
     app_open("build/ui-test/model/elements.frd");
 }
 static bool rebar_model_open(struct nk_context* ctx) {
@@ -1212,7 +1212,7 @@ static bool rebar_model_open(struct nk_context* ctx) {
 /* element-nodal results (FRD IRTYPE 3): a model written here, two hexes stacked with a quad shell on top, STRESS on the
    hexes and STRPOS / STRNEG on the shell, each a value for every node of every element */
 static void write_en_model(void) {
-    FILE* o = fopen("build/ui-test/model/enodal.frd", "w");
+    FILE* o = cv_fopen("build/ui-test/model/enodal.frd", "w");
     if (!o) return;
     fprintf(o, "    1CFEMAST\n    2C                12                                     1\n");
     for (int i = 0; i < 12; i++) fprintf(o, " -1%10d%12.5E%12.5E%12.5E\n", i + 1, (double)(i % 2), (double)((i / 2) % 2), (double)(i / 4));
@@ -1241,7 +1241,7 @@ static void write_en_model(void) {
 }
 static void open_en_model(struct nk_context* ctx) {
     write_en_model();
-    remove("build/ui-test/model/enodal.ccxview");
+    cv_remove("build/ui-test/model/enodal.ccxview");
     G.en_on = true; G.en_avg = CV_EN_AVG_NONE; G.en_side = CV_EN_BOTH;
     app_open("build/ui-test/model/enodal.frd");
 }
@@ -1286,7 +1286,7 @@ static bool mq_def_was;
 static void open_shell_model(struct nk_context* ctx) {
     copy_file("samples/shellplate/shellplate.frd", "build/ui-test/model/shellplate.frd");
     copy_file("samples/shellplate/shellplate.inp", "build/ui-test/model/shellplate.inp");
-    remove("build/ui-test/model/shellplate.ccxview");
+    cv_remove("build/ui-test/model/shellplate.ccxview");
     app_open("build/ui-test/model/shellplate.frd");
 }
 static bool shell_model_open(struct nk_context* ctx) {
@@ -1418,12 +1418,12 @@ static bool meas_csv_saved(struct nk_context* ctx) {
     char* dot = strrchr(path, '.');
     if (dot) *dot = 0;
     strncat(path, "_measurements.csv", sizeof path - strlen(path) - 1);
-    FILE* f = fopen(path, "r");
+    FILE* f = cv_fopen(path, "r");
     if (!f) return false;
     int lines = 0, c;
     while ((c = fgetc(f)) != EOF) lines += c == '\n';
     fclose(f);
-    remove(path);
+    cv_remove(path);
     return lines == 3;
 }
 static void meas_add_ids(struct nk_context* ctx) {
@@ -1467,7 +1467,7 @@ static void browse_model_dir(struct nk_context* ctx) {
                                  0, 0, 0, 0, 0, 60, 0, 60, 0,  60, 0, 0, 0, 60, 0, 0, 0, 60 };
     char dir[1024];
     snprintf(dir, sizeof dir, "%s", G.path);
-    char* s = strrchr(dir, cv_path_sep());
+    char* s = cv_last_sep(dir);
     if (s) *s = 0;
     char stl[1100];
     snprintf(stl, sizeof stl, "%s%ctet.stl", dir, cv_path_sep());
@@ -2908,7 +2908,8 @@ static bool target(struct nk_context* ctx, const step* s, float* x, float* y) {
 
 /* UI_TEST_ONLY="part|part": only the cases whose name holds one of the parts (a rerun of the failed ones) */
 static bool case_wanted(const char* name) {
-    const char* f = getenv("UI_TEST_ONLY");
+    static char buf[4096];
+    const char* f = cv_getenv("UI_TEST_ONLY", buf, sizeof buf);
     if (!f || !*f) return true;
     while (*f) {
         const char* e = strchr(f, '|');
@@ -2924,7 +2925,8 @@ static bool case_wanted(const char* name) {
 static bool case_in_shard(const step* at) {
     static int k, n, total;
     if (!n) {
-        const char* e = getenv("UI_TEST_SHARD");
+        char buf[64];
+        const char* e = cv_getenv("UI_TEST_SHARD", buf, sizeof buf);
         if (!e || sscanf(e, "%d/%d", &k, &n) != 2 || n < 1 || k < 1 || k > n) { k = n = 1; }
         for (const step* s = script; s->op != OP_END; s++) total += s->op == OP_CASE;
     }
@@ -2968,7 +2970,7 @@ void ui_test_frame(struct nk_context* ctx) {
             for (int b = 0; b < 3; b++) release(b);
             close_all(ctx);
             G.panel_tab = CV_PTAB_MODEL; G.show_settings = false;      /* the panel's first tab; a case switches */
-            if (!getenv("UI_TEST_RENDER")) G.render_view = false;       /* the plain view: shadows and AO cost most of a software-drawn frame */
+            if (!cv_has_env("UI_TEST_RENDER")) G.render_view = false;       /* the plain view: shadows and AO cost most of a software-drawn frame */
             G.ui_rail = G.ui_field_picker = true;                      /* as by default; a case turns them off */
             move_to(G.vp_x + G.vp_w * 0.5f, G.vp_y + G.vp_h * 0.6f);
             if (!T.resetting && any_popup(ctx)) {       /* a list left open: a click beside it closes it */

@@ -201,7 +201,7 @@ bool cv_stl_parse(cv_stl* s, const char* data, size_t size, bool weld, char* err
 bool cv_stl_read(cv_stl* s, const char* path, bool weld, char* err, size_t errn) {
     memset(s, 0, sizeof *s);
     if (cv_file_size(path) == 0) {
-        FILE* f = fopen(path, "rb");
+        FILE* f = cv_fopen(path, "rb");
         if (f) fclose(f);
         return fail(err, errn, "%s", f ? "empty file" : "cannot open the file");
     }
@@ -272,7 +272,7 @@ void cv_stl_order_far(const float* lo, const float* hi, int n, const float eye[3
 }
 
 bool cv_stl_write(const char* path, const float* tri9, uint32_t n) {
-    FILE* o = fopen(path, "wb");
+    FILE* o = cv_fopen(path, "wb");
     if (!o) return false;
     unsigned char h[84] = { 0 };
     memcpy(h, "binary STL written by ccxview", 29);

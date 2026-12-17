@@ -13,7 +13,7 @@
 /* The helper set the evaluation exports through; not one of the model's own. */
 #define CV_CGX_SET "ccxvw0"
 
-/* cgx executable: $CCXVIEW_CGX, then PATH, then ~/.local/bin, then beside ccxview. */
+/* cgx executable, as an absolute path: $CCXVIEW_CGX, then PATH, then ~/.local/bin, then beside ccxview. */
 bool cv_cgx_find(char* out, size_t n);
 
 typedef struct {
@@ -23,8 +23,7 @@ typedef struct {
     char   log[1024];               /* the tail of cgx's output */
 } cv_cgx_result;
 
-/* false: nothing came back (see err). Blocks until cgx exits (5 minutes at most
-   where the platform can enforce it). */
+/* false: nothing came back (see err). Blocks until cgx exits (5 minutes at most). */
 bool cv_cgx_eval(const char* cgx, const char* script_path, cv_cgx_result* r);
 void cv_cgx_result_free(cv_cgx_result* r);
 

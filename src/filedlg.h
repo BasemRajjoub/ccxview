@@ -45,7 +45,7 @@ size_t cv_dbus_openfile_body(uint8_t* buf, size_t cap, const char* parent, const
 bool   cv_dbus_openfile_check(const uint8_t* body, size_t len, char* title, size_t tn, char* filter, size_t fn);
 /* file:///a%20b -> /a b. false if not a file:// URI. */
 bool   cv_uri_to_path(const char* uri, char* out, size_t n);
-#if defined(__linux__)
+#if CV_OS_LINUX
 bool   cv_dbus_hello(char* unique, size_t n);   /* live bus check, no UI */
 #endif
 

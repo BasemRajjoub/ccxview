@@ -222,10 +222,10 @@ bool app_measure_csv(void) {
     char base[1024], path[1100];
     snprintf(base, sizeof base, "%s", G.path);
     char* dot = strrchr(base, '.');
-    char* sep = strrchr(base, cv_path_sep());
+    char* sep = cv_last_sep(base);
     if (dot && (!sep || dot > sep)) *dot = 0;
     snprintf(path, sizeof path, "%s_measurements.csv", base);
-    FILE* fp = fopen(path, "wb");
+    FILE* fp = cv_fopen(path, "wb");
     bool ok = fp != NULL;
     if (fp) {
         /* value: the distance, the angle in degrees, the radius; x y z: the components or the centre */

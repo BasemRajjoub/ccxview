@@ -211,10 +211,10 @@ build/win/obj/%.o: %.c $(WIN_HDRS)
 	@mkdir -p $(dir $@)
 	$(WIN_CC) $(WIN_CFLAGS) -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers \
 	    -Wno-format-truncation -Wno-cast-function-type -Wno-typedef-redefinition $(VERSION_DEF) -c $< -o $@
-build/win/icon.o: res/ccxview.rc res/ccxview.ico
+build/win/icon.o: res/ccxview.rc res/ccxview.ico res/ccxview.manifest
 	@mkdir -p build/win
 	$(WINDRES) $< -O coff -o $@
-build/win/icon.res: res/ccxview.rc res/ccxview.ico
+build/win/icon.res: res/ccxview.rc res/ccxview.ico res/ccxview.manifest
 	@mkdir -p build/win
 	$(ZIG) rc /fo $@ $<
 build/win/ccxview.exe: $(WIN_OBJ) build/win/obj/src/sokol_impl.o $(WIN_ICON)

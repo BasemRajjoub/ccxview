@@ -22,16 +22,12 @@ static void view_ndof(struct nk_context* ctx) {
     tip(ctx, "ccxview reads the 3D mouse directly: the zoom, direction and sensitivity settings of\n"
              "its own driver (3DxWare, spacenavd...) do not apply, set them here");
     nk_label_colored(ctx, "driver settings do not apply here", NK_TEXT_LEFT, P.dim);
+    cv_ndof_status ns = cv_ndof_get_status();      /* honest on macOS only (ndof.h) */
     const char* st = !G.ndof_on ? "off"
-#ifdef __APPLE__
-        : cv_ndof_get_status() == CV_NDOF_INPUT ? "input received"
-        : cv_ndof_get_status() == CV_NDOF_DEVICE ? "device reported"
-        : cv_ndof_get_status() == CV_NDOF_DRIVER ? "driver ready, no device reported" : "driver not found";
-#elif defined(__linux__)
-        : G.ndof_found ? "device found" : "waiting for spacenavd";
-#else
-        : G.ndof_found ? "device found" : "no device found";
-#endif
+        : CV_OS_MACOS ? (ns == CV_NDOF_INPUT ? "input received" : ns == CV_NDOF_DEVICE ? "device reported"
+                         : ns == CV_NDOF_DRIVER ? "driver ready, no device reported" : "driver not found")
+        : G.ndof_found ? "device found"
+        : CV_OS_LINUX ? "waiting for spacenavd" : "no device found";
     nk_label_colored(ctx, st, NK_TEXT_LEFT, P.dim);
     tip(ctx, "3D mouse rotation follows the screen axes and enables free rotation,\nincluding roll; mouse-only navigation can still use the turntable");
     nk_label_colored(ctx, "rotation enables free camera", NK_TEXT_LEFT, P.dim);

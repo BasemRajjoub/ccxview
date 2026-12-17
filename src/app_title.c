@@ -7,9 +7,7 @@
 #include <time.h>
 #include "app_int.h"
 #include "tbtext.h"
-#if !defined(_WIN32)
-#include <unistd.h>            /* gethostname */
-#endif
+#include "os.h"
 
 static const char* const line_names[CV_TB_N] = {
     "Title", "Result file", "Solver", "Analysis", "Step", "Deformation", "Units", "User", "Date",
@@ -127,21 +125,18 @@ static void scale_text(char* out, size_t n, bool* num, char* fmt, size_t fn) {
 }
 
 static void user_name(char* out, size_t n) {
-    const char* u = getenv("USER");
-    if (!u || !u[0]) u = getenv("USERNAME");
-    if (!u || !u[0]) u = getenv("LOGNAME");
-    if (!u || !u[0]) u = G.frd.head.user;
-    snprintf(out, n, "%s", u);
+    static const char* const vars[] = { "USER", "USERNAME", "LOGNAME" };
+    for (size_t i = 0; i < CV_COUNT(vars); i++) {
+        const char* u = cv_getenv(vars[i], out, n);
+        if (u && u[0]) return;
+    }
+    snprintf(out, n, "%s", G.frd.head.user);             /* who solved it */
 }
 
 static void host_name(char* out, size_t n) {
-    const char* h = getenv("COMPUTERNAME");
-    if (!h || !h[0]) h = getenv("HOSTNAME");
-    out[0] = 0;
-    if (h && h[0]) { snprintf(out, n, "%s", h); return; }
-#if !defined(_WIN32)
-    if (gethostname(out, n) == 0 && out[0]) { out[n - 1] = 0; return; }
-#endif
+    const char* h = cv_getenv("COMPUTERNAME", out, n);
+    if (!h || !h[0]) h = cv_getenv("HOSTNAME", out, n);
+    if ((h && h[0]) || cv_hostname(out, n)) return;
     snprintf(out, n, "%s", G.frd.head.host);            /* where it was solved */
 }
 

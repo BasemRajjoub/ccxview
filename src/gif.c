@@ -4,6 +4,7 @@
    codes start at (minimum code size + 1) bits and grow to 12; a full table is
    answered by a clear code. */
 #include "gif.h"
+#include "os.h"
 
 struct cv_gif {
     FILE*    f;
@@ -229,7 +230,7 @@ cv_gif* cv_gif_open(const char* path, int width, int height, int fps) {
     g->delay = (100 + fps / 2) / fps;
     if (g->delay < 2) g->delay = 2;                       /* browsers show 0 / 1 as 10 */
     g->idx = malloc((size_t)width * height);
-    g->f = fopen(path, "wb");
+    g->f = cv_fopen(path, "wb");
     if (!g->idx || !g->f) { if (g->f) fclose(g->f); free(g->idx); free(g); return NULL; }
     FILE* f = g->f;
     fwrite("GIF89a", 1, 6, f);
@@ -278,7 +279,7 @@ static int skip_blocks(FILE* f) {
 }
 
 int cv_gif_count_frames(const char* path) {
-    FILE* f = fopen(path, "rb");
+    FILE* f = cv_fopen(path, "rb");
     if (!f) return -1;
     uint8_t h[13];
     int frames = -1;

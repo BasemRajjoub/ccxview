@@ -1,0 +1,115 @@
+# ci.yml -- every push and pull request that touches the code: each platform ccxview ships
+# for is built, and the unit tests run on Linux, macOS and Windows. The tests include the
+# platform layer itself (tests/t_os.h): non-ASCII paths, processes, the environment.
+#
+#   linux     gcc: the app and the tests (with the sanitizers)
+#   macos     clang: the app and the tests
+#   windows   clang in MSYS2: the tests; mingw-w64 (what the release ships): the app
+#   msvc      build.bat, the Microsoft compiler: the app, and that it starts
+#   web       Emscripten: the browser build
+name: ci
+
+on:
+  push:
+    paths: [src/**, vendor/**, res/**, tests/**, scripts/**, Makefile, build.bat, VERSION, .github/workflows/ci.yml]
+  pull_request:
+    paths: [src/**, vendor/**, res/**, tests/**, scripts/**, Makefile, build.bat, VERSION, .github/workflows/ci.yml]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  EMSDK_VERSION: 6.0.10              # as release.yml
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: X11 and OpenGL headers
+        run: |
+          get() { sudo apt-get install -y -qq --no-install-recommends libgl-dev libx11-dev libxi-dev libxcursor-dev; }
+          get || { sudo apt-get update -qq && get; }
+      - run: make -j"$(nproc)" all
+      - run: ./build/bin/ccxview --version
+      - run: make -j"$(nproc)" test
+
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: make -j"$(sysctl -n hw.ncpu)" all
+      - run: make -j"$(sysctl -n hw.ncpu)" test
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - run: git config --global core.autocrlf false   # the shell scripts keep their line ends
+        shell: pwsh
+      - uses: actions/checkout@v7
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANG64
+          update: false
+          install: make mingw-w64-clang-x86_64-clang mingw-w64-clang-x86_64-compiler-rt
+      - run: make -j"$(nproc)" CC=clang test
+
+  windows-mingw:                      # the release's own build: cross-compiled on Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: mingw-w64
+        run: |
+          get() { sudo apt-get install -y -qq --no-install-recommends gcc-mingw-w64-x86-64-win32; }
+          get || { sudo apt-get update -qq && get; }
+      - run: make -j"$(nproc)" ZIG= MINGW=x86_64-w64-mingw32-gcc win
+      - name: only Windows' own DLLs, and the UTF-8 manifest
+        run: |
+          ! x86_64-w64-mingw32-objdump -p build/win/ccxview.exe | grep -iE 'DLL Name: (lib|mcf)'
+          grep -q activeCodePage build/win/ccxview.exe
+
+  msvc:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ilammy/msvc-dev-cmd@v1          # the "Developer Command Prompt": cl, rc, link on PATH
+      - name: build.bat
+        shell: cmd
+        run: call build.bat console
+      - name: it starts
+        shell: cmd
+        run: build\ccxview.exe --version
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - id: emsdk
+        uses: actions/cache@v6
+        with:
+          path: emsdk
+          key: emsdk-${{ env.EMSDK_VERSION }}
+      - name: install emsdk
+        if: steps.emsdk.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git
+          emsdk/emsdk install "$EMSDK_VERSION"
+          emsdk/emsdk activate "$EMSDK_VERSION"
+          rm -rf emsdk/downloads emsdk/.git
+      - run: |
+          source emsdk/emsdk_env.sh
+          make -j"$(nproc)" wasm

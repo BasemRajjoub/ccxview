@@ -12,7 +12,8 @@
 #include "sokol_gfx.h"
 
 /* the GLSL header both render files put in front of their shaders */
-#ifdef __EMSCRIPTEN__
+#include "base.h"
+#if CV_OS_WEB
 #define GLSL_HDR "#version 300 es\nprecision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;\n"
 #else
 #define GLSL_HDR "#version 410\n"

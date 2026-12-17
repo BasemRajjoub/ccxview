@@ -194,7 +194,7 @@ bool app_lin_csv(const char* path) {
     const cv_field_desc* d = &G.frd.steps[G.step].fields[G.lin_fi];
     double m[6], b[6];
     bool ok = app_lin_mb(m, b);
-    FILE* o = fopen(path, "wb");
+    FILE* o = cv_fopen(path, "wb");
     if (!o) return false;
     cv_fprintf(o, "# %s linearized from (%.9g, %.9g, %.9g) to (%.9g, %.9g, %.9g), t = %.9g, step %d\n", d->name,
             G.lin_p[0][0], G.lin_p[0][1], G.lin_p[0][2], G.lin_p[1][0], G.lin_p[1][1], G.lin_p[1][2], G.lin_t, G.step + 1);

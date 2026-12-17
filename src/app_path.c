@@ -409,7 +409,7 @@ float app_path_value(uint32_t i) {
 
 bool app_path_csv(const char* path) {
     if (!G.path_n) return false;
-    FILE* o = fopen(path, "wb");
+    FILE* o = cv_fopen(path, "wb");
     if (!o) return false;
     cv_fprintf(o, "distance,id,x,y,z,%s\n", G.has_field ? G.field_label : "value");
     const float *A = G.path_p[0], *B = G.path_p[1];
@@ -530,7 +530,7 @@ void app_hist_close(void) {
 
 bool app_hist_csv(const char* path) {
     if (!G.hist_n) return false;
-    FILE* o = fopen(path, "wb");
+    FILE* o = cv_fopen(path, "wb");
     if (!o) return false;
     cv_fprintf(o, "step,time,%s %s %u\n", G.field_label, G.elem_mode ? "element" : "node",
             G.elem_mode && G.hist_elem < G.frd.n_elems ? G.frd.elem_id[G.hist_elem] : G.frd.node_id[G.hist_node]);

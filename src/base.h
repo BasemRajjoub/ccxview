@@ -9,8 +9,36 @@
 #include <string.h>
 #include <stdio.h>
 
-/* What GCC, clang and mingw spell one way and MSVC (build.bat) another. Use these, not
-   <strings.h> or __attribute__ directly: scripts/check-sources.sh refuses those. */
+/* ---- platform and compiler: the one place that asks ------------------------------
+   Everything else tests these (always defined, 0 or 1) and calls os.h for what the
+   system does: scripts/check-sources.sh refuses _WIN32, __APPLE__, __linux__,
+   __EMSCRIPTEN__, the system headers and __attribute__ outside the platform files it
+   names. Prefer `if (CV_OS_WEB)` to `#if CV_OS_WEB` where both branches compile
+   everywhere: every compiler then checks both. */
+#if defined(__EMSCRIPTEN__)
+#define CV_OS_WEB     1            /* the browser build: no folders of its own, no threads */
+#elif defined(_WIN32)
+#define CV_OS_WINDOWS 1
+#elif defined(__APPLE__)
+#define CV_OS_MACOS   1
+#elif defined(__linux__)
+#define CV_OS_LINUX   1            /* X11 */
+#endif
+#ifndef CV_OS_WEB
+#define CV_OS_WEB     0
+#endif
+#ifndef CV_OS_WINDOWS
+#define CV_OS_WINDOWS 0
+#endif
+#ifndef CV_OS_MACOS
+#define CV_OS_MACOS   0
+#endif
+#ifndef CV_OS_LINUX
+#define CV_OS_LINUX   0
+#endif
+#define CV_EXE_SUFFIX (CV_OS_WINDOWS ? ".exe" : "")
+
+/* What GCC, clang and mingw spell one way and MSVC (build.bat) another. */
 #ifdef _MSC_VER
 #define strcasecmp  _stricmp
 #define strncasecmp _strnicmp
@@ -97,6 +125,13 @@ static inline const char* cv_note_saved_path(const char* note) {
     if (!p) return NULL;
     p += p == note ? 6 : 8;
     return *p ? p : NULL;
+}
+
+/* the last path separator in p, or NULL: / everywhere, and \ too on Windows */
+static inline char* cv_last_sep(const char* p) {
+    const char* b = NULL;
+    for (const char* q = p; *q; q++) if (*q == '/' || (CV_OS_WINDOWS && *q == '\\')) b = q;
+    return (char*)b;
 }
 
 static inline const char* cv_basename(const char* p) {

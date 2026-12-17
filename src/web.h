@@ -7,7 +7,7 @@
 #define CV_WEB_H
 #include "base.h"
 
-#ifdef __EMSCRIPTEN__
+#if CV_OS_WEB
 void cv_web_init(void);                       /* before settings_load(): restore the INI, hook page unload */
 void cv_web_exported(const char* path);       /* offer a file from the memory FS as a download */
 void cv_web_settings_saved(const char* path); /* mirror the INI to localStorage */

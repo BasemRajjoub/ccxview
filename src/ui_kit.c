@@ -188,19 +188,17 @@ bool uik_link_cell(struct nk_context* ctx, const char* text, const char* help, s
 /* a file just saved, named in the status bar or the messages: a click opens it with the system's
    app (picture viewer, PDF reader ...); plain text on the web, where it went to the downloads */
 bool uik_file_link(struct nk_context* ctx, const char* text, const char* path, bool* hovered) {
-#ifdef __EMSCRIPTEN__
-    (void)path;
-    if (hovered) *hovered = false;
-    nk_label(ctx, text, NK_TEXT_LEFT);
-    return false;
-#else
+    if (CV_OS_WEB) {
+        if (hovered) *hovered = false;
+        nk_label(ctx, text, NK_TEXT_LEFT);
+        return false;
+    }
     if (!uik_link_cell(ctx, text, "Open it with the app the system has for it", P.accent_text, hovered)) return false;
     if (!cv_open_file(path)) {
         snprintf(G.note, sizeof G.note, "could not open %s", path);
         G.note_t = cv_now();
     }
     return true;
-#endif
 }
 
 /* the small toggle in the cell uik_trail made: "pin" in text, dim, brighter on hover, accent when on */

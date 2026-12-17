@@ -1,4 +1,5 @@
-/* os.c -- file mapping, threads, mutex, clock for Win32 and POSIX. */
+/* os.c -- os.h for Win32 and POSIX (Linux, macOS, the browser): the one file that
+   calls the system's own file, process and environment functions. */
 #include "os.h"
 #include <ctype.h>
 #include <string.h>
@@ -21,8 +22,12 @@ static bool url_ok(const char* u) {
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0601            /* Windows 7: GetActiveProcessorCount */
+#endif
 #include <windows.h>
 #include <shellapi.h>
+#include <wchar.h>
 
 bool cv_open_url(const char* url) {
     if (!url_ok(url)) return false;
@@ -158,7 +163,6 @@ bool cv_exe_dir(char* out, size_t n) {
     return true;
 }
 
-DWORD WINAPI GetActiveProcessorCount(WORD);     /* Win7+, hidden by older _WIN32_WINNT */
 float cv_cpu_percent(void) {
     static ULONGLONG prev_cpu, prev_wall;
     FILETIME c, e, k, u, now;
@@ -236,8 +240,177 @@ void cv_set_window_icon(const void* hwnd) {
     }
 }
 
+/* ---- files and folders: UTF-8 in, the wide API out --------------------------------- */
+enum { WPATH = 2048 };
+static bool wide(const char* s, wchar_t* w, int n) { return s && MultiByteToWideChar(CP_UTF8, 0, s, -1, w, n) != 0; }
+static bool narrow(const wchar_t* w, char* s, size_t n) { return WideCharToMultiByte(CP_UTF8, 0, w, -1, s, (int)n, NULL, NULL) != 0; }
+
+FILE* cv_fopen(const char* path, const char* mode) {
+    wchar_t w[WPATH], m[16];
+    if (!wide(path, w, WPATH) || !wide(mode, m, 16)) return NULL;
+    return _wfopen(w, m);
+}
+bool cv_remove(const char* path) {
+    wchar_t w[WPATH];
+    return wide(path, w, WPATH) && DeleteFileW(w);
+}
+bool cv_rename(const char* from, const char* to) {
+    wchar_t a[WPATH], b[WPATH];
+    return wide(from, a, WPATH) && wide(to, b, WPATH) && MoveFileExW(a, b, MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED);
+}
+bool cv_mkdir(const char* path) {
+    wchar_t w[WPATH];
+    if (!wide(path, w, WPATH)) return false;
+    return CreateDirectoryW(w, NULL) || cv_is_dir(path);
+}
+bool cv_rmdir(const char* path) {
+    wchar_t w[WPATH];
+    return wide(path, w, WPATH) && RemoveDirectoryW(w);
+}
+bool cv_is_exec(const char* path) {
+    wchar_t w[WPATH];
+    if (!wide(path, w, WPATH)) return false;
+    DWORD a = GetFileAttributesW(w);
+    return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+bool cv_temp_dir(const char* tag, char* out, size_t n) {
+    wchar_t wbase[MAX_PATH + 1], w[WPATH];
+    char base[WPATH];
+    DWORD k = GetTempPathW(MAX_PATH + 1, wbase);
+    if (!k || k > MAX_PATH || !narrow(wbase, base, sizeof base)) return false;
+    for (int t = 0; t < 100; t++) {
+        int m = snprintf(out, n, "%s%s%lu-%lu-%d", base, tag, (unsigned long)GetCurrentProcessId(), (unsigned long)GetTickCount(), t);
+        if (m < 0 || (size_t)m >= n || !wide(out, w, WPATH)) return false;
+        if (CreateDirectoryW(w, NULL)) return true;
+        if (GetLastError() != ERROR_ALREADY_EXISTS) return false;
+    }
+    return false;
+}
+
+static void remove_tree_w(const wchar_t* dir) {
+    wchar_t pat[WPATH + 4], p[WPATH + 260];
+    if (_snwprintf(pat, WPATH + 4, L"%ls\\*", dir) < 0) return;
+    pat[WPATH + 3] = 0;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW(pat, &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;
+            if (_snwprintf(p, WPATH + 260, L"%ls\\%ls", dir, fd.cFileName) < 0) continue;
+            p[WPATH + 259] = 0;
+            if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && !(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
+                remove_tree_w(p);
+            else if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+                RemoveDirectoryW(p);                            /* a junction: the link, never what it points to */
+            else {
+                SetFileAttributesW(p, FILE_ATTRIBUTE_NORMAL);
+                DeleteFileW(p);
+            }
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+    RemoveDirectoryW(dir);
+}
+void cv_remove_tree(const char* dir, const char* tag) {
+    wchar_t w[WPATH];
+    if (!tag || !*tag || !strstr(dir, tag) || !wide(dir, w, WPATH)) return;    /* only ever our own */
+    remove_tree_w(w);
+}
+
+/* ---- the process and its environment ------------------------------------------------ */
+const char* cv_getenv(const char* name, char* buf, size_t n) {
+    wchar_t wn[256];
+    if (!n || !wide(name, wn, 256)) return NULL;
+    SetLastError(0);
+    DWORD k = GetEnvironmentVariableW(wn, NULL, 0);           /* the length with its terminator */
+    if (!k) { buf[0] = 0; return GetLastError() == ERROR_ENVVAR_NOT_FOUND ? NULL : buf; }
+    wchar_t* v = malloc((size_t)k * sizeof *v);
+    bool ok = v && GetEnvironmentVariableW(wn, v, k) < k && narrow(v, buf, n);
+    free(v);
+    return ok ? buf : NULL;
+}
+
+bool cv_has_env(const char* name) {
+    wchar_t wn[256];
+    if (!wide(name, wn, 256)) return false;
+    SetLastError(0);
+    return GetEnvironmentVariableW(wn, NULL, 0) || GetLastError() != ERROR_ENVVAR_NOT_FOUND;
+}
+
+bool cv_hostname(char* out, size_t n) {
+    wchar_t w[256];
+    DWORD k = 256;
+    return n && GetComputerNameW(w, &k) && narrow(w, out, n) && out[0];
+}
+
+/* Sleep alone is about 15 ms on Windows, which would halve a limit of 60 fps */
+void cv_sleep(double s) {
+    if (s <= 0) return;
+    /* a timer of its own each time: any thread may sleep */
+    HANDLE timer = CreateWaitableTimerExW(NULL, NULL, 0x2 /* high resolution, Windows 10 */, TIMER_ALL_ACCESS);
+    LARGE_INTEGER due;
+    due.QuadPart = -(LONGLONG)(s * 1e7);
+    if (timer && SetWaitableTimer(timer, &due, 0, NULL, NULL, FALSE)) WaitForSingleObject(timer, INFINITE);
+    else Sleep((DWORD)(s * 1000 + 0.5));
+    if (timer) CloseHandle(timer);
+}
+
+/* No shell: the command line goes straight to CreateProcess, an argument with a space
+   quoted, and one holding a quote refused, so a folder named  x" & evil & "  cannot
+   inject anything. The child runs in a job object: a timeout ends it with what it started. */
+int cv_run(const char* const* argv, const char* cwd, const char* out_path, double timeout_s) {
+    char cmdl[8192];
+    size_t k = 0;
+    for (int i = 0; argv[i]; i++) {
+        size_t l = strlen(argv[i]), bs = 0;
+        if (strchr(argv[i], '"')) return -1;
+        bool q = !l || strpbrk(argv[i], " \t");                /* quoted only when it must be (cmd.exe reads "/c" as no switch) */
+        while (q && bs < l && argv[i][l - 1 - bs] == '\\') bs++;   /* doubled before the closing quote, or they escape it */
+        if (k + l + bs + 4 >= sizeof cmdl) return -1;
+        if (i) cmdl[k++] = ' ';
+        if (q) cmdl[k++] = '"';
+        memcpy(cmdl + k, argv[i], l); k += l;
+        memset(cmdl + k, '\\', bs); k += bs;
+        if (q) cmdl[k++] = '"';
+    }
+    cmdl[k] = 0;
+    wchar_t wcmd[8192], wdir[WPATH], wout[WPATH];     /* (CreateProcessW may write to wcmd) */
+    if (!k || !wide(cmdl, wcmd, 8192) || !wide(cwd, wdir, WPATH) || !wide(out_path, wout, WPATH)) return -1;
+    SECURITY_ATTRIBUTES sa = { sizeof sa, NULL, TRUE };
+    HANDLE hout = CreateFileW(wout, GENERIC_WRITE, FILE_SHARE_READ, &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    HANDLE hnul = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, NULL);
+    STARTUPINFOW si;
+    memset(&si, 0, sizeof si);
+    si.cb = sizeof si;
+    si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdInput = hnul; si.hStdOutput = hout; si.hStdError = hout;
+    PROCESS_INFORMATION pi;
+    int rc = -1;
+    HANDLE job = CreateJobObjectW(NULL, NULL);
+    if (CreateProcessW(NULL, wcmd, NULL, NULL, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED, NULL, wdir, &si, &pi)) {
+        bool in_job = job && AssignProcessToJobObject(job, pi.hProcess);
+        ResumeThread(pi.hThread);
+        DWORD ms = timeout_s > 0 && timeout_s < 4e6 ? (DWORD)(timeout_s * 1000) : INFINITE;
+        if (WaitForSingleObject(pi.hProcess, ms) == WAIT_TIMEOUT) {
+            if (in_job) TerminateJobObject(job, 1); else TerminateProcess(pi.hProcess, 1);
+            WaitForSingleObject(pi.hProcess, 5000);
+        } else {
+            DWORD code;
+            if (GetExitCodeProcess(pi.hProcess, &code)) rc = (int)code;
+        }
+        CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+    }
+    if (job) CloseHandle(job);
+    if (hout != INVALID_HANDLE_VALUE) CloseHandle(hout);
+    if (hnul != INVALID_HANDLE_VALUE) CloseHandle(hnul);
+    return rc;
+}
+
 #else  /* POSIX */
+#include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <pthread.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -466,4 +639,137 @@ uint64_t cv_file_mtime(const char* path) {
     struct stat st;
     return stat(path, &st) == 0 ? (uint64_t)st.st_mtime : 0;
 }
+
+/* ---- files and folders --------------------------------------------------------------- */
+FILE* cv_fopen(const char* path, const char* mode) { return fopen(path, mode); }
+bool cv_remove(const char* path) { return remove(path) == 0; }
+bool cv_rename(const char* from, const char* to) { return rename(from, to) == 0; }
+bool cv_mkdir(const char* path) { return mkdir(path, 0777) == 0 || (errno == EEXIST && cv_is_dir(path)); }
+bool cv_rmdir(const char* path) { return rmdir(path) == 0; }
+bool cv_is_exec(const char* path) { return access(path, X_OK) == 0 && !cv_is_dir(path); }
+
+bool cv_temp_dir(const char* tag, char* out, size_t n) {
+    const char* base = getenv("TMPDIR");
+    if (!base || !*base) base = "/tmp";
+    size_t l = strlen(base);
+    while (l > 1 && base[l - 1] == '/') l--;
+    int m = snprintf(out, n, "%.*s/%sXXXXXX", (int)l, base, tag);
+    return m > 0 && (size_t)m < n && mkdtemp(out) != NULL;
+}
+
+static void remove_tree_p(const char* dir) {
+    DIR* d = opendir(dir);
+    if (d) {
+        struct dirent* de;
+        while ((de = readdir(d))) {
+            if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, "..")) continue;
+            char p[4096];
+            if (snprintf(p, sizeof p, "%s/%s", dir, de->d_name) >= (int)sizeof p) continue;
+            struct stat st;
+            if (lstat(p, &st) == 0 && S_ISDIR(st.st_mode)) remove_tree_p(p);   /* lstat: a link is removed, not followed */
+            else unlink(p);
+        }
+        closedir(d);
+    }
+    rmdir(dir);
+}
+void cv_remove_tree(const char* dir, const char* tag) {
+    if (tag && *tag && strstr(dir, tag)) remove_tree_p(dir);                  /* only ever our own */
+}
+
+/* ---- the process and its environment ------------------------------------------------ */
+const char* cv_getenv(const char* name, char* buf, size_t n) {
+    const char* v = getenv(name);
+    if (!v || !n) return NULL;
+    return snprintf(buf, n, "%s", v) < (int)n ? buf : NULL;
+}
+
+bool cv_has_env(const char* name) { return getenv(name) != NULL; }
+
+bool cv_hostname(char* out, size_t n) {
+    if (!n || gethostname(out, n) != 0) return false;
+    out[n - 1] = 0;
+    return out[0] != 0;
+}
+
+void cv_sleep(double s) {
+#if CV_OS_WEB
+    (void)s;                                       /* the browser's frame loop paces itself */
+#else
+    if (s <= 0) return;
+    struct timespec ts = { (time_t)s, (long)((s - (double)(time_t)s) * 1e9) };
+    while (nanosleep(&ts, &ts) != 0 && errno == EINTR) {}
 #endif
+}
+
+/* fork + exec, no shell: nothing in a path is ever read as a command. The child leads
+   its own process group, so a timeout ends it with whatever it started. */
+int cv_run(const char* const* argv, const char* cwd, const char* out_path, double timeout_s) {
+#if CV_OS_WEB
+    (void)argv; (void)cwd; (void)out_path; (void)timeout_s;
+    return -1;
+#else
+    if (!argv[0]) return -1;
+    int out = open(out_path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    int nul = open("/dev/null", O_RDONLY | O_CLOEXEC);
+    if (out < 0 || nul < 0) { if (out >= 0) close(out); if (nul >= 0) close(nul); return -1; }
+    pid_t p = fork();
+    if (p == 0) {                                  /* only async-signal-safe calls from here */
+        setpgid(0, 0);
+        if (chdir(cwd) != 0) _exit(127);
+        dup2(nul, 0); dup2(out, 1); dup2(out, 2);
+        execv(argv[0], (char* const*)argv);
+        _exit(127);
+    }
+    close(out); close(nul);
+    if (p < 0) return -1;
+    setpgid(p, p);                                 /* (also here: whichever runs first) */
+    double end = timeout_s > 0 ? cv_now() + timeout_s : 0;
+    int st = 0;
+    for (;;) {
+        pid_t r = waitpid(p, &st, end ? WNOHANG : 0);
+        if (r == p) return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+        if (r < 0 && errno != EINTR) return -1;
+        if (end && cv_now() > end) {
+            kill(-p, SIGKILL);
+            while (waitpid(p, &st, 0) < 0 && errno == EINTR) {}
+            return -1;
+        }
+        if (r == 0) cv_sleep(0.01);
+    }
+#endif
+}
+
+void cv_attach_console(void) {}
+void cv_set_window_icon(const void* hwnd) { (void)hwnd; }
+#endif
+
+/* ---- the same everywhere, on top of the above ----------------------------------------- */
+bool cv_mkdirs(const char* path) {
+    char tmp[2048];
+    if (!path[0] || snprintf(tmp, sizeof tmp, "%s", path) >= (int)sizeof tmp) return false;
+    for (char* p = tmp + 1; *p; p++) {
+        if (*p != '/' && !(CV_OS_WINDOWS && *p == '\\')) continue;
+        if ((CV_OS_WINDOWS && p[-1] == ':') || p[-1] == '/' || p[-1] == '\\') continue;   /* C:\ and doubled separators */
+        char c = *p;
+        *p = 0;
+        cv_mkdir(tmp);
+        *p = c;
+    }
+    return cv_mkdir(tmp);
+}
+
+bool cv_find_program(const char* name, char* out, size_t n) {
+    char path[32768], cand[4096];
+    const char* s = cv_getenv("PATH", path, sizeof path);
+    const char sep = CV_OS_WINDOWS ? ';' : ':';
+    while (s && *s) {
+        const char* e = strchr(s, sep);
+        size_t l = e ? (size_t)(e - s) : strlen(s);
+        if (l && snprintf(cand, sizeof cand, "%.*s%c%s%s", (int)l, s, cv_path_sep(), name, CV_EXE_SUFFIX) < (int)sizeof cand &&
+            cv_is_exec(cand))
+            return snprintf(out, n, "%s", cand) < (int)n;
+        s = e ? e + 1 : NULL;
+    }
+    return false;
+}

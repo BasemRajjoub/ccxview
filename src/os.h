@@ -1,4 +1,7 @@
-/* os.h -- the only platform-specific code: file mapping, threads, mutex, clock. */
+/* os.h -- what the system does, the same on every platform: files, folders, processes,
+   threads, time. Every path in and out is UTF-8 (Windows converts to its wide API), so
+   use these and never fopen/remove/rename/mkdir/getenv directly: check-sources.sh
+   refuses those outside the platform files. Which platform: CV_OS_* in base.h. */
 #ifndef CV_OS_H
 #define CV_OS_H
 
@@ -48,11 +51,38 @@ uint64_t cv_rss_bytes(void);
 uint64_t cv_file_size(const char* path);
 uint64_t cv_file_mtime(const char* path);    /* seconds since the epoch, 0 if unknown */
 
-/* Windows GUI build: send stdout/stderr to the parent's console when there is one. */
-#ifdef _WIN32
+/* ---- files and folders (UTF-8 paths) --------------------------------------------- */
+FILE* cv_fopen(const char* path, const char* mode);
+bool  cv_remove(const char* path);                     /* a file */
+bool  cv_rename(const char* from, const char* to);     /* replaces `to` where it exists, on every platform */
+bool  cv_mkdir(const char* path);                      /* one level; true when the folder is there afterwards */
+bool  cv_mkdirs(const char* path);                     /* every missing level (mkdir -p) */
+bool  cv_rmdir(const char* path);                      /* an empty folder */
+bool  cv_is_exec(const char* path);                    /* a file that can be run */
+/* A fresh private folder under the system's temporary one, named <tag>...; and its
+   removal, which refuses any folder whose name lacks the tag and never follows a link
+   out of it. */
+bool  cv_temp_dir(const char* tag, char* out, size_t n);
+void  cv_remove_tree(const char* dir, const char* tag);
+
+/* ---- the process and its environment ---------------------------------------------- */
+/* The variable as UTF-8 in buf: buf, or NULL when it is not set (or does not fit). */
+const char* cv_getenv(const char* name, char* buf, size_t n);
+bool  cv_has_env(const char* name);                              /* set at all, even empty */
+bool  cv_find_program(const char* name, char* out, size_t n);   /* in PATH; name without .exe */
+bool  cv_hostname(char* out, size_t n);
+void  cv_sleep(double s);                                       /* about 1 ms precise; nothing on the web */
+/* Run argv[0] (a path) with argv (NULL-terminated) in folder cwd, stdin empty,
+   stdout and stderr to the file out_path, no shell in between, killed (with what it
+   started) after timeout_s. Returns its exit code, or -1 when it could not run or was
+   killed. Not on the web. */
+int   cv_run(const char* const* argv, const char* cwd, const char* out_path, double timeout_s);
+
+/* Windows GUI build: send stdout/stderr to the parent's console when there is one.
+   Elsewhere nothing. */
 void cv_attach_console(void);
-/* the window's title bar and taskbar icon from the exe's icon resource (res/ccxview.rc) */
+/* the window's title bar and taskbar icon from the exe's icon resource (res/ccxview.rc);
+   elsewhere nothing */
 void cv_set_window_icon(const void* hwnd);
-#endif
 
 #endif
