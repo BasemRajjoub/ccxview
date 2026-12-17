@@ -15,6 +15,11 @@ static void shown_pos(uint32_t n, float sc, float sc2, float p[3]) {
         p[k] = G.frd.xyz[3 * n + k] + (G.disp ? sc * G.disp[3 * n + k] : 0) + (G.disp2 ? sc2 * G.disp2[3 * n + k] : 0);
 }
 
+void app_node_drawn(uint32_t n, float p[3]) {
+    float sc = G.deform ? G.deform_scale * G.anim_factor : 0.f, sc2 = G.deform ? G.deform_scale * G.anim_factor2 : 0.f;
+    shown_pos(n, sc, sc2, p);
+}
+
 static void sel_upload_none(void) {
     const int w[] = { CV_AUX_SELLN, CV_AUX_SELDOT, CV_AUX_SELTRI, CV_AUX_SELPT, CV_AUX_SELMAX, CV_AUX_SELMIN };
     for (size_t k = 0; k < CV_COUNT(w); k++) cv_render_aux(w[k], NULL, NULL, NULL, 0);
@@ -451,7 +456,7 @@ void app_clip_at(const float p[3], const float n[3]) {
     v3 eye, f, r, u;
     cam_basis(&G.cam, &eye, &f, &r, &u);
     const float e[3] = { eye.x, eye.y, eye.z };
-    G.clip_axis = k;
+    G.clip_axis = k; G.clip_free = false;
     G.clip_pos = hi[k] > lo[k] ? CV_MIN(CV_MAX((p[k] - lo[k]) / (hi[k] - lo[k]), 0.f), 1.f) : 0.5f;
     G.clip_flip = e[k] < p[k];                       /* the clip drops n . x > d: the eye's side goes */
     G.clip_on = true;

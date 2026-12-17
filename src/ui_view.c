@@ -163,9 +163,15 @@ void section_view(struct nk_context* ctx, float s, float row) {
 
     if (uik_section(ctx, "Clip & crop", CV_TREE_CLIP)) {
         /* clip plane: cut at draw time along an axis; the cut through solids filled */
-        static const char* axes[] = { "normal X", "normal Y", "normal Z" };
-        uik_check_combo(ctx, "Clip plane", &G.clip_on, axes, 3, &G.clip_axis,
-                        "Cut the drawing at a plane (the crop box below removes whole elements instead)", "The axis the plane is normal to");
+        /* a plane through three nodes shows as its own entry, so picking X, Y or Z is
+           always a change, and always brings the axis plane back */
+        static const char* axes[] = { "normal X", "normal Y", "normal Z", "3 nodes" };
+        int ax = G.clip_free ? 3 : G.clip_axis % 3;
+        if (uik_check_combo(ctx, "Clip plane", &G.clip_on, axes, G.clip_free ? 4 : 3, &ax,
+                            "Cut the drawing at a plane (the crop box below removes whole elements instead)",
+                            "The axis the plane is normal to (3 nodes: the plane through three nodes, below)") && ax < 3) {
+            G.clip_axis = ax; G.clip_free = false;
+        }
         if (G.clip_on) uii_clip_body(ctx);
         /* crop box: elements whose centre is outside are removed, so the cut
            shows real element faces, not a hollow shell */

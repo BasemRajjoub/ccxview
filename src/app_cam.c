@@ -868,11 +868,13 @@ bool app_cursor_point(float px, float py, v3* out, bool* on_model) {
     cam_ray(px, py, o, d);
     float sc = G.deform ? G.deform_scale * G.anim_factor : 0.f;
     const float* dsp = pick_disp(&sc);
+    float cp[4];                                     /* what the cut took away is not there to hit */
+    const float* cut = app_clip_plane(cp, &cp[3]) ? cp : NULL;
     float best = INFINITY;
     for (int i = 0, n = app_copies(); i < n; i++) {
         float mo[3], md[3];
         copy_ray(i, o, d, mo, md);
-        cv_pick p = cv_pick_ray(&G.frd, &G.skin, dsp, sc, mo, md);
+        cv_pick p = cv_pick_ray_clip(&G.frd, &G.skin, dsp, sc, mo, md, cut);
         if (p.hit && p.t < best) best = p.t;
     }
     best = fminf(best, app_stl_ray(o, d, NULL));     /* imported geometry: the view turns about it too */
@@ -957,16 +959,30 @@ bool app_pick(float px, float py, cv_pick* out, float o[3], float d[3]) {
     cam_ray(px, py, o, d);
     float sc = G.deform ? G.deform_scale * G.anim_factor : 0.f;
     const float* dsp = pick_disp(&sc);
-    *out = cv_pick_ray(&G.frd, &G.skin, dsp, sc, o, d);
+    float cp[4];                                     /* only what is drawn can be picked */
+    const float* cut = app_clip_plane(cp, &cp[3]) ? cp : NULL;
+    *out = cv_pick_ray_clip(&G.frd, &G.skin, dsp, sc, o, d, cut);
     /* mirror and replicate copies: the ray taken into the model's own frame
        (distances kept, so t compares directly) */
     for (int i = 1, n = app_copies(); i < n; i++) {
         float mo[3], md[3];
         copy_ray(i, o, d, mo, md);
-        cv_pick p = cv_pick_ray(&G.frd, &G.skin, dsp, sc, mo, md);
+        cv_pick p = cv_pick_ray_clip(&G.frd, &G.skin, dsp, sc, mo, md, cut);
         if (p.hit && (!out->hit || p.t < out->t)) {
             *out = p;
             memcpy(o, mo, 3 * sizeof *o); memcpy(d, md, 3 * sizeof *d);   /* gp_probe works in the model's frame */
+        }
+    }
+    /* the filled cut: a click on it is a node on it, not the skin behind it */
+    float o0[3], d0[3];
+    cam_ray(px, py, o0, d0);                         /* o, d may hold a copy's ray by now */
+    for (int i = 0, n = cut ? app_copies() : 0; i < n; i++) {
+        float mo[3], md[3];
+        copy_ray(i, o0, d0, mo, md);
+        cv_pick p;
+        if (app_clip_cap_pick(mo, md, &p) && (!out->hit || p.t < out->t)) {
+            *out = p;
+            memcpy(o, mo, 3 * sizeof *o); memcpy(d, md, 3 * sizeof *d);
         }
     }
     return out->hit;

@@ -593,23 +593,7 @@ static void frame(void) {
             cv_cap_eye_plane(e, f, G.fly_clip_depth * G.diag, n, &dd);
             app_eye_hide(true, n, dd, d.def_scale, d.def_scale2);
         } else app_eye_hide(false, NULL, 0, 0, 0);
-        d.clip = G.clip_on || eye_clip;
-        if (eye_clip) {                        /* flying: the eye cuts, the axis plane waits */
-            v3 eye, fwd, right, up;
-            cam_basis(&G.cam, &eye, &fwd, &right, &up);
-            const float e[3] = { eye.x, eye.y, eye.z }, f[3] = { fwd.x, fwd.y, fwd.z };
-            cv_cap_eye_plane(e, f, G.fly_clip_depth * G.diag, d.clip_n, &d.clip_d);
-        } else if (G.clip_on && G.clip_free) {  /* through three nodes: any normal, the offset kept */
-            float sgn = G.clip_flip ? -1.f : 1.f;
-            for (int k = 0; k < 3; k++) d.clip_n[k] = sgn * G.clip_fn[k];
-            d.clip_d = sgn * G.clip_fd;
-        } else if (G.clip_on) {                /* plane normal along an axis, through clip_pos of the model box */
-            const float lo[3] = { G.bmin.x, G.bmin.y, G.bmin.z }, hi[3] = { G.bmax.x, G.bmax.y, G.bmax.z };
-            int k = G.clip_axis % 3;
-            float sgn = G.clip_flip ? -1.f : 1.f;
-            d.clip_n[0] = d.clip_n[1] = d.clip_n[2] = 0; d.clip_n[k] = sgn;
-            d.clip_d = sgn * (lo[k] + (hi[k] - lo[k]) * G.clip_pos);
-        }
+        d.clip = app_clip_plane(d.clip_n, &d.clip_d);   /* the one plane the view and a click both use */
         eye_caps(eye_clip, &d);
         app_clip_marker();
         d.hl_size = G.hl_size * ui_scale();
@@ -1184,6 +1168,7 @@ static void event(const sapp_event* ev) {
             break;
         case SAPP_EVENTTYPE_MOUSE_MOVE:
             g_mx = ev->mouse_x; g_my = ev->mouse_y;
+            app_clip_hover(g_mx, g_my, !over_ui && !drag.down && in_view(g_mx, g_my));
             if (drag.down) {
                 float dx = ev->mouse_x - drag.x, dy = ev->mouse_y - drag.y;
                 drag.x = ev->mouse_x; drag.y = ev->mouse_y;

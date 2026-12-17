@@ -1715,6 +1715,10 @@ void cv_render_draw(const cv_draw* d) {
         draw_layer(R.pip_line_ni, A[CV_AUX_CLIPMK].v, NO_IB, (int)A[CV_AUX_CLIPMK].n, CV_COLOR_SOLID, mk_rgb, false, d, 1, true, 0.f, 0);
         draw_layer(R.pip_pt_ni, A[CV_AUX_CLIPMK].v, NO_IB, (int)A[CV_AUX_CLIPMK].n, CV_COLOR_SOLID, mk_rgb, false, d, d->marker_size * 0.25f, true, 0.f, 0);
     }
+    if (A[CV_AUX_CLIPPT].n) {                /* the nodes picked for the clip plane so far, and the one under the cursor */
+        static const float cp_rgb[3] = { 1.0f, 0.25f, 0.2f };
+        draw_layer(R.pip_pt_ni, A[CV_AUX_CLIPPT].v, NO_IB, (int)A[CV_AUX_CLIPPT].n, CV_COLOR_SOLID, cp_rgb, false, d, d->marker_size * 0.8f, true, 0.f, 0);
+    }
     if (A[CV_AUX_MEASLN].n) {                /* the measurements' lines, on top: dots along them make them read thicker */
         static const float meas_rgb[3] = { 0.1f, 0.85f, 1.0f };
         draw_layer(R.pip_line_ni, A[CV_AUX_MEASLN].v, NO_IB, (int)A[CV_AUX_MEASLN].n, CV_COLOR_SOLID, meas_rgb, false, d, 1, true, 0.f, 0);

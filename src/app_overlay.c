@@ -107,15 +107,21 @@ void app_vectors_changed(void) { refresh_vectors(); }
    The projection of the model on the plane's normal is kept while the normal and the
    shape stay the same, so dragging the plane only cuts the elements it crosses. */
 
+/* the cap as last drawn, for a click on it: its triangles where they are drawn
+   (3 corners of 3 floats each), and the plane and projection they came from */
+static cv_cap_prep prep;
+static cv_fvec cap_tri;
+static float cap_d;
+
 void app_clip_caps(bool on, const float n[3], float dd, float f1, float f2) {
     static char key[256], pkey[256];
-    static cv_cap_prep prep;
     char k[256];
     on = on && G.clip_cap && G.loaded;
     snprintf(k, sizeof k, "%d|%g|%g|%g|%g|%g|%g|%u|%p|%zu|%d|%d|%d|%d|%d", on, n[0], n[1], n[2], dd, f1, f2, G.field_gen,
              (void*)G.skin.tri, G.skin.n_tri, G.elem_mode, G.has_field, G.field_src, G.mid_faces, G.clip_edges);
     if (!strcmp(k, key)) return;
     snprintf(key, sizeof key, "%s", k);
+    cap_tri.n = 0;
     if (!on) {
         cv_cap_prep_free(&prep); pkey[0] = 0;
         cv_render_aux(CV_AUX_CAPTRI, NULL, NULL, NULL, 0);
@@ -136,9 +142,51 @@ void app_clip_caps(bool on, const float n[3], float dd, float f1, float f2) {
     cv_cap_out o = {0};
     cv_cap_cut(&m, &prep, dd, 1e-5f * G.diag, nodal ? G.scalar : NULL, elem ? G.elem_val : NULL, &o);
     cv_render_aux(CV_AUX_CAPTRI, o.pos.a, G.disp ? o.disp.a : NULL, o.val.a, (uint32_t)(o.pos.n / 3));
+    cap_d = dd;
+    if (cv_reserve(cap_tri, o.pos.n)) {                  /* where the shader puts it */
+        for (size_t i = 0; i < o.pos.n; i++) cap_tri.a[i] = o.pos.a[i] + (G.disp && o.disp.a ? f1 * o.disp.a[i] : 0.f);
+        cap_tri.n = o.pos.n;
+    }
     cv_cap_out_free(&o);
     cv_cap_out ed = {0};                                 /* the element edges on it */
     if (G.clip_edges) cv_cap_edges(&m, &prep, dd, 1e-5f * G.diag, &ed);
     cv_render_aux(CV_AUX_CAPLN, ed.pos.a, G.disp ? ed.disp.a : NULL, NULL, (uint32_t)(ed.pos.n / 3));
     cv_cap_out_free(&ed);
+}
+
+bool app_clip_cap_pick(const float o[3], const float dir[3], cv_pick* out) {
+    if (!cap_tri.n || !prep.lo || !G.loaded) return false;
+    float best = INFINITY;
+    for (size_t i = 0; i + 9 <= cap_tri.n; i += 9) {    /* Moller-Trumbore, both sides */
+        const float* a = cap_tri.a + i;
+        float e1[3], e2[3], p[3], q[3], s[3];
+        for (int k = 0; k < 3; k++) { e1[k] = a[3 + k] - a[k]; e2[k] = a[6 + k] - a[k]; s[k] = o[k] - a[k]; }
+        p[0] = dir[1] * e2[2] - dir[2] * e2[1]; p[1] = dir[2] * e2[0] - dir[0] * e2[2]; p[2] = dir[0] * e2[1] - dir[1] * e2[0];
+        float det = e1[0] * p[0] + e1[1] * p[1] + e1[2] * p[2];
+        if (fabsf(det) < 1e-20f) continue;
+        float inv = 1.f / det, u = (s[0] * p[0] + s[1] * p[1] + s[2] * p[2]) * inv;
+        if (u < 0.f || u > 1.f) continue;
+        q[0] = s[1] * e1[2] - s[2] * e1[1]; q[1] = s[2] * e1[0] - s[0] * e1[2]; q[2] = s[0] * e1[1] - s[1] * e1[0];
+        float v = (dir[0] * q[0] + dir[1] * q[1] + dir[2] * q[2]) * inv;
+        if (v < 0.f || u + v > 1.f) continue;
+        float t = (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) * inv;
+        if (t > 0.f && t < best) best = t;
+    }
+    if (!(best < INFINITY)) return false;
+    float h[3] = { o[0] + dir[0] * best, o[1] + dir[1] * best, o[2] + dir[2] * best };
+    /* the node nearest the point, among those of the elements the plane cuts */
+    float bd = INFINITY;
+    memset(out, 0, sizeof *out);
+    for (uint32_t e = 0; e < prep.n_elems && e < G.frd.n_elems; e++) {
+        if (!(prep.lo[e] <= cap_d && cap_d <= prep.hi[e])) continue;
+        for (uint32_t j = G.frd.eoff[e]; j < G.frd.eoff[e + 1]; j++) {
+            float p[3];
+            app_node_drawn(G.frd.conn[j], p);
+            float dd = (p[0] - h[0]) * (p[0] - h[0]) + (p[1] - h[1]) * (p[1] - h[1]) + (p[2] - h[2]) * (p[2] - h[2]);
+            if (dd < bd) { bd = dd; out->node = G.frd.conn[j]; out->elem = e; }
+        }
+    }
+    if (!(bd < INFINITY)) return false;
+    out->hit = true; out->t = best; out->tri = UINT32_MAX;
+    return true;
 }

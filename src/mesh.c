@@ -654,6 +654,11 @@ static inline void node_pos(const cv_frd* f, const float* disp, float sc, uint32
 
 cv_pick cv_pick_ray(const cv_frd* f, const cv_skin* s, const float* disp, float sc,
                     const float o[3], const float d[3]) {
+    return cv_pick_ray_clip(f, s, disp, sc, o, d, NULL);
+}
+
+cv_pick cv_pick_ray_clip(const cv_frd* f, const cv_skin* s, const float* disp, float sc,
+                         const float o[3], const float d[3], const float* clip) {
     cv_pick r = { false, 0, 0, INFINITY, UINT32_MAX };
     for (size_t t = 0; t < s->n_tri; t++) {
         float a[3], b[3], c[3];
@@ -675,6 +680,10 @@ cv_pick cv_pick_ray(const cv_frd* f, const cv_skin* s, const float* disp, float 
         if (v < 0.f || u + v > 1.f) continue;
         float tt = (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) * inv;
         if (tt <= 0.f) continue;
+        if (clip) {                                  /* cut away: not drawn, so not hit (the shader's test) */
+            float h[3] = { o[0] + d[0] * tt, o[1] + d[1] * tt, o[2] + d[2] * tt };
+            if (clip[0] * h[0] + clip[1] * h[1] + clip[2] * h[2] > clip[3]) continue;
+        }
         /* a shell lying on a solid's face (the same plane, to rounding) is the one picked */
         const float eps = 1e-5f * (1.f + tt);
         bool sh = f->etype[s->tri_elem[t]] >= 7 && f->etype[s->tri_elem[t]] <= 10;
@@ -684,11 +693,13 @@ cv_pick cv_pick_ray(const cv_frd* f, const cv_skin* s, const float* disp, float 
     if (!r.hit) return r;
     float h[3] = { o[0] + d[0] * r.t, o[1] + d[1] * r.t, o[2] + d[2] * r.t };
     float best = INFINITY;
+    bool best_kept = false;                          /* a node the cut left beats one it took away */
     for (uint32_t j = f->eoff[r.elem]; j < f->eoff[r.elem + 1]; j++) {
         float p[3];
         node_pos(f, disp, sc, f->conn[j], p);
         float dd = (p[0] - h[0]) * (p[0] - h[0]) + (p[1] - h[1]) * (p[1] - h[1]) + (p[2] - h[2]) * (p[2] - h[2]);
-        if (dd < best) { best = dd; r.node = f->conn[j]; }
+        bool kept = !clip || clip[0] * p[0] + clip[1] * p[1] + clip[2] * p[2] <= clip[3];
+        if ((kept && !best_kept) || (kept == best_kept && dd < best)) { best = dd; best_kept = kept; r.node = f->conn[j]; }
     }
     return r;
 }

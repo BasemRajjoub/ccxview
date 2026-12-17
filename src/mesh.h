@@ -99,5 +99,9 @@ typedef struct {
 /* Deformed position = xyz + disp * scale (disp may be NULL). */
 cv_pick cv_pick_ray(const cv_frd* f, const cv_skin* s, const float* disp, float scale,
                     const float org[3], const float dir[3]);
+/* The same with the view's cut: clip = { n[3], d }, a hit where n . p > d (cut away, not
+   drawn) is passed through; NULL: no cut. */
+cv_pick cv_pick_ray_clip(const cv_frd* f, const cv_skin* s, const float* disp, float scale,
+                         const float org[3], const float dir[3], const float* clip);
 
 #endif

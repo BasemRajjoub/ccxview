@@ -670,6 +670,10 @@ void app_marks_sync(void);                  /* the picked-node markers, redrawn 
 /* the cap of the clip plane n . x = d through the solid elements, deformed by f1 DISP
    (in the shader) + f2 DISPI; rebuilt only when something changed */
 void app_clip_caps(bool on, const float n[3], float d, float f1, float f2);
+/* a ray (in the model's frame) on the filled cut as last drawn: the node of a cut
+   element nearest where it lands, and the distance along the ray. false: missed it,
+   or no cap. */
+bool app_clip_cap_pick(const float o[3], const float dir[3], cv_pick* out);
 bool app_lin_csv(const char* path);
 void app_hist_close(void);
 bool app_hist_csv(const char* path);
@@ -830,16 +834,24 @@ void app_hide_set(const char* name, bool only);
 void app_show_all(void);
 bool app_any_hidden(void);           /* anything Show all would bring back */
 uint32_t app_hidden_by_hand(void);   /* elements hidden by hand (menu, Selection) */
+/* where node index n is drawn now: undeformed plus the deformation as shown (scale,
+   animation, the harmonic part); what the clip plane cuts and a click hits */
+void app_node_drawn(uint32_t n, float p[3]);
 /* the axis clip plane through p, across the axis nearest the normal n, cutting
    away the side the eye is on */
 void app_clip_at(const float p[3], const float n[3]);
-/* app_clip.c: the plane through nodes (file ids); false when one is not in the model (or the three are in a line) */
+/* app_clip.c: the plane through nodes (file ids), where they are drawn when it is set; false when one
+   is not in the model (or the three are in a line) */
 bool app_clip_node(uint32_t id);                 /* along the current axis, through that node */
 bool app_clip_three(const uint32_t ids[3]);      /* through the three; marks the circle's centre */
 void app_clip_refresh(void);                     /* the plane of clip_ids again (a model has loaded) */
 void app_clip_arm(int slot);                     /* wait for a click on a node: 1 the one, 2..4 the 1st..3rd; 0 stops */
 bool app_clip_pick(uint32_t node);               /* a node was clicked (index); true when taken */
-void app_clip_marker(void);                      /* the centre's cross to the renderer */
+void app_clip_marker(void);                      /* the centre's cross to the renderer, and the nodes picked so far */
+void app_clip_hover(float px, float py, bool over_view);   /* the mouse moved: while picking, the node under it shows */
+/* the plane the view cuts at now (the eye's when flying with the eye cut, else the clip
+   plane): what lies where n . p > d is not drawn, and a click passes through it; false: no cut */
+bool app_clip_plane(float n[3], float* d);
 size_t app_clip_text(char* out, size_t n);       /* the plane and the centre as text, for the clipboard */
 bool app_sel_csv(void);                          /* the selection to <model>_selection.csv */
 size_t app_sel_ids(char* out, size_t n);         /* its element ids, 16 a line, comma separated (an *ELSET body) */

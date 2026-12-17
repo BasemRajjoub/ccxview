@@ -14,17 +14,19 @@ static int id_box(struct nk_context* ctx, int v, const char* help) {
 }
 
 void uii_clip_body(struct nk_context* ctx) {
-    static int last_axis = -1, one = 1, tri[3] = { 1, 2, 3 };
-    if (G.clip_axis != last_axis) { if (last_axis >= 0) G.clip_free = false; last_axis = G.clip_axis; }   /* an axis chosen: back to an axis plane */
+    static int one = 1, tri[3] = { 1, 2, 3 };
     uik_check2(ctx, "invert", &G.clip_flip, "Keep the other side instead (invert)",
                "fill", &G.clip_cap, "Fill the cut through solid elements, coloured by the field (off: hollow)");
     uik_check(ctx, "cut edges", &G.clip_edges, "Draw the element edges on the filled cut, like ParaView's Surface With Edges");
-    if (!G.clip_free)
-        uik_float(ctx, "position", &G.clip_pos, 0.f, 1.f, 0.002f, "Where the plane sits along the axis, as a share of the model's size");
+    if (!G.clip_free) {                     /* a copy: the slider holds it to 0..1, a node drawn beyond the box need not be */
+        float pos = CV_MIN(CV_MAX(G.clip_pos, 0.f), 1.f);
+        if (uik_float(ctx, "position", &pos, 0.f, 1.f, 0.002f, "Where the plane sits along the axis, as a share of the model's size"))
+            G.clip_pos = pos;
+    }
 
     /* through one node: along the axis chosen above, at that node's coordinate */
     uik_label_row(ctx, "through node", "Put the plane through a node (its id in the file), along the axis above", 56);
-    int v = id_box(ctx, one, "The node's id in the file; the plane moves there at once (undeformed position)");
+    int v = id_box(ctx, one, "The node's id in the file; the plane moves there at once (where the node is drawn now)");
     if (v != one) { one = v; app_clip_node((uint32_t)one); }
     tip(ctx, "Pick one node: the next click on the model puts the plane through it");
     if (nk_button_label(ctx, G.clip_arm == 1 ? "click..." : "pick")) app_clip_arm(G.clip_arm == 1 ? 0 : 1);

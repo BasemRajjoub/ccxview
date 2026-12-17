@@ -58,6 +58,7 @@ static void a_mesh(void) { mesh_changed(); }
 static void a_t0(void) { app_t0_changed(); }
 static void a_smooth(void) { if (!G.smooth_steps) app_interp_set(app_step_pos()); }
 static void a_en(void) { app_en_changed(); }
+static void a_clip_axis(void) { G.clip_free = false; }   /* an axis chosen: the axis plane, not the 3-node one */
 static void a_hl(void) { deck_refresh_highlight(); }
 static int  g_rv(void) { return G.render_view; }
 static void s_rv(int v) { app_render_view(v != 0); }
@@ -389,7 +390,7 @@ const cv_cmd cv_cmds[] = {
     BOOLP("ndof_lock_pan", "3D mouse: lock pan and zoom", "spacemouse", "Pushing the cap does not pan or zoom", G.ndof_lock_pan, NULL, SET3D),
     BOOLP("ndof_dominant", "3D mouse: dominant axis only", "spacemouse", "Only the axis moved furthest acts at a time", G.ndof_dominant, NULL, SET3D),
     BOOLP("clip_on", "Clip plane", "cut section slice plane", "Cut the drawing at a plane (the crop box removes whole elements instead)", G.clip_on, NULL, VW("Clip & crop", CV_TREE_CLIP)),
-    ENUMP("clip_axis", "Clip plane axis", "cut section normal", "The axis the plane is normal to", G.clip_axis, it_axis, NULL, VW("Clip & crop", CV_TREE_CLIP)),
+    ENUMP("clip_axis", "Clip plane axis", "cut section normal", "The axis the plane is normal to", G.clip_axis, it_axis, a_clip_axis, VW("Clip & crop", CV_TREE_CLIP)),
     BOOLP("clip_flip", "Clip: invert", "cut section other side flip invert", "Keep the other side instead (invert)", G.clip_flip, NULL, VW("Clip & crop", CV_TREE_CLIP)),
     BOOLP("clip_cap", "Clip: fill the cut", "cut section cap solid", "Fill the cut through solid elements, coloured by the field (off: hollow)", G.clip_cap, NULL, VW("Clip & crop", CV_TREE_CLIP)),
     BOOLP("clip_edges", "Clip: edges on the cut", "cut section surface with edges mesh outline paraview", "Draw the element edges on the filled cut (needs the fill)", G.clip_edges, NULL, VW("Clip & crop", CV_TREE_CLIP)),

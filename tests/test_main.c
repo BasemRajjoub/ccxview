@@ -210,6 +210,15 @@ static void check_two_hex(int binary) {
     CHECK_NEAR(p.t, 4.0, 1e-5);
     float o2[3] = { 1.5f, 0.5f, 5.f };            /* element 8 is hidden: miss */
     CHECK(!cv_pick_ray(&f, &sk, NULL, 0, o2, dir).hit);
+    /* the clip plane (z > 0.5 cut away, as the shader drops it): the top face is not
+       there to hit, the ray goes on to the bottom, and the node is one the cut left */
+    const float cut[4] = { 0, 0, 1, 0.5f };
+    p = cv_pick_ray_clip(&f, &sk, NULL, 0, o, dir, cut);
+    CHECK(p.hit);
+    CHECK_NEAR(p.t, 5.0, 1e-5);
+    CHECK(f.xyz[3 * (size_t)p.node + 2] < 0.5f);
+    const float cut_all[4] = { 0, 0, 1, -1.f };   /* everything cut away: nothing to pick */
+    CHECK(!cv_pick_ray_clip(&f, &sk, NULL, 0, o, dir, cut_all).hit);
 
     cv_skin_free(&sk);
 
