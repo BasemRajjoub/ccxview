@@ -308,9 +308,15 @@ It prints what it selected and the field's max and min over it.
 | right-click the title block | its lines, date format, free text and the text they make, editable by hand (drag it to move it, like the legend) |
 | tips (status bar) | tooltips on or off (kept in the settings) |
 | Ctrl+O / Ctrl+E / Ctrl+F | open / save the picture of the view (with the Export picture's settings) / find |
-| Ctrl+K (or Ctrl+Shift+P) | the command palette in the middle of the window: type what you want ("shadow", "background", "png"); Up / Down (they wrap), PageUp / PageDown or the mouse select; Enter runs it (a switch flips, an action runs, a list or number goes to its place; the selected one also shows its control in the row) and closes; Ctrl+Enter does the same and keeps it open; Alt+Enter or its "pin" puts it on the top bar; Esc or a click beside it closes. Empty, it lists the recently used, then a few suggestions. With "Command palette" off (Settings > Interface, `ui_palette=0`): the search box at the top of the left panel instead, Enter goes to the first result |
+| Ctrl+K (or Ctrl+Shift+P or F1) | the command palette in the middle of the window: type what you want ("shadow", "background", "png"); Up / Down (they wrap), PageUp / PageDown or the mouse select; Enter runs it (a switch flips, an action runs, a list or number goes to its place; the selected one also shows its control in the row) and closes; Ctrl+Enter does the same and keeps it open; Alt+Enter or its "pin" puts it on the top bar; Esc or a click beside it closes. Empty, it lists the recently used, then a few suggestions. With "Command palette" off (Settings > Interface, `ui_palette=0`): the search box at the top of the left panel instead, Enter goes to the first result |
 | Ctrl+1 .. Ctrl+5 | the left panel on Model, Results, View, Render, Export (it shows if hidden) |
 | Esc | cancel a pending pick (path end, measurement nodes), close the menu, put a selection tool down, clear the selection |
+
+**Browser build:** the page calls preventDefault for the shortcuts ccxview handles (Ctrl+K,
+Ctrl+O/F/E/L, Ctrl+Z/Y, typing, Space, arrows, Home/End ...), so they do not reach the browser's
+address bar, find or scrolling. Combinations the browser reserves for itself (e.g. Ctrl+W/T/N,
+Ctrl+Tab, Ctrl+1..9, F5/F11/F12) keep their browser action; for those use the icon rail or the
+palette (F1).
 
 ## Where things are
 

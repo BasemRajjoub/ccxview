@@ -9,6 +9,7 @@
 
 #if CV_OS_WEB
 void cv_web_init(void);                       /* before settings_load(): restore the INI, hook page unload */
+void cv_web_set_title(const char* title);     /* the browser tab title, as the native window title */
 void cv_web_exported(const char* path);       /* offer a file from the memory FS as a download */
 void cv_web_settings_saved(const char* path); /* mirror the INI to localStorage */
 void cv_web_pick_start(int kind);             /* browser file picker for a CV_DLG_* kind; poll with cv_web_pick_poll */
@@ -16,9 +17,11 @@ int  cv_web_pick_poll(char* out, size_t n);   /* CV_DLG_* state, path on CV_DLG_
 void cv_web_fetch_drops(void);                /* after SAPP_EVENTTYPE_FILES_DROPPED: pull the files in, open them */
 #define CV_EXPORTED(path)       cv_web_exported(path)
 #define CV_SETTINGS_SAVED(path) cv_web_settings_saved(path)
+#define CV_WINDOW_TITLE(t)      cv_web_set_title(t)
 #else
 #define CV_EXPORTED(path)       ((void)0)
 #define CV_SETTINGS_SAVED(path) ((void)0)
+#define CV_WINDOW_TITLE(t)      ((void)(t))
 #endif
 
 #endif

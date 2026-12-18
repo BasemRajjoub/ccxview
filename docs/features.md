@@ -618,21 +618,21 @@ it was left, and at first the filters and the kept ones are folded:
   t = 0: the unloaded model (zero displacement) with a zero field, the legend
   keeping increment 1's range. Not for mode shapes or steady-state responses.
 - Smooth steps (Settings, Display; on by default): Play and the step bar run
-  between the increments of a static run. The shape is blended on the GPU (almost
+  between the increments (static runs and mode-shaped steps). The shape is blended on the GPU (almost
   free) and the shown scalar on the CPU from the two decoded increments; the info
   reads "inc 2 -> 3, 40%". The legend's range slides from one increment's to the
-  next (a locked range is kept). Drag the slider: the position follows the mouse, it stays where you let go (setting "snap to an increment on release" moves to the
-  nearest increment instead); the arrow keys step whole increments. Play moves by
+  next (a locked range is kept). Drag the slider: the position follows the mouse, it stays where you let go (setting "snap to an increment on release" moves a dragged slider to the
+  nearest increment; a click stays where it lands); the arrow keys step whole increments. Play moves by
   time, "seconds per increment" (0.5), through "steps between increments" (8)
   sub-steps, shown as small dim ticks under the bar; a slow frame is skipped, not
   queued. The every-step export writes those sub-steps (the PNG sequence numbers
   them). In between, values are linear in the two increments: exact on the real
   increments, approximate for Mises and principals (blended, not recomputed).
   Vectors, tensors, trajectories, contact and labels stay on the
-  earlier increment. Between two mode shapes of a frequency step the shapes morph
-  one into the next, swinging with Animate ("Blend between mode shapes", on; a view
-  aid with no physical meaning); never from a static increment into a mode shape,
-  nor in steady-state steps. Element-nodal and calculator fields, a comparison
+  earlier increment. Between a mode-shaped step and its neighbours (a static step
+  or another mode shape) the shapes morph one into the next, swinging with Animate
+  ("Blend between mode shapes", on; a view aid with no physical meaning); never in
+  steady-state steps. Element-nodal and calculator fields, a comparison
   difference or a CONTACT status show the shape blended and the field of the
   earlier increment. Off: whole increments as before.
 - Probe a node or element, find by id, history of a node over all steps, path
@@ -1048,7 +1048,7 @@ Glass panels (Settings > Interface, on by default; `--glass [alpha]`, `--opt ui_
 
 ## Search
 
-**Command palette** (Ctrl+K or Ctrl+Shift+P, as in VS Code): a box in the upper middle of the
+**Command palette** (Ctrl+K, Ctrl+Shift+P or F1, as in VS Code): a box in the upper middle of the
 window, over everything, the cursor in it. Typing filters every setting and action with the
 search below; each row shows the label (the typed words marked), where the panel has it
 (dim, at the right), and its state: a switch for on / off, the value for a list or number.

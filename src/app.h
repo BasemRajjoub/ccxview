@@ -650,6 +650,7 @@ bool app_interp_seg_ok(int pos);      /* position pos to pos + 1 can be blended 
 void app_interp_set(double p);        /* show position p (fraction: between two increments, else snapped to the nearest) */
 double app_interp_pos(void);          /* the position shown, with its fraction */
 void app_interp_play(double now);     /* Play: on by the time passed since the last call */
+void app_interp_shape_sync(void);     /* rebuild the blended shape if the deformation scale/auto changed */
 bool app_interp_field(void);          /* refresh_field's hook: blend the shown scalar with the next position's */
 void app_interp_info(char* out, size_t n);    /* "inc 2 -> 3, 40%" between two increments, else "" */
 void app_range_union(float lo, float hi);     /* the legend range over both blended increments (unless locked) */

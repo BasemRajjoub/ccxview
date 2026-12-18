@@ -162,8 +162,9 @@ enum { NS = sizeof S / sizeof S[0] };
 #undef TBFREE
 #undef UNIT
 
-/* keys written apart from the table */
-static const char* const OTHER[] = { "window_w", "window_h", "ui_zoom", "ui_font", "ui_pixel_font", "ui_theme", "last_dir" };
+/* keys written apart from the table; settings_ver records the migrations below as run */
+static const char* const OTHER[] = { "window_w", "window_h", "ui_zoom", "ui_font", "ui_pixel_font", "ui_theme", "last_dir", "settings_ver" };
+enum { CFG_VERSION = 1 };     /* bump when an old saved default must be cleared once */
 
 static bool in_range(const setting* e, float v) { return e->kind == 's' || !(e->lo < e->hi) || (v >= e->lo && v <= e->hi); }
 
@@ -285,6 +286,13 @@ void settings_load(void) {
     if (cv_cfg_get(&C, "view_cube", NULL) && !cv_cfg_get(&C, "gizmo_style", NULL) && cv_cfg_get_bool(&C, "view_cube", false))
         G.gizmo_style = CV_GIZMO_CUBE;
     cv_cfg_unset(&C, "view_cube");
+    /* Files before CFG_VERSION carry every default. Smooth steps' "snap on release"
+       was on by default until v0.2.6 (interp_snap = true), so an old file would keep
+       the old default; clear it once and mark the file migrated. */
+    if (!cv_cfg_get(&C, "settings_ver", NULL)) {
+        if (cv_cfg_get_bool(&C, "interp_snap", false)) cv_cfg_set_bool(&C, "interp_snap", false);
+        cv_cfg_set_int(&C, "settings_ver", CFG_VERSION);
+    }
     for (int i = 0; i < NS; i++) if (S[i].kind != '#') get_one(&S[i]);
     ui_set_zoom(cv_cfg_get_float(&C, "ui_zoom", 1.f));
     ui_set_font_size(cv_cfg_get_float(&C, "ui_font", ui_get_font_size()));
@@ -526,6 +534,8 @@ static void write_layout(void) {
     sbuf b = { 0 };
     sb_add(&b, "# ccxview settings, written on exit. Values may be edited by hand;\n"
                "# any key also works for one run on the command line: --opt key=value\n");
+    sb_add(&b, "\n# ---- Settings file version: migrations for old files have run\n");
+    sb_key(&b, "settings_ver");
     sb_add(&b, "\n# ---- Window\n");
     for (int i = 0; i < 4; i++) sb_key(&b, OTHER[i]);
     for (int i = 0; i < NS; i++) {
@@ -572,6 +582,7 @@ void settings_save(int win_w, int win_h) {
     cv_cfg_set_float(&C, "ui_font", ui_get_font_size());
     cv_cfg_set_bool(&C, "ui_pixel_font", ui_get_pixel_font());
     cv_cfg_set(&C, "ui_theme", ui_get_theme());
+    cv_cfg_set_int(&C, "settings_ver", CFG_VERSION);
     if (win_w > 0 && win_h > 0) { cv_cfg_set_int(&C, "window_w", win_w); cv_cfg_set_int(&C, "window_h", win_h); }
     fail_cfg_save(&C);
     pal_save();

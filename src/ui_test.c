@@ -741,6 +741,19 @@ static void sm_prep(struct nk_context* ctx) { G.smooth_steps = G.interp_snap = t
 static void nf_prep(struct nk_context* ctx) { sm_prep(ctx); G.interp_sec = 0.5f; }
 static bool nf_set(struct nk_context* ctx) { return fabsf(G.interp_sec - 1.5f) < 1e-4f; }
 static bool sm_mid(struct nk_context* ctx) { return G.step_t > 0.f && G.step_t < 1.f && G.disp2 && !G.harmonic; }
+/* the blended shape is drawn at the two steps' own display scales: its peak stays ~10% of
+   the model, not multiplied by the static step's large auto scale */
+static bool sm_fit(struct nk_context* ctx) {
+    if (!G.disp || !G.disp2 || !(G.deform_scale > 0.f)) return false;
+    float peak = 0.f;
+    for (uint32_t i = 0; i < G.frd.n_nodes; i++) {
+        float v[3];
+        for (int k = 0; k < 3; k++) v[k] = G.deform_scale * G.anim_factor * G.disp[3 * i + k] + G.deform_scale * G.anim_factor2 * G.disp2[3 * i + k];
+        float m = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
+        if (m > peak) peak = m;
+    }
+    return sqrtf(peak) <= 0.2f * G.diag;
+}
 /* the scalar at a node of the blended frame is (1 - t) a + t b of the two increments' own */
 static void sm_check(struct nk_context* ctx) {
     int pos = app_step_pos(); float t = G.step_t;
@@ -1752,6 +1765,7 @@ static bool bc_on(struct nk_context* ctx) { return G.show_bc; }
 static bool pick_face_on(struct nk_context* ctx) { return G.pick_kinds & 1 << CV_PK_FACE; }
 static bool pick_face_off(struct nk_context* ctx) { return !(G.pick_kinds & 1 << CV_PK_FACE); }
 static void key_ctrl_shift_p(struct nk_context* ctx) { send_key(SAPP_KEYCODE_P, SAPP_MODIFIER_CTRL | SAPP_MODIFIER_SHIFT); }
+static void key_f1(struct nk_context* ctx) { send_key(SAPP_KEYCODE_F1, 0); }
 static bool pal_ready(struct nk_context* ctx) { return ui_palette_shown() && win_of(ctx, "Palette") && ui_palette_typing() && !ui_search_focused(); }
 static bool pal_gone(struct nk_context* ctx) { return !ui_palette_shown() && !win_of(ctx, "Palette"); }
 static bool pal_first_shadow(struct nk_context* ctx) { const char* id = ui_palette_sel_id(); return id && !strcmp(id, "look_shadow") && ui_palette_sel() == 0; }
@@ -1840,10 +1854,11 @@ static const step script[] = {
     EXPECT(recent_shadow, "it heads the recent list"), AT_TIP("Scene", "The key light's shadows"), CLICK, WAIT(2), EXPECT(shadow_unchanged, "the recent row's control acts too"),
     DO(key_esc), WAIT(3), DO(shadow_restore), DO(search_clean), WAIT(2), PANELS_ANSWER,
 
-    CASE("palette: Ctrl+K opens it with the cursor in its box, Esc closes it; Ctrl+Shift+P opens it too"),
+    CASE("palette: Ctrl+K opens it with the cursor in its box, Esc closes it; Ctrl+Shift+P and F1 open it too"),
     DO(pal_clean), WAIT(2), DO(key_ctrl_k), WAIT(4), EXPECT(pal_ready, "the palette is up, its box has the keyboard"),
     DO(key_esc), WAIT(3), EXPECT(pal_gone, "Esc closes it"),
     DO(key_ctrl_shift_p), WAIT(4), EXPECT(pal_ready, "Ctrl+Shift+P opens it"), DO(key_esc), WAIT(3), EXPECT(pal_gone, "and Esc closes it"),
+    DO(key_f1), WAIT(4), EXPECT(pal_ready, "F1 opens it"), DO(key_esc), WAIT(3), EXPECT(pal_gone, "and Esc closes it"),
 
     CASE("palette: typing filters, the arrows move and wrap, Enter flips a switch and closes"),
     DO(pal_clean), DO(shadow_remember), DO(key_ctrl_k), WAIT(4), TYPE("shad"), WAIT(3), EXPECT(pal_first_shadow, "Shadows is the first row, selected"),
@@ -1861,7 +1876,8 @@ static const step script[] = {
 
     CASE("palette: the setting off gives Ctrl+K back to the panel's box; the Settings switch sets it"),
     DO(pal_clean), DO(pal_off), DO(key_ctrl_k), WAIT(4), EXPECT(pal_box_instead, "Ctrl+K focuses the panel's box, no palette"),
-    DO(key_esc), WAIT(3), DO(pal_clean), DO(settings_open), WAIT(3), AT_TIP("Settings", "Ctrl+K (or Ctrl+Shift+P) opens"), CLICK, WAIT(3),
+    DO(key_esc), WAIT(3), DO(key_f1), WAIT(4), EXPECT(pal_box_instead, "F1 focuses the panel's box too"), DO(key_esc), WAIT(3),
+    DO(pal_clean), DO(settings_open), WAIT(3), AT_TIP("Settings", "Ctrl+K (or Ctrl+Shift+P) opens"), CLICK, WAIT(3),
     EXPECT(pal_setting_off, "the switch turns it off"), AT_TIP("Settings", "Ctrl+K (or Ctrl+Shift+P) opens"), CLICK, WAIT(3),
     EXPECT(pal_setting_on, "and on"), DO(settings_close), DO(search_clean), DO(pal_clean), DO(sections_open), WAIT(2), PANELS_ANSWER,
 
@@ -2303,11 +2319,17 @@ static const step script[] = {
     DO(settings_open), WAIT(3), AT_WIN("Settings", 0.5f, 0.5f), WHEEL(-3), WAIT(3), AT_TIP("Settings", "The view cube and the axis / iso views turn the camera"), CLICK, WAIT(3),
     EXPECT(vanim_off, "the check is off"), DO(vanim_on), DO(settings_close), WAIT(2), PANELS_ANSWER,
 
-    CASE("smooth steps: scrubbing the step bar goes between increments, letting go snaps, off is discrete, Play runs on fractionally"),
+    CASE("smooth steps: scrubbing the step bar goes between increments, a click stays there, a dragged release snaps, off is discrete, Play runs on fractionally"),
     DO(close_all), DO(sm_prep), WAIT(3), AT_TIP_X("Timebar", "#step slider", 0.10f), PRESS, WAIT(2), AT_TIP_X("Timebar", "#step slider", 0.115f), WAIT(3),
     EXPECT(sm_mid, "the slider dragged between two increments shows a fraction"), DO(sm_check), EXPECT(sm_blend, "the field at a node is the blend of the two increments"),
     DO(sm_prep), WAIT(2), AT_TIP_X("Timebar", "#step slider", 0.10f), PRESS, WAIT(2), AT_TIP_X("Timebar", "#step slider", 0.115f), WAIT(2), RELEASE, WAIT(3),
-    EXPECT(sm_snapped, "letting go snaps to a real increment"), DO(sm_off), WAIT(2), EXPECT(sm_discrete, "smooth off: whole increments"),
+    EXPECT(sm_snapped, "letting go after a drag snaps to a real increment"),
+    DO(sm_prep), WAIT(2), AT_TIP_X("Timebar", "#step slider", 0.10f), CLICK, WAIT(3),
+    EXPECT(sm_mid, "a click stays on the interpolated position even with snap on"),
+    DO(sm_prep), WAIT(2), AT_TIP_X("Timebar", "#step slider", 0.214f), CLICK, WAIT(3),
+    EXPECT(sm_mid, "between a static step and a mode shape blends too (step 2 -> 3)"),
+    EXPECT(sm_fit, "the static -> mode blend is drawn at the two steps' own scales, not blown up"),
+    DO(sm_off), WAIT(2), EXPECT(sm_discrete, "smooth off: whole increments"),
     DO(sm_ovl), WAIT(3), EXPECT(sm_ovl_ok, "Gauss points and the min / max balls ride the blended shape between two increments"), DO(sm_ovl_end), WAIT(2),
     DO(sm_prep), DO(sm_play), WAIT(90), EXPECT(sm_played, "Play in smooth mode advances between increments"), DO(sm_end), WAIT(2), PANELS_ANSWER,
 

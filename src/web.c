@@ -23,6 +23,9 @@ EM_JS(void, web_settings_store, (const char* path), {
 EM_JS(void, web_hook_unload, (void), {
     window.addEventListener('pagehide', function() { Module._cv_web_unload(); });
 });
+EM_JS(void, web_set_title, (const char* title), {
+    try { document.title = UTF8ToString(title); } catch (e) {}
+});
 EM_JS(void, web_download, (const char* path), {
     var p = UTF8ToString(path), data;
     try { data = FS.readFile(p); } catch (e) { return; }
@@ -81,6 +84,7 @@ void cv_web_init(void) {
 
 EMSCRIPTEN_KEEPALIVE void cv_web_unload(void) { settings_save(0, 0); }
 
+void cv_web_set_title(const char* title) { web_set_title(title); }
 void cv_web_exported(const char* path) { web_download(path); }
 void cv_web_settings_saved(const char* path) { web_settings_store(path); }
 

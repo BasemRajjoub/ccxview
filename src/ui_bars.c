@@ -121,12 +121,19 @@ void panel_timebar(struct nk_context* ctx, float s, float row, float width) {
        as showing a position allows -- a position takes as long again as the last one took
        before the next is shown (as Play does), so a large model's work does not queue up
        behind the mouse and the dot does not lag (issue #64). The last one is always shown. */
-    static bool drag;
+    static bool drag, drag_moved;
+    static float drag_x0;
     static double want = -1, next_ok;
     bool down = nk_input_is_mouse_down(&ctx->input, NK_BUTTON_LEFT);
-    if (down && nk_input_has_mouse_click_down_in_rect(&ctx->input, NK_BUTTON_LEFT, sb, true)) drag = true;
+    if (down && !drag && nk_input_has_mouse_click_down_in_rect(&ctx->input, NK_BUTTON_LEFT, sb, true)) {
+        drag = true;
+        drag_moved = false;
+        drag_x0 = ctx->input.mouse.pos.x;
+    }
+    if (drag && down && fabsf(ctx->input.mouse.pos.x - drag_x0) > 3.f * s) drag_moved = true;
     if (n > 1 && app_interp_on()) {
-        /* smooth steps: the position follows the mouse through the increments; let go: the nearest one */
+        /* smooth steps: the position follows the mouse through the increments; a drag that
+           is let go snaps to the nearest increment (setting), a click stays where it lands */
         float f = want >= 0 ? (float)want : (float)app_interp_pos();
         uii_test_mark(ctx, "#step slider");
         if (ui_slider_float(ctx, 0.f, &f, (float)(n - 1), (float)(n - 1) / 400.f) && fabsf(f - (float)app_interp_pos()) > 1e-4f)
@@ -145,7 +152,8 @@ void panel_timebar(struct nk_context* ctx, float s, float row, float width) {
     if (want >= 0) app_wake();                    /* the one held back: a frame for it */
     if (drag && !down) {
         drag = false;
-        if (app_interp_on() && G.interp_snap && G.step_t > 0.f) app_interp_set(cv_interp_nearest(app_interp_pos(), n));
+        if (app_interp_on() && G.interp_snap && drag_moved && G.step_t > 0.f) app_interp_set(cv_interp_nearest(app_interp_pos(), n));
+        drag_moved = false;
     }
     if (n <= 1) nk_spacing(ctx, 1);
     if (n > 1) {
@@ -546,7 +554,14 @@ void panel_status(struct nk_context* ctx, float s, float row, float width) {
     bool loading = !G.loaded && app_busy();
     float sw = 14 * s;
     float ub = 150 * s;                    /* the units button */
-    float ab = 60 * s;                     /* About */
+#if CV_OS_WEB
+    char ab_lab[40];
+    snprintf(ab_lab, sizeof ab_lab, "About %s", app_version());
+#else
+    const char* ab_lab = "About";
+#endif
+    const struct nk_user_font* f0 = ctx->style.font;
+    float ab = CV_MAX(60 * s, f0->width(f0->userdata, f0->height, ab_lab, (int)strlen(ab_lab)) + 14 * s);   /* About, with the version on the web */
     float tb = 60 * s;                     /* the tooltips switch */
     /* a narrow window: the file name gives way, so the buttons to its right stay whole */
     pw = CV_MIN(pw, CV_MAX(width - bw - ub - ab - tb - 5 * sw - 15 * ctx->style.window.spacing.x - 10, 60 * s));
@@ -605,7 +620,7 @@ void panel_status(struct nk_context* ctx, float s, float row, float width) {
     nk_layout_row_push(ctx, sw); uii_vsep(ctx);
     nk_layout_row_push(ctx, ab);
     tip(ctx, "Who made ccxview, its licence, and the libraries it is built with");
-    if (nk_button_label(ctx, "About")) G.show_about = !G.show_about;
+    if (nk_button_label(ctx, ab_lab)) G.show_about = !G.show_about;
     nk_layout_row_end(ctx);
 }
 

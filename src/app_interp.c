@@ -15,6 +15,10 @@ static float *bufA, *bufB, *elA, *elB;     /* the scalar of position k and k+1 (
 static size_t cap_n, cap_e;
 static float loA, hiA, loB, hiB;           /* the ranges of the two: the legend slides from one to the other */
 static bool have;                          /* bufA / bufB match the shown segment and field */
+static bool sk_set, sk_autos;              /* the deformation state shape_blend was built for */
+static float sk_scale, sk_auto;
+static int sk_step;
+static void shape_key(void) { sk_set = true; sk_autos = G.deform_auto; sk_scale = G.deform_scale; sk_auto = G.auto_scale; sk_step = G.step; }
 
 bool app_interp_on(void) { return G.loaded && G.smooth_steps && G.interp_n >= 2 && app_step_count() >= 2; }
 
@@ -30,8 +34,7 @@ bool app_interp_seg_ok(int pos) {
     cv_steppos_decode(app_t0_ok(), G.frd.n_steps, pos + 1, &s2, &z2);
     if (step_harmonic(s1) || step_harmonic(s2)) return false;           /* real and imaginary parts: never */
     bool m1 = !z1 && G.frd.steps[s1].modal, m2 = !z2 && G.frd.steps[s2].modal;
-    if (m1 != m2) return false;                                         /* a static increment and a mode shape */
-    return !m1 || G.interp_modes;                                       /* two mode shapes: a morph, if wanted */
+    return (!m1 && !m2) || G.interp_modes;                              /* a mode shape (also against a static step) morphs, if wanted */
 }
 
 /* the increment the next position shows */
@@ -41,21 +44,62 @@ static int next_step(void) {
     return s;
 }
 
-/* the shape: G.disp2 = DISP(k+1) - DISP(k), weighted by step_t in tick_anim */
+/* the scale a step's DISP is drawn with under auto deformation, as refresh_disp sets it:
+   a mode shape by its own peak (~10 % of the model), a static step by auto_scale */
+static float step_disp_scale(int s, float peak) {
+    if (!G.deform_auto) return G.deform_scale;
+    if (G.frd.steps[s].modal) return peak > 0.f ? 0.1f * G.diag / peak : 1.f;
+    float sc = G.auto_scale;
+    if (sc > 1.f && peak * sc > 0.15f * G.diag) sc = cv_auto_deform(peak, G.diag);
+    return sc;
+}
+
+/* the shape: G.disp2 = DISP(k+1) * scale(k+1)/scale(k) - DISP(k), weighted by step_t in
+   tick_anim, so the blend runs between the two shapes as each is drawn (a static step
+   and a mode shape have very different auto scales: raw DISP(k+1) - DISP(k) would be
+   blown up by the static step's factor). Manual deformation scale: ratio 1, as before. */
 static void shape_blend(void) {
-    int fi = find_field(next_step(), "DISP");
-    const float* v = fi >= 0 ? cache_get(next_step(), fi) : NULL;
-    int nc = fi >= 0 ? G.frd.steps[next_step()].fields[fi].ncomp : 0;
+    int next = next_step();
+    shape_key();
+    int fi = find_field(next, "DISP");
+    const float* v = fi >= 0 ? cache_get(next, fi) : NULL;
+    int nc = fi >= 0 ? G.frd.steps[next].fields[fi].ncomp : 0;
     if (!v || nc < 3 || !G.disp) { free(G.disp2); G.disp2 = NULL; cv_render_displacement2(NULL, 0); return; }
     if (!G.disp2) G.disp2 = malloc((size_t)G.frd.n_nodes * 3 * sizeof(float));
     if (!G.disp2) { cv_render_displacement2(NULL, 0); return; }
     const float raw = units_len_raw();
+    float ratio = 1.f;
+    if (G.deform_auto && G.deform_scale > 0.f) {
+        float peak = 0.f;
+        for (uint32_t i = 0; i < G.frd.n_nodes; i++) {
+            float x[3];
+            for (int k = 0; k < 3; k++) {
+                float d = v[(size_t)i * nc + k];
+                x[k] = (d == d && !isinf(d)) ? d * raw : 0.f;
+            }
+            float m = sqrtf(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]);
+            if (m > peak) peak = m;
+        }
+        ratio = step_disp_scale(next, peak) / G.deform_scale;
+    }
     for (uint32_t i = 0; i < G.frd.n_nodes; i++)
         for (int k = 0; k < 3; k++) {
             float x = v[(size_t)i * nc + k];
-            G.disp2[3 * i + k] = ((x == x && !isinf(x)) ? x * raw : 0.f) - G.disp[3 * i + k];
+            G.disp2[3 * i + k] = ((x == x && !isinf(x)) ? x * raw * ratio : 0.f) - G.disp[3 * i + k];
         }
     cv_render_displacement2(G.disp2, G.frd.n_nodes);
+}
+
+/* the deformation scale or auto setting changed while between two increments: build disp2
+   again for the new scales (they decide how each end is drawn) */
+static void app_shape_follow(void);
+void app_interp_shape_sync(void) {
+    if (!G.loaded || !(G.step_t > 0.f) || !app_interp_on()) return;
+    if (sk_set && sk_autos == G.deform_auto && sk_scale == G.deform_scale && sk_auto == G.auto_scale && sk_step == G.step) return;
+    shape_blend();
+    app_shape_follow();
+    view_bounds();
+    G.field_gen++;
 }
 
 /* the scalar of the shown field in increment `step`, the way refresh_field makes it; false: cannot */

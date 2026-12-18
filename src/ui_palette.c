@@ -1,4 +1,4 @@
-/* ui_palette.c -- the command palette (Ctrl+K, Ctrl+Shift+P), VS Code style: a box in the window's upper
+/* ui_palette.c -- the command palette (Ctrl+K, Ctrl+Shift+P, F1), VS Code style: a box in the window's upper
    middle, over every other window, with the cursor in it. Typing filters the feature registry (app_cmds.c)
    with the fuzzy search (fsearch.h); empty, it lists the recent features, then a few common ones.
    Up / Down (wrapping), PageUp / PageDown and the mouse select; Enter runs the selected one: a switch flips,

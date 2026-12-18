@@ -92,7 +92,7 @@ static void interface_rows(struct nk_context* ctx) {
     }
     uik_check(ctx, "Tooltips", &G.tips, "Tooltips over the controls");
     uik_check(ctx, "Command palette (Ctrl+K in the middle)", &G.ui_palette,
-              "Ctrl+K (or Ctrl+Shift+P) opens a command palette in the middle of the window;\noff: Ctrl+K goes to the search box of the left panel");
+              "Ctrl+K (or Ctrl+Shift+P) opens a command palette in the middle of the window (F1 too);\noff: Ctrl+K goes to the search box of the left panel");
     uik_check(ctx, "Icon rail (panel tabs as icons)", &G.ui_rail,
               "The left panel's tabs as icons at the window's left edge, with search and Settings;\n"
               "a click on the open tab hides the panel, Ctrl+1..5 pick a tab; off: the tabs as a text strip");
@@ -123,14 +123,14 @@ static void display_rows(struct nk_context* ctx) {
     if (uik_check(ctx, "Start at t = 0", &G.t0_frame, "The step bar, arrow keys, Play and the step exports get one more position before increment 1:\n"
                   "the unloaded model, with a zero field (static runs only; not mode shapes or steady state)")) app_t0_changed();
     if (uik_check(ctx, "Smooth steps", &G.smooth_steps, "Play and the step bar run between the increments: the shape and the field blended in sub-steps\n"
-                  "(static runs; mode shapes and steady state keep their swing). Off: whole increments only") && !G.smooth_steps) app_interp_set(app_step_pos());
+                  "(static runs and mode shapes; steady state keeps its swing). Off: whole increments only") && !G.smooth_steps) app_interp_set(app_step_pos());
     if (G.smooth_steps) {
         uik_int(ctx, "steps between increments", &G.interp_n, 1, 60, 1, "The sub-steps Play visits between two increments (also the frames per increment of the every-step export). 1: none");
         uik_float(ctx, "seconds per increment", &G.interp_sec, 0.1f, 10.f, 0.1f, "How long Play takes from one increment to the next");
         uik_check(ctx, "Play every frame (slower on big models)", &G.play_all_frames, "Play shows every sub-step, never skipping one: on a big model it runs slower than the seconds per increment, but never jumps");
-        uik_check(ctx, "snap to an increment on release", &G.interp_snap, "Letting go of the step bar's slider moves to the nearest increment");
+        uik_check(ctx, "snap to an increment on release", &G.interp_snap, "Letting go of a dragged step bar slider moves to the nearest increment (a click stays where it lands)");
         uik_check(ctx, "sub-step ticks", &G.interp_ticks, "Small dim ticks under the step bar for the sub-steps");
-        uik_check(ctx, "blend mode shapes", &G.interp_modes, "Between two mode shapes of a frequency step too: a morph from one to the next\n(a view aid, no physical meaning); off: mode shapes step");
+        uik_check(ctx, "blend mode shapes", &G.interp_modes, "Between a mode-shaped step and a static step or another mode shape: a morph\n(a view aid, no physical meaning); off: mode shapes step");
     }
     static const char* tb[] = { "Title block..." };
     static const char* tb_tip[] = { "The title block's lines, free text, its date (also: right-click the block)" };
@@ -175,7 +175,7 @@ void uii_keys_help(struct nk_context* ctx) {
         "drag: orbit   shift/right/middle: pan", "hold X/Y/Z + drag: about that axis", "ctrl drag: box zoom   ctrl right: zoom",
         "ctrl shift drag: max in a box", "alt drag: roll   middle click, C: centre", "N: normal to face   ctrl Z/Y: view back/fwd",
         "ctrl arrows: turn 15 (shift 90)   alt: roll", "wheel: zoom   click: probe   F: fit", "space: play   arrows: step",
-        "+/-: deform scale   R: reset view   1-6: views", "G: free flight   H: view only", "ctrl +/-/0: UI size", "ctrl K: search   ctrl 1-5: panel tabs" };
+        "+/-: deform scale   R: reset view   1-6: views", "G: free flight   H: view only", "ctrl +/-/0: UI size", "ctrl K or F1: search   ctrl 1-5: panel tabs" };
     uik_cols(ctx, 1);
     for (size_t i = 0; i < CV_COUNT(l); i++) nk_label_colored(ctx, l[i], NK_TEXT_LEFT, P.dim);
 }

@@ -309,6 +309,7 @@ static void update_title(void) {
         cut_utf8(title, CV_TITLE_MAX);
     }
     sapp_set_window_title(title);
+    CV_WINDOW_TITLE(title);
     snprintf(g_last_title, sizeof g_last_title, "%s", title);
 }
 
@@ -523,6 +524,7 @@ static void frame(void) {
     app_edit_frame_begin();
     ui_frame(g_nk, sapp_width(), sapp_height());
     app_edit_frame_end(ui_text_focus(g_nk));
+    app_interp_shape_sync();             /* a scale changed by the controls above, while between steps */
 
     cv_draw d = {0};
     bool rend = false;                   /* a Render image sample: the scene goes offscreen (app_render.c) */
@@ -1070,6 +1072,24 @@ static void drag_move(float dx, float dy, bool shift) {
     }
 }
 
+/* Ctrl/Cmd combinations ccxview itself uses (or a text box edits with): consumed before
+   the browser sees them, also while the palette or a text box owns the keyboard. Ctrl+V
+   stays out so the browser's paste event fires; Ctrl+R/S/T/W/N & co stay the browser's. */
+static bool app_ctrl_key(sapp_keycode k, bool shift) {
+    switch (k) {
+        case SAPP_KEYCODE_K: case SAPP_KEYCODE_O: case SAPP_KEYCODE_L: case SAPP_KEYCODE_F: case SAPP_KEYCODE_E:
+        case SAPP_KEYCODE_Z: case SAPP_KEYCODE_Y: case SAPP_KEYCODE_A: case SAPP_KEYCODE_C: case SAPP_KEYCODE_X:
+        case SAPP_KEYCODE_0: case SAPP_KEYCODE_KP_0: case SAPP_KEYCODE_EQUAL: case SAPP_KEYCODE_KP_ADD:
+        case SAPP_KEYCODE_MINUS: case SAPP_KEYCODE_KP_SUBTRACT:
+        case SAPP_KEYCODE_1: case SAPP_KEYCODE_2: case SAPP_KEYCODE_3:
+        case SAPP_KEYCODE_4: case SAPP_KEYCODE_5: case SAPP_KEYCODE_6:
+        case SAPP_KEYCODE_RIGHT: case SAPP_KEYCODE_LEFT: case SAPP_KEYCODE_UP: case SAPP_KEYCODE_DOWN:
+            return true;
+        case SAPP_KEYCODE_P: return shift;     /* Ctrl+Shift+P: the palette; Ctrl+P stays print */
+        default: return false;
+    }
+}
+
 static void event(const sapp_event* ev) {
     if (app_pvd_running() && ui_pvd_event(ev)) return;   /* the progress box alone takes input meanwhile */
     /* any input: a few frames to draw it and let Nuklear settle; a mouse only passing by, fewer of them */
@@ -1216,89 +1236,121 @@ static void event(const sapp_event* ev) {
             cv_ndof_clear();                     /* a held cap or button must not outlive the focus */
             break;
         case SAPP_EVENTTYPE_KEY_DOWN: {
-            {   /* Ctrl+K (Ctrl+Shift+P): the palette, or the panel's box with it off; even in a text box */
-                bool c = (ev->modifiers & (SAPP_MODIFIER_CTRL | SAPP_MODIFIER_SUPER)) != 0;
-                if (c && G.ui_palette && (ev->key_code == SAPP_KEYCODE_K || (ev->key_code == SAPP_KEYCODE_P && (ev->modifiers & SAPP_MODIFIER_SHIFT)))) { ui_palette_open(NULL); break; }
-                if (ui_palette_shown()) { ui_palette_key(ev->key_code, c, (ev->modifiers & SAPP_MODIFIER_ALT) != 0); break; }   /* its keys alone */
+            const bool c = (ev->modifiers & (SAPP_MODIFIER_CTRL | SAPP_MODIFIER_SUPER)) != 0;
+            const bool shift = (ev->modifiers & SAPP_MODIFIER_SHIFT) != 0;
+            const bool alt = (ev->modifiers & SAPP_MODIFIER_ALT) != 0;
+            const bool char_key = (int)ev->key_code > 0 && ev->key_code < SAPP_KEYCODE_WORLD_1;
+            /* On the web, character keys normally bubble to the browser so it can make
+               CHAR events; sapp_consume_event() stops the browser's own action (Ctrl+K
+               focusing its address bar, Ctrl+O its file dialog ...). Nuklear already
+               does this for Ctrl+C/X; Ctrl+V is left alone so the paste event fires. */
+            if (ev->key_code == SAPP_KEYCODE_F1) {    /* as in VS Code: non-character, safe in a browser */
+                if (G.ui_palette) ui_palette_open(NULL); else ui_focus_search();
+                sapp_consume_event();
+                break;
+            }
+            if (c && G.ui_palette && (ev->key_code == SAPP_KEYCODE_K || (ev->key_code == SAPP_KEYCODE_P && shift))) {
+                ui_palette_open(NULL);
+                sapp_consume_event();
+                break;
+            }
+            if (ui_palette_shown()) {                 /* its keys alone */
+                ui_palette_key(ev->key_code, c, alt);
+                if ((!c && !alt && char_key) || (c && !alt && app_ctrl_key(ev->key_code, shift)))
+                    sapp_consume_event();
+                break;
             }
             if (ev->key_code == SAPP_KEYCODE_ESCAPE) { app_render_cancel(); ui_search_escape(); ui_fpick_escape(); }
-            if (ev->key_code == SAPP_KEYCODE_K && (ev->modifiers & (SAPP_MODIFIER_CTRL | SAPP_MODIFIER_SUPER))) { ui_focus_search(); break; }   /* even in a text box */
+            if (ev->key_code == SAPP_KEYCODE_K && c) { ui_focus_search(); sapp_consume_event(); break; }   /* even in a text box */
             /* typing in a text box. Not nk_busy: that is true whenever the cursor is over
                any Nuklear window (legend, gizmo, the hint bar), and a look drag in flight
                sweeps the cursor over them, which would drop the movement keys */
-            if (g_nk && ui_text_focus(g_nk)) break;
+            if (g_nk && ui_text_focus(g_nk)) {
+                if ((!c && !alt && char_key) || (c && !alt && app_ctrl_key(ev->key_code, shift)))
+                    sapp_consume_event();              /* typing is ours; Ctrl+V still makes the browser's paste event */
+                break;
+            }
             if ((int)ev->key_code >= 0 && (int)ev->key_code < (int)SAPP_MAX_KEYCODES) g_keys[ev->key_code] = true;
-            bool ctrl = (ev->modifiers & (SAPP_MODIFIER_CTRL | SAPP_MODIFIER_SUPER)) != 0;
+            bool ctrl = c;
             if (G.flight && !ev->key_repeat && !ctrl) {
-                if (ev->key_code == SAPP_KEYCODE_ESCAPE) { app_set_flight(false); break; }
+                if (ev->key_code == SAPP_KEYCODE_ESCAPE) { app_set_flight(false); sapp_consume_event(); break; }
                 /* movement keys belong to the flight while it runs */
                 switch (ev->key_code) {
                     case SAPP_KEYCODE_W: case SAPP_KEYCODE_A: case SAPP_KEYCODE_S: case SAPP_KEYCODE_D:
-                    case SAPP_KEYCODE_E: case SAPP_KEYCODE_Q: case SAPP_KEYCODE_SPACE: goto key_done;
+                    case SAPP_KEYCODE_E: case SAPP_KEYCODE_Q: case SAPP_KEYCODE_SPACE:
+                        sapp_consume_event();
+                        goto key_done;
                     default: break;
                 }
             }
             switch (ev->key_code) {
-                case SAPP_KEYCODE_ESCAPE: app_pick_cancel(); break;
+                case SAPP_KEYCODE_ESCAPE: app_pick_cancel(); sapp_consume_event(); break;
                 case SAPP_KEYCODE_0: case SAPP_KEYCODE_KP_0:
-                    if (ctrl) { ui_zoom(0); }
+                    if (ctrl) { ui_zoom(0); sapp_consume_event(); }
                     break;
-                case SAPP_KEYCODE_R: if (!ctrl) app_view(CV_VIEW_ISO); break;
-                case SAPP_KEYCODE_V: if (!ctrl) app_render_view(!G.render_view); break;
-                case SAPP_KEYCODE_H: if (!ctrl) G.hide_panels = !G.hide_panels; break;
-                case SAPP_KEYCODE_T: if (!ctrl) G.probe_tag = !G.probe_tag; break;
-                case SAPP_KEYCODE_S: if (!ctrl && !G.flight) G.show_select = !G.show_select; break;
+                case SAPP_KEYCODE_R: if (!ctrl) { app_view(CV_VIEW_ISO); sapp_consume_event(); } break;
+                case SAPP_KEYCODE_V: if (!ctrl) { app_render_view(!G.render_view); sapp_consume_event(); } break;
+                case SAPP_KEYCODE_H: if (!ctrl) { G.hide_panels = !G.hide_panels; sapp_consume_event(); } break;
+                case SAPP_KEYCODE_T: if (!ctrl) { G.probe_tag = !G.probe_tag; sapp_consume_event(); } break;
+                case SAPP_KEYCODE_S: if (!ctrl && !G.flight) { G.show_select = !G.show_select; sapp_consume_event(); } break;
                 case SAPP_KEYCODE_1: case SAPP_KEYCODE_2: case SAPP_KEYCODE_3:
                 case SAPP_KEYCODE_4: case SAPP_KEYCODE_5: case SAPP_KEYCODE_6:
-                    if (!ctrl) app_view(CV_VIEW_PX + (ev->key_code - SAPP_KEYCODE_1));
-                    else ui_panel_tab(ev->key_code - SAPP_KEYCODE_1);     /* Ctrl+1..5: the left panel's tabs */
+                    if (!ctrl) { app_view(CV_VIEW_PX + (ev->key_code - SAPP_KEYCODE_1)); sapp_consume_event(); }
+                    else { ui_panel_tab(ev->key_code - SAPP_KEYCODE_1); sapp_consume_event(); }     /* Ctrl+1..5: the left panel's tabs */
                     break;
                 /* Windows and the web name keys by their place on a US keyboard: on a German
                    one the + key arrives as ] and the - key as /, so those count too */
                 case SAPP_KEYCODE_EQUAL: case SAPP_KEYCODE_KP_ADD: case SAPP_KEYCODE_RIGHT_BRACKET:
-                    if (ctrl) ui_zoom(+1); else if (ev->key_code != SAPP_KEYCODE_RIGHT_BRACKET) { G.deform_scale *= 1.25f; G.deform_auto = false; }
+                    if (ctrl) { ui_zoom(+1); sapp_consume_event(); }
+                    else if (ev->key_code != SAPP_KEYCODE_RIGHT_BRACKET) { G.deform_scale *= 1.25f; G.deform_auto = false; sapp_consume_event(); }
                     break;
                 case SAPP_KEYCODE_MINUS: case SAPP_KEYCODE_KP_SUBTRACT: case SAPP_KEYCODE_SLASH:
-                    if (ctrl) ui_zoom(-1); else if (ev->key_code != SAPP_KEYCODE_SLASH) { G.deform_scale /= 1.25f; G.deform_auto = false; }
+                    if (ctrl) { ui_zoom(-1); sapp_consume_event(); }
+                    else if (ev->key_code != SAPP_KEYCODE_SLASH) { G.deform_scale /= 1.25f; G.deform_auto = false; sapp_consume_event(); }
                     break;
-                case SAPP_KEYCODE_O: if (ctrl) app_open_dialog(CV_DLG_MODEL); break;
-                case SAPP_KEYCODE_L: if (ctrl) ui_focus_open(); break;
-                case SAPP_KEYCODE_F: if (ctrl) G.find_open = true; else { app_view_push(); app_fit(); } break;
-                case SAPP_KEYCODE_E: if (ctrl) app_export_png(); break;
-                case SAPP_KEYCODE_G: if (!ctrl && !ev->key_repeat) app_set_flight(!G.flight); break;
-                case SAPP_KEYCODE_SPACE: app_play_toggle(); break;
-                case SAPP_KEYCODE_Z: if (ctrl) app_view_undo((ev->modifiers & SAPP_MODIFIER_SHIFT) ? +1 : -1); break;
-                case SAPP_KEYCODE_Y: if (ctrl) app_view_undo(+1); break;
+                case SAPP_KEYCODE_O: if (ctrl) { app_open_dialog(CV_DLG_MODEL); sapp_consume_event(); } break;
+                case SAPP_KEYCODE_L: if (ctrl) { ui_focus_open(); sapp_consume_event(); } break;
+                case SAPP_KEYCODE_F:
+                    if (ctrl) { G.find_open = true; sapp_consume_event(); }
+                    else { app_view_push(); app_fit(); sapp_consume_event(); }
+                    break;
+                case SAPP_KEYCODE_E: if (ctrl) { app_export_png(); sapp_consume_event(); } break;
+                case SAPP_KEYCODE_G: if (!ctrl && !ev->key_repeat) { app_set_flight(!G.flight); sapp_consume_event(); } break;
+                case SAPP_KEYCODE_SPACE: app_play_toggle(); sapp_consume_event(); break;
+                case SAPP_KEYCODE_Z: if (ctrl) { app_view_undo(shift ? +1 : -1); sapp_consume_event(); } break;
+                case SAPP_KEYCODE_Y: if (ctrl) { app_view_undo(+1); sapp_consume_event(); } break;
                 case SAPP_KEYCODE_C:
                     if (!ctrl && !G.flight && in_view(g_mx, g_my)) {
                         app_view_push();
                         app_center_at(g_mx, g_my);
+                        sapp_consume_event();
                     }
                     break;
                 case SAPP_KEYCODE_N:
                     if (!ctrl && !G.flight && in_view(g_mx, g_my)) {
-                        cv_camera c = G.cam;
-                        if (app_normal_to(g_mx, g_my)) { cv_camera n = G.cam; G.cam = c; app_view_push(); G.cam = n; }
+                        cv_camera c0 = G.cam;
+                        if (app_normal_to(g_mx, g_my)) { cv_camera n = G.cam; G.cam = c0; app_view_push(); G.cam = n; }
                         else note("Normal to: point at a face of the model");
+                        sapp_consume_event();
                     }
                     break;
                 /* arrows: steps; Ctrl: turn the view 15 degrees (Shift: 90), Alt: roll */
                 case SAPP_KEYCODE_RIGHT: case SAPP_KEYCODE_LEFT: case SAPP_KEYCODE_UP: case SAPP_KEYCODE_DOWN: {
-                    bool alt = (ev->modifiers & SAPP_MODIFIER_ALT) != 0;
                     int k = ev->key_code;
                     if ((ctrl || alt) && !G.flight) {
-                        float a = ((ev->modifiers & SAPP_MODIFIER_SHIFT) ? 90.f : 15.f) * 3.14159265f / 180.f;
+                        float a = (shift ? 90.f : 15.f) * 3.14159265f / 180.f;
                         app_view_push();
                         if (alt) { if (k == SAPP_KEYCODE_LEFT || k == SAPP_KEYCODE_RIGHT) roll_by(k == SAPP_KEYCODE_RIGHT ? -a : a); }
                         else if (k == SAPP_KEYCODE_LEFT || k == SAPP_KEYCODE_RIGHT) cam_orbit(k == SAPP_KEYCODE_RIGHT ? -a : a, 0);
                         else cam_orbit(0, k == SAPP_KEYCODE_UP ? -a : a);
+                        sapp_consume_event();
                     }
-                    else if (k == SAPP_KEYCODE_RIGHT) app_step_by(1);
-                    else if (k == SAPP_KEYCODE_LEFT) app_step_by(-1);
+                    else if (k == SAPP_KEYCODE_RIGHT) { app_step_by(1); sapp_consume_event(); }
+                    else if (k == SAPP_KEYCODE_LEFT) { app_step_by(-1); sapp_consume_event(); }
                     break;
                 }
-                case SAPP_KEYCODE_HOME:  app_set_pos(0); break;
-                case SAPP_KEYCODE_END:   app_set_pos(app_step_count() - 1); break;
+                case SAPP_KEYCODE_HOME:  app_set_pos(0); sapp_consume_event(); break;
+                case SAPP_KEYCODE_END:   app_set_pos(app_step_count() - 1); sapp_consume_event(); break;
                 default: break;
             }
         key_done:
@@ -1353,6 +1405,7 @@ static int tag_groups_arg(const char* v) {
 sapp_desc sokol_main(int argc, char* argv[]) {
 #if CV_OS_WEB
     cv_web_init();
+    cv_web_set_title("ccxview " CV_VERSION);   /* the tab shows the version before the first frame's title */
 #endif
     cv_attach_console();                      /* --check, --help etc. from a terminal (Windows; nothing elsewhere) */
     cv_gpu_remember_args(argc, argv);
