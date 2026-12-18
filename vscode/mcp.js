@@ -13,7 +13,7 @@ const readline = require('readline');
 const { execFile, execFileSync, spawn } = require('child_process');
 
 const HOME = path.join(os.homedir(), '.ccxview-vscode');
-const VERSION = '0.3.1';
+const VERSION = '0.3.2';
 
 function executable() {
   if (process.env.CCXVIEW_EXE) return process.env.CCXVIEW_EXE;
