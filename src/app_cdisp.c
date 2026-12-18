@@ -409,7 +409,7 @@ static void build(void) {
         const cv_link* l = &dk->links[i];
         if (l->kind != CV_LINK_CONTACT || !cv_inp_link_active(dk, ds, i) || (lon && !lon[i])) continue;
         bool need = true;
-        if (G.playing && pair_cache_ok()) {
+        if ((G.playing || G.interp_drag) && pair_cache_ok()) {
             need = false;
             for (size_t j = 0; j < D.n.n; j++) {
                 cnode* q = &D.n.a[j];
@@ -647,17 +647,18 @@ void app_cdisp_reset(void) {
     memset(Sc, 0, sizeof Sc);
 }
 
-static bool late;                           /* hidden and playing: the numbers of the panel wait for the stop */
+static bool late;                           /* hidden: defer the pairing (while moving, or until the settings window asks) */
 
 void app_cdisp_tick(void) {
-    if (late && !(G.playing && !G.cel_show)) app_cdisp_refresh();
-    else if (pair_stale && !G.playing) app_cdisp_refresh();     /* Play stopped: pair exactly again */
+    bool hidden_wait = G.loaded && !G.cel_show && (!G.show_contact || G.playing || G.interp_drag);
+    if (late && !hidden_wait) app_cdisp_refresh();
+    else if (pair_stale && !G.playing && !G.interp_drag) app_cdisp_refresh();     /* Play or drag stopped: pair exactly again */
 }
 
 void app_cdisp_refresh(void) {
     app_cdisp_clear();
-    late = G.loaded && G.playing && !G.cel_show;
-    if (late) { pair_stale = false; return; }   /* pairing every slave node costs more than the rest of an increment */
+    late = G.loaded && !G.cel_show && (!G.show_contact || G.playing || G.interp_drag);
+    if (late) { pair_stale = false; return; }   /* hidden, or moving with the panel open: don't pair every slave node */
     D.info.nodes = 0;
     if (G.at_t0) { pair_stale = false; return; }    /* the unloaded model: nothing is in contact yet */
     double pt = cv_pnow();

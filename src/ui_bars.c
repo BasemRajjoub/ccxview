@@ -129,8 +129,11 @@ void panel_timebar(struct nk_context* ctx, float s, float row, float width) {
         drag = true;
         drag_moved = false;
         drag_x0 = ctx->input.mouse.pos.x;
+        G.playing = false;                    /* scrubbing stops Play: the hand moves the position, not the clock */
+        G.last_tick = 0;
     }
     if (drag && down && fabsf(ctx->input.mouse.pos.x - drag_x0) > 3.f * s) drag_moved = true;
+    G.interp_drag = drag && down;
     if (n > 1 && app_interp_on()) {
         /* smooth steps: the position follows the mouse through the increments; a drag that
            is let go snaps to the nearest increment (setting), a click stays where it lands */
@@ -152,6 +155,7 @@ void panel_timebar(struct nk_context* ctx, float s, float row, float width) {
     if (want >= 0) app_wake();                    /* the one held back: a frame for it */
     if (drag && !down) {
         drag = false;
+        G.interp_drag = false;
         if (app_interp_on() && G.interp_snap && drag_moved && G.step_t > 0.f) app_interp_set(cv_interp_nearest(app_interp_pos(), n));
         drag_moved = false;
     }

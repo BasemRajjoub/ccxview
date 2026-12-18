@@ -737,6 +737,8 @@ static bool t0_gone(struct nk_context* ctx) { return !G.at_t0 && app_step_count(
 static bool sm_blend_ok;
 static double sm_start;
 static void sm_prep(struct nk_context* ctx) { G.smooth_steps = G.interp_snap = true; G.interp_n = 8; G.interp_sec = 0.5f; G.playing = false; app_set_pos(0); }
+static void sm_cross(struct nk_context* ctx) { G.anim_on = false; G.playing = false; app_set_pos(0); app_interp_set(1.05); }
+static bool sm_synced(struct nk_context* ctx) { return G.step_t > 0.f && G.anim_factor2 == G.step_t; }
 /* a number field: a double click selects all of it, typing replaces it */
 static void nf_prep(struct nk_context* ctx) { sm_prep(ctx); G.interp_sec = 0.5f; }
 static bool nf_set(struct nk_context* ctx) { return fabsf(G.interp_sec - 1.5f) < 1e-4f; }
@@ -2318,6 +2320,10 @@ static const step script[] = {
     CASE("smooth view transitions: the Settings check turns the animation off"),
     DO(settings_open), WAIT(3), AT_WIN("Settings", 0.5f, 0.5f), WHEEL(-3), WAIT(3), AT_TIP("Settings", "The view cube and the axis / iso views turn the camera"), CLICK, WAIT(3),
     EXPECT(vanim_off, "the check is off"), DO(vanim_on), DO(settings_close), WAIT(2), PANELS_ANSWER,
+
+    CASE("smooth steps: the frame after crossing a main increment uses the new segment's blend weight"),
+    DO(close_all), DO(sm_prep), WAIT(3), DO(sm_cross), WAIT(1), EXPECT(sm_synced, "the shape weight follows the new segment, not the previous one"),
+    DO(sm_end), WAIT(2), PANELS_ANSWER,
 
     CASE("smooth steps: scrubbing the step bar goes between increments, a click stays there, a dragged release snaps, off is discrete, Play runs on fractionally"),
     DO(close_all), DO(sm_prep), WAIT(3), AT_TIP_X("Timebar", "#step slider", 0.10f), PRESS, WAIT(2), AT_TIP_X("Timebar", "#step slider", 0.115f), WAIT(3),

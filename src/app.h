@@ -414,6 +414,7 @@ typedef struct {
     bool      interp_ticks;  /* setting: the sub-steps drawn under the step bar */
     bool      interp_modes;  /* setting: blend between two mode shapes of a frequency step too (a morph) */
     float     step_t;        /* the way on from the position shown to the next, 0..1 (0: on a real position) */
+    bool      interp_drag;   /* the step bar is being dragged: contact rebuilds can use their cache until let go */
 
     /* probe */
     bool      probe_on;

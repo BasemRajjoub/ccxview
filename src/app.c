@@ -497,7 +497,6 @@ static void frame(void) {
     seq_prepare();
     app_pvd_tick();
     update_title();
-    { double t = cv_pnow(); tick_anim(); cv_padd(CV_PF_ANIM, cv_pnow() - t); }
     deck_sym_poll();
     tick_flight();
     app_view_anim_tick();
@@ -588,6 +587,7 @@ static void frame(void) {
       ui_frame(g_nk, sapp_width(), sapp_height());
       app_edit_frame_end(ui_text_focus(g_nk));
       cv_padd(CV_PF_UI, cv_pnow() - t); }
+    { double t = cv_pnow(); tick_anim(); cv_padd(CV_PF_ANIM, cv_pnow() - t); }   /* after Play/UI moved the step: weights belong to this frame's step_t */
     double t_setup = cv_pnow();
     app_interp_shape_sync();             /* a scale changed by the controls above, while between steps */
 
