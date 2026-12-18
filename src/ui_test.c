@@ -2344,7 +2344,7 @@ static const step script[] = {
     DO(pm_play_once), WAIT(120), EXPECT(pm_stopped, "once: Play stops at the last increment"), DO(pm_restore), PANELS_ANSWER,
 
     CASE("play every frame: the Settings check turns it on and smooth Play still advances"),
-    DO(close_all), DO(af_prep), DO(settings_open), WAIT(3), AT_WIN("Settings", 0.5f, 0.5f), WHEEL(-3), WAIT(3), AT_TIP("Settings", "Play shows every sub-step"), CLICK, WAIT(2), EXPECT(af_on, "the setting is on"),
+    DO(close_all), DO(af_prep), DO(settings_open), WAIT(3), AT_WIN("Settings", 0.5f, 0.5f), WHEEL(-3), WAIT(3), AT_TIP("Settings", "Play visits every sub-step"), CLICK, WAIT(2), EXPECT(af_on, "the setting is on"),
     DO(settings_close), DO(sm_play), WAIT(90), EXPECT(sm_played, "Play advances sub-step by sub-step"), DO(sm_end), DO(af_off), WAIT(2), PANELS_ANSWER,
     CASE("number field: a double click selects all, typing replaces the value (the s/inc box in the time bar)"),
     DO(close_all), DO(nf_prep), WAIT(3), AT_TIP_X("Timebar", "Seconds per increment while playing", 0.62f), CLICK, WAIT(2), TYPE("77"), WAIT(90),   /* long enough that the pair below is not a double click with the click above */

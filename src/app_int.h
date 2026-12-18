@@ -151,6 +151,12 @@ void         refresh_tri_values(void);
 void         refresh_field(void);
 void         refresh_gauss(void);
 void         app_shape_overlays_refresh(void);   /* all that sits on the displaced shape (see app_field.c) */
+/* app_field.c: one ahead-of-time field decode for Play, a frame at a time */
+bool         app_prefetch_fields(int step);
+bool         app_prefetch_contact(int step);
+/* app_interp.c: a smooth segment is being set up: the overlays are rebuilt once, after the
+   blend shape exists (app_shape_follow), so app_set_pos leaves them to it */
+extern bool  app_interp_defer;
 void         refresh_markers(void);
 #define to_csys app_to_csys
 float*       to_csys(const cv_field_desc* d, const cv_frd* f, const float* vals);   /* a copy in the chosen cylindrical system, or NULL */

@@ -32,6 +32,7 @@ groups, box select, clip planes. (v2: `.inp` mesh/sets/BCs; v3: `.dat`/`.sta`/`.
 src/
   base.h        common macros, growable arrays, message list
   os.c/.h       file mapping, threads, mutex, clock
+  prof.c/.h     optional frame profiler: per-phase timings, --prof / --prof-scenario (off by default)
   frd.c/.h      .frd index pass + lazy field decode           (headless)
   mesh.c/.h     topology, groups, visibility, skin, edges, pick (headless)
   cap.c/.h      the filled cut of the clip plane through the solids, prepared once per normal (headless)

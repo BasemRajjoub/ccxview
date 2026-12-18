@@ -22,6 +22,34 @@ Add `-j8` to compile in parallel; every source is its own object, so a rebuild
 compiles only what changed. `ccxview --version` prints the version from
 [VERSION](../VERSION).
 
+## Profiling
+
+The program carries a small frame profiler (`src/prof.c/.h`), off by default. With
+`--prof` (or `CCXVIEW_PROF=1`) every drawn frame writes one line to stderr (`@PF ...`):
+milliseconds for the frame and its phases (anim, play, ui, setup, shadow, depth,
+floor, draw, snk, commit) and, when steps blend, the step work (pset, setpos, disp,
+field, decode, normals, shape_blend, shape_follow, interp_field, blend_fill,
+tchanged, deckhl, dbcontact, cdisp, cd_build, cd_draw, cd_search, cd_proj).
+
+```sh
+ccxview model.frd --prof --max-fps 60
+ccxview model.frd --prof --prof-scenario play,nav --prof-frames 300
+CCXVIEW_PROF=1 CCXVIEW_PROF_SCENARIO=anim,play,nav ./build/ccxview model.frd
+```
+
+`--prof-scenario` drives the program with synthetic input — `anim` (Animate),
+`play` (smooth Play), `playd` (discrete Play), `nav` (mouse drag and wheel in the
+view, as real sapp events) — so a run is repeatable; `--prof-frames N` stops after
+N drawn frames. The same settings exist as `CCXVIEW_PROF`, `CCXVIEW_PROF_SCENARIO`
+and `CCXVIEW_PROF_FRAMES`. `@PGPU` (the renderer and whether it is software) and
+`@PSCENARIO` (what was started) head the output. On a machine without a display
+run it under `Xvfb`, e.g. `Xvfb :99 & DISPLAY=:99 ccxview ...`; the web build takes
+the same flags in `Module.arguments`/`Module.ENV`.
+
+When the profiler is off, every timed region is an inline branch on one global
+(`cv_prof_on`); `cv_pnow()` does not read the clock and `cv_padd()` does not
+accumulate, so a normal run is unaffected.
+
 macOS (Apple Silicon): install the Xcode Command Line Tools (`xcode-select --install`),
 then `make` builds `build/ccxview` against the Cocoa, QuartzCore and OpenGL frameworks
 (sokol is compiled as Objective-C). `make test` runs the unit tests. CI builds the

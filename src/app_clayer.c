@@ -99,6 +99,12 @@ void app_clayer_draw(const uint8_t* shown, cv_cinfo* I) {
     float minth = G.cel_min > 0 ? G.cel_min : 0.f;
     cv_fvec tp = {0}, td = {0}, ep = {0}, ed = {0}, pp = {0}, pd = {0};
     CV_VEC(float) ts = {0};
+    {   /* the buffers sized once: a face gives up to 12 triangles (48 with per-corner patches) and 24 edge points */
+        size_t maxp = nf * 36, maxe = nf * 24;
+        cv_reserve(tp, maxp * 3); cv_reserve(td, maxp * 6); cv_reserve(ts, maxp);
+        cv_reserve(ep, maxe * 3); cv_reserve(ed, maxe * 6);
+        cv_reserve(pp, maxe * 3); cv_reserve(pd, maxe * 6);
+    }
     int npen = 0;
     for (size_t f = 0; f < nf; f++) {
         const uint32_t* c = sf + 4 * f;

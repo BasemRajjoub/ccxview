@@ -23,6 +23,7 @@
 #include "sokol_glue.h"
 #include "sokol_log.h"
 #include "interp.h"
+#include "prof.h"
 #include "nk.h"
 #include "sokol_nuklear.h"
 #include <ctype.h>
@@ -70,7 +71,58 @@ bool cv_write_png_rgba(const char* path, const unsigned char* px, int w, int h);
 unsigned char* cv_read_pixels_region(int x, int y, int w, int h, int fb_h);
 void cv_snk_before_shutdown(void);
 
+/* ---- profiler scenarios (prof.h) ----------------------------------------------------
+   With --prof-scenario / CCXVIEW_PROF_SCENARIO the profiler drives the program itself:
+   Animate, Play (smooth or discrete) and a mouse drag/zoom in the view, so a run is
+   repeatable without a hand on the mouse. Only active when the profiler is on. */
+static struct { int applied, warm; float mx, my; unsigned long cycle; } ps;
+
+static void prof_scenario_step(void) {
+    int m = cv_prof_scenario_mask();
+    if (ps.applied || !G.loaded || app_busy()) return;
+    if (++ps.warm < 3) return;                  /* let the first frames settle */
+    ps.applied = 1;
+    if (m & CV_PF_SC_ANIM) G.anim_on = true;
+    if (m & CV_PF_SC_PLAYD) { G.smooth_steps = false; G.fps = 8; }
+    if (m & (CV_PF_SC_PLAY | CV_PF_SC_PLAYD)) { G.playing = true; G.last_tick = 0; }
+    fprintf(stderr, "@PSCENARIO field=%s comp=%d step=%d/%d nodes=%u elems=%u tris=%zu anim=%d play=%d smooth=%d fps=%g sec=%.2f n=%d\n",
+            G.field_name, G.comp, G.step + 1, G.frd.n_steps, G.frd.n_nodes, G.frd.n_elems, G.skin.n_tri,
+            G.anim_on, G.playing, G.smooth_steps, G.fps, G.interp_sec, G.interp_n);
+    cv_prof_start();
+}
+
+/* one frame's worth of mouse drag (with a wheel zoom now and then), as real sapp events */
+static void prof_nav_events(void) {
+    if (!(cv_prof_scenario_mask() & CV_PF_SC_NAV) || !ps.applied || !G.loaded || app_busy() || G.vp_w <= 0 || G.vp_h <= 0) return;
+    sapp_event ev; memset(&ev, 0, sizeof ev);
+    float cx = G.vp_x + 0.5f * G.vp_w, cy = G.vp_y + 0.5f * G.vp_h;
+    float r = 0.22f * CV_MIN(G.vp_w, G.vp_h);
+    unsigned ph = (unsigned)(ps.cycle % 300);
+    if (ph == 0) {
+        ps.mx = cx + r; ps.my = cy;
+        ev.type = SAPP_EVENTTYPE_MOUSE_DOWN; ev.mouse_button = SAPP_MOUSEBUTTON_LEFT;
+        ev.mouse_x = ps.mx; ev.mouse_y = ps.my; event(&ev);
+    } else if (ph < 297) {
+        float ang = (float)ps.cycle * 0.035f;
+        float nx = cx + r * cosf(ang), ny = cy + r * sinf(ang) * 0.7f;
+        ev.type = SAPP_EVENTTYPE_MOUSE_MOVE; ev.mouse_x = nx; ev.mouse_y = ny;
+        ev.mouse_dx = nx - ps.mx; ev.mouse_dy = ny - ps.my;
+        ps.mx = nx; ps.my = ny; event(&ev);
+        if ((ph % 60) == 20) {
+            sapp_event we; memset(&we, 0, sizeof we);
+            we.type = SAPP_EVENTTYPE_MOUSE_SCROLL; we.mouse_x = cx; we.mouse_y = cy;
+            we.scroll_y = (ph % 120) ? 0.5f : -0.5f;
+            event(&we);
+        }
+    } else if (ph == 297) {
+        ev.type = SAPP_EVENTTYPE_MOUSE_UP; ev.mouse_button = SAPP_MOUSEBUTTON_LEFT;
+        ev.mouse_x = ps.mx; ev.mouse_y = ps.my; event(&ev);
+    }
+    ps.cycle++;
+}
+
 static void init(void) {
+    cv_prof_init();
     cv_set_window_icon(sapp_win32_get_hwnd());      /* (nothing elsewhere) */
     sg_setup(&(sg_desc){ .environment = sglue_environment(), .logger.func = app_log });
     snk_setup(&(snk_desc_t){
@@ -81,6 +133,7 @@ static void init(void) {
     });
     cv_render_init();
     cv_gpu_init();
+    if (cv_prof_on) fprintf(stderr, "@PGPU %s soft=%d\n", cv_gpu_name(), (int)cv_gpu_is_software());
     cv_mutex_init(&G.job.lock);
 
     G.show_faces = G.show_edges = true;
@@ -434,6 +487,8 @@ static void glass_map(float* m) {
 }
 
 static void frame(void) {
+    double pf0 = cv_pnow();
+    if (cv_prof_on) prof_nav_events();
     bool was_busy = app_busy(), was_dlg = G.dlg_running;
     poll_job();
     poll_dialog();
@@ -442,7 +497,7 @@ static void frame(void) {
     seq_prepare();
     app_pvd_tick();
     update_title();
-    tick_anim();
+    { double t = cv_pnow(); tick_anim(); cv_padd(CV_PF_ANIM, cv_pnow() - t); }
     deck_sym_poll();
     tick_flight();
     app_view_anim_tick();
@@ -496,34 +551,44 @@ static void frame(void) {
         O.integ = NULL;
     }
 
-    if (G.playing && G.loaded && G.frd.n_steps > 1 && !still_capture() && app_interp_on()) {
-        app_interp_play(cv_now());            /* smooth steps: by time, through the sub-steps */
-    } else if (G.playing && G.loaded && G.frd.n_steps > 1 && !still_capture()) {   /* a still holds its increment */
-        /* An increment can cost more than a frame (decoding, a big mesh): changing it on every
-           frame would leave none for the camera, the buttons and typing. So the next change
-           waits at least as long again as the last one took: half the time or more stays free. */
-        static double cost;
-        double now = cv_now(), gap = 1.0 / CV_MAX(G.fps, 0.1f);
-        if (gap < 2.0 * cost) gap = 2.0 * cost;
-        if (now - G.last_tick >= gap) {
-            G.last_tick = now;
-            int done;
-            app_set_pos(cv_play_next(app_step_pos(), app_step_count(), G.play_mode, &G.play_dir, &done));
-            if (done) G.playing = false;
-            cost = CV_MIN(cv_now() - now, 1.0);
+    if (cv_prof_on) prof_scenario_step();
+    {   double tp = cv_pnow();
+        if (G.playing && G.loaded && G.frd.n_steps > 1 && !still_capture() && app_interp_on()) {
+            app_interp_play(cv_now());            /* smooth steps: by time, through the sub-steps */
+        } else if (G.playing && G.loaded && G.frd.n_steps > 1 && !still_capture()) {   /* a still holds its increment */
+            /* An increment can cost more than a frame (decoding, a big mesh): changing it on every
+               frame would leave none for the camera, the buttons and typing. So the next change
+               waits at least as long again as the last one took: half the time or more stays free. */
+            static double cost;
+            double now = cv_now(), gap = 1.0 / CV_MAX(G.fps, 0.1f);
+            if (gap < 2.0 * cost) gap = 2.0 * cost;
+            if (now - G.last_tick >= gap) {
+                G.last_tick = now;
+                int done;
+                double ts = cv_pnow();
+                app_set_pos(cv_play_next(app_step_pos(), app_step_count(), G.play_mode, &G.play_dir, &done));
+                cv_padd(CV_PF_SETPOS, cv_pnow() - ts);
+                if (done) G.playing = false;
+                cost = CV_MIN(cv_now() - now, 1.0);
+            }
         }
+        cv_padd(CV_PF_PLAY, cv_pnow() - tp);
     }
 
     app_traj_tick();
     app_sidecar_tick();
     app_cdisp_tick();
-    if (app_idle_skip()) { sg_commit(); return; }
+    { double t = cv_pnow(); bool skip = app_idle_skip(); cv_padd(CV_PF_IDLE, cv_pnow() - t);
+      if (skip) { if (cv_prof_on) cv_prof_skip(); sg_commit(); return; } }
     G.title_frames++;                    /* the title's FPS counts drawn frames */
-    ui_test_frame(g_nk);                 /* --ui-test: the script's next step, as events */
-    g_nk = snk_new_frame();
-    app_edit_frame_begin();
-    ui_frame(g_nk, sapp_width(), sapp_height());
-    app_edit_frame_end(ui_text_focus(g_nk));
+    { double t = cv_pnow();
+      ui_test_frame(g_nk);                 /* --ui-test: the script's next step, as events */
+      g_nk = snk_new_frame();
+      app_edit_frame_begin();
+      ui_frame(g_nk, sapp_width(), sapp_height());
+      app_edit_frame_end(ui_text_focus(g_nk));
+      cv_padd(CV_PF_UI, cv_pnow() - t); }
+    double t_setup = cv_pnow();
     app_interp_shape_sync();             /* a scale changed by the controls above, while between steps */
 
     cv_draw d = {0};
@@ -619,8 +684,10 @@ static void frame(void) {
     app_marks_sync();
     app_pick_sync();
     app_measure_sync();
+    cv_padd(CV_PF_SETUP, cv_pnow() - t_setup);
     if (G.loaded) {
-        if (cv_render_shadow_begin(&d)) {      /* the key light's shadow map: an orthographic pass from the light */
+        { double t = cv_pnow();
+          if (cv_render_shadow_begin(&d)) {      /* the key light's shadow map: an orthographic pass from the light */
             cv_render_shadow_faces(&d);
             cv_draw ds = d;
             for (int m = 1; m < app_copies(); m++) {
@@ -630,9 +697,11 @@ static void frame(void) {
                 cv_render_shadow_faces(&ds);
             }
             cv_render_shadow_end();
-        }
-        app_label_frame(&d);
-        if (d.labels || d.ao) {                 /* the faces' depth, its own pass before the frame's */
+          }
+          cv_padd(CV_PF_SHADOW, cv_pnow() - t); }
+        { double t = cv_pnow(); app_label_frame(&d); cv_padd(CV_PF_LABELS, cv_pnow() - t); }
+        { double t = cv_pnow();
+          if (d.labels || d.ao) {                 /* the faces' depth, its own pass before the frame's */
             cv_render_depth_begin(&d);
             cv_render_depth_faces(&d);
             cv_draw dc = d;
@@ -643,12 +712,13 @@ static void frame(void) {
                 cv_render_depth_faces(&dc);
             }
             cv_render_depth_end(&d);
-        }
+          }
+          cv_padd(CV_PF_DEPTH, cv_pnow() - t); }
     }
     bool alpha_png = app_picture_alpha();   /* a transparent picture: no backdrop */
     float bgm[3];
     cv_bg_colors(alpha_png ? CV_BG_PLAIN : app_eff_bg_mode(), G.bg, NULL, NULL, bgm);
-    if (G.loaded) cv_render_floor_prepare(&d);    /* the floor's contact shadow: its own passes, before this one */
+    if (G.loaded) { double t = cv_pnow(); cv_render_floor_prepare(&d); cv_padd(CV_PF_FLOOR, cv_pnow() - t); }    /* the floor's contact shadow: its own passes, before this one */
     sg_pass sp = {
         .action = {
             .colors[0] = { .load_action = SG_LOADACTION_CLEAR, .clear_value = { bgm[0], bgm[1], bgm[2], alpha_png ? 0.f : 1.f } },
@@ -656,6 +726,7 @@ static void frame(void) {
         .swapchain = sglue_swapchain(),
     };
     sg_pass scene = rend ? app_render_scene_pass(bgm) : sp;   /* Render image: the scene offscreen */
+    double t_draw = cv_pnow();
     sg_begin_pass(&scene);
     if (!alpha_png) {
         if (glass) cv_bg_draw(app_eff_bg_mode(), G.bg, 0, 0, sapp_width(), sapp_height(), sapp_height());
@@ -696,9 +767,10 @@ static void frame(void) {
         sg_apply_scissor_rect(0, 0, sapp_width(), sapp_height(), true);
     }
     if (rend) { sg_end_pass(); app_render_present(&sp); }
+    cv_padd(CV_PF_DRAW, cv_pnow() - t_draw);
     cv_vcube_draw(sapp_width(), sapp_height());   /* the gizmo's cube: under the UI that draws next */
-    snk_render(sapp_width(), sapp_height());
-    sg_end_pass();
+    { double t = cv_pnow(); snk_render(sapp_width(), sapp_height()); cv_padd(CV_PF_SNK, cv_pnow() - t); }
+    { double t = cv_pnow(); sg_end_pass(); cv_padd(CV_PF_DRAW, cv_pnow() - t); }
     app_picture_tick();                  /* the Export picture: its settings a few frames, then read back */
     if (O.export_anim && G.loaded && !app_busy()) { O.export_anim = false; app_export_animation(); }
     app_report_tick();                   /* the Report builder's pictures: one view a few frames */
@@ -729,7 +801,9 @@ static void frame(void) {
         if (shot && !cv_save_png(shot, sapp_width(), sapp_height())) fprintf(stderr, "cannot write %s\n", shot);
         if (ui_test_result() >= 0) sapp_request_quit();
     }
-    sg_commit();
+    { double t = cv_pnow(); sg_commit(); cv_padd(CV_PF_COMMIT, cv_pnow() - t); }
+    cv_padd(CV_PF_TOTAL, cv_pnow() - pf0);
+    if (cv_prof_on && cv_prof_frame((double)G.step_t, G.step, (double)app_interp_pos())) sapp_request_quit();
 }
 
 /* one animation cycle as <model>_stepN_animNN.png: Animate is forced on for
@@ -1092,6 +1166,7 @@ static bool app_ctrl_key(sapp_keycode k, bool shift) {
 
 static void event(const sapp_event* ev) {
     if (app_pvd_running() && ui_pvd_event(ev)) return;   /* the progress box alone takes input meanwhile */
+    double pt = cv_pnow();
     /* any input: a few frames to draw it and let Nuklear settle; a mouse only passing by, fewer of them */
     if (ev->type == SAPP_EVENTTYPE_MOUSE_MOVE && !drag.down && !(ev->modifiers & (SAPP_MODIFIER_LMB | SAPP_MODIFIER_RMB | SAPP_MODIFIER_MMB))) app_wake_hover();
     else app_wake();
@@ -1358,6 +1433,7 @@ static void event(const sapp_event* ev) {
         }
         default: break;
     }
+    cv_padd(CV_PF_NAV, cv_pnow() - pt);
 }
 
 /* sokol's logger, plus the software fallback: a fatal GL context error on the
@@ -1587,6 +1663,12 @@ sapp_desc sokol_main(int argc, char* argv[]) {
         else if (!strcmp(argv[i], "--no-idle-skip")) O.no_idle_skip = true;
         else if (!strcmp(argv[i], "--max-fps") && i + 1 < argc) { O.max_fps = atoi(argv[++i]); O.max_fps_set = true; }
         else if (!strcmp(argv[i], "--watch")) O.watch = true;
+        else if (!strcmp(argv[i], "--prof")) cv_prof_enable();
+        else if (!strcmp(argv[i], "--prof-scenario") && i + 1 < argc) { cv_prof_enable(); cv_prof_scenario(argv[++i]); }
+        else if (!strcmp(argv[i], "--prof-frames") && i + 1 < argc) {
+            int n = atoi(argv[++i]);
+            if (n > 0) { cv_prof_enable(); cv_prof_set_frames(n); }
+        }
         else if (!strcmp(argv[i], "--compare") && i + 1 < argc) O.compare = argv[++i];
         else if (!strcmp(argv[i], "--stl") && i + 1 < argc) { if (O.nstl < CV_MESH_N) O.stl[O.nstl++] = argv[i + 1]; i++; }
         else if (!strcmp(argv[i], "--stl-alpha") && i + 1 < argc) O.stl_alpha = fminf(fmaxf((float)atof(argv[++i]), 0.f), 1.f);

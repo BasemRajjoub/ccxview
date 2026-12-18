@@ -623,10 +623,10 @@ it was left, and at first the filters and the kept ones are folded:
   reads "inc 2 -> 3, 40%". The legend's range slides from one increment's to the
   next (a locked range is kept). Drag the slider: the position follows the mouse, it stays where you let go (setting "snap to an increment on release" moves a dragged slider to the
   nearest increment; a click stays where it lands); the arrow keys step whole increments. Play moves by
-  time, "seconds per increment" (0.5), through "steps between increments" (8)
-  sub-steps, shown as small dim ticks under the bar; a slow frame is skipped, not
-  queued. The every-step export writes those sub-steps (the PNG sequence numbers
-  them). In between, values are linear in the two increments: exact on the real
+  time, "seconds per increment" (0.5), continuously at the display's own rate; "steps between increments" (8)
+  only sets the small dim ticks under the bar and the frames the every-step export writes (the PNG sequence numbers
+  them). With "Play every frame" each of those sub-steps is visited in turn, however slow
+  the model: the playback takes longer instead of jumping. In between, values are linear in the two increments: exact on the real
   increments, approximate for Mises and principals (blended, not recomputed).
   Vectors, tensors, trajectories, contact and labels stay on the
   earlier increment. Between a mode-shaped step and its neighbours (a static step

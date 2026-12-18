@@ -1319,6 +1319,7 @@ typedef struct {
     int   lpen;                  /* the layer's faces with a penetrating corner (outlined magenta) */
 } cv_cinfo;
 void app_cdisp_refresh(void);                /* from app_contact_refresh */
+void app_cdisp_reset(void);                  /* a model is unloaded: its pairing and surface caches go */
 extern const char* const cv_cby_names[CV_CBY_N];     /* "gap", "pressure", ... (app_clayer.c) */
 extern const char* const cv_cdraw_names[CV_CDRAW_N]; /* "layer", "links", "ccx" */
 int  app_cby_parse(const char* s);           /* "gap|cpress|cslip|cshear|status" (or pressure ...) or the number; -1 not one */

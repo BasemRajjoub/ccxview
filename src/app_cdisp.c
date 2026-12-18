@@ -24,6 +24,7 @@
    in the same colours, filled when closed, a ring when open, as ticked. */
 #include "app.h"
 #include "app_int.h"
+#include "prof.h"
 #include "contact.h"
 #include "cel.h"
 #include "log.h"
@@ -162,6 +163,44 @@ static void surf_corners(const cv_inp* dk, int si, uint32_t** fc, uint32_t* nf) 
     *fc = v.a; *nf = (uint32_t)(v.n / 4);
 }
 
+/* ---- the slave nodes and faces of a deck contact pair --------------------------------
+   They come from the deck's surfaces and the model's mesh and do not move with the
+   results: kept per link, so a refresh only adds them to the slave list and the layer's
+   faces (and the master search uses its own cache). */
+typedef struct { bool built; uint32_t* nodes; uint32_t nn; uint32_t* fc; uint32_t nf; } surf_cache;
+static struct {
+    const cv_inp* dk; const float* xyz; const uint32_t* conn; uint32_t nn, ne; int nlinks;
+    surf_cache* s;
+} SFC;
+
+static surf_cache* sf_link(int li) {
+    const cv_inp* dk = deck_get();
+    if (!dk || li < 0) return NULL;
+    if (SFC.dk != dk || SFC.xyz != G.frd.xyz || SFC.conn != G.frd.conn || SFC.nn != G.frd.n_nodes ||
+        SFC.ne != G.frd.n_elems || SFC.nlinks != dk->nlinks) {
+        if (SFC.s) for (int i = 0; i < SFC.nlinks; i++) { free(SFC.s[i].nodes); free(SFC.s[i].fc); }
+        free(SFC.s);
+        memset(&SFC, 0, sizeof SFC);
+        SFC.s = calloc((size_t)CV_MAX(dk->nlinks, 1), sizeof *SFC.s);
+        SFC.dk = dk; SFC.xyz = G.frd.xyz; SFC.conn = G.frd.conn; SFC.nn = G.frd.n_nodes;
+        SFC.ne = G.frd.n_elems; SFC.nlinks = dk->nlinks;
+    }
+    if (!SFC.s || li >= SFC.nlinks) return NULL;
+    surf_cache* c = &SFC.s[li];
+    if (!c->built) {
+        c->built = true;
+        c->nodes = app_contact_surf_nodes(dk->links[li].surf[0], &c->nn);
+        uint32_t* f = NULL, nf = 0;
+        surf_corners(dk, dk->links[li].surf[0], &f, &nf);
+        if (f && nf) {
+            c->fc = malloc((size_t)nf * 4 * sizeof(uint32_t));
+            if (c->fc) { memcpy(c->fc, f, (size_t)nf * 4 * sizeof(uint32_t)); c->nf = nf; }
+        }
+        free(f);
+    }
+    return c;
+}
+
 /* the searches' results kept per link, keyed by a hash of everything a search reads (the
    master faces' corner points, the slave points): a rebuild that changed none of it, a
    crease change or a second call, replays them */
@@ -202,36 +241,94 @@ static void nearest_all(cv_cgrid* g, const float* p, uint32_t* f, size_t n) {
     }
 }
 
+/* ---- the faces paired while playing ------------------------------------------------
+   The grid search over a pair's master surface (pair_by_search) follows the deformed
+   shape, so it is a new search at every increment; while Play runs, the faces found
+   before it started serve: each node is projected onto its face on the new shape
+   again (cheap), and the search is repeated exactly when Play stops (app_cdisp_tick). */
+typedef struct { uint32_t node; uint32_t m[4]; int link; uint8_t nm; } pair_rec;
+static struct { pair_rec* a; size_t n; const float* xyz; uint32_t nn, ne; int ns; } PC;
+static bool pair_stale;                     /* the faces shown came from the cache */
+
+static int pair_cmp(const void* x, const void* y) {
+    const pair_rec* a = x; const pair_rec* b = y;
+    return a->node < b->node ? -1 : a->node > b->node ? 1 : 0;
+}
+
+static const pair_rec* pair_find(uint32_t node) {
+    size_t lo = 0, hi = PC.n;
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+        if (PC.a[mid].node == node) return &PC.a[mid];
+        if (PC.a[mid].node < node) lo = mid + 1; else hi = mid;
+    }
+    return NULL;
+}
+
+static bool pair_cache_ok(void) {
+    return PC.a && PC.xyz == G.frd.xyz && PC.nn == G.frd.n_nodes && PC.ne == G.frd.n_elems && PC.ns == G.frd.n_steps;
+}
+
+static void pair_cache_save(void) {
+    free(PC.a); PC.a = NULL; PC.n = 0;
+    size_t cnt = 0;
+    for (size_t j = 0; j < D.n.n; j++) {
+        const cnode* q = &D.n.a[j];
+        if (q->link >= 0 && q->nm && !q->elem) cnt++;
+    }
+    if (cnt) {
+        pair_rec* a = malloc(cnt * sizeof *a);
+        if (a) {
+            size_t k = 0;
+            for (size_t j = 0; j < D.n.n; j++) {
+                const cnode* q = &D.n.a[j];
+                if (q->link < 0 || !q->nm || q->elem) continue;
+                pair_rec r = { q->node, { 0, 0, 0, 0 }, q->link, q->nm };
+                memcpy(r.m, q->m, q->nm * sizeof(uint32_t));
+                a[k++] = r;
+            }
+            qsort(a, cnt, sizeof *a, pair_cmp);
+            PC.a = a; PC.n = cnt;
+        }
+    }
+    PC.xyz = G.frd.xyz; PC.nn = G.frd.n_nodes; PC.ne = G.frd.n_elems; PC.ns = G.frd.n_steps;
+}
+
 /* the nodes of link li's slave surface not paired yet: with the nearest face of its master */
 static void pair_by_search(const cv_inp* dk, int li) {
+    double pt = cv_pnow();
+    size_t ns = 0;
+    for (size_t j = 0; j < D.n.n; j++) {
+        const cnode* q = &D.n.a[j];
+        if (q->link == li && !q->nm) ns++;
+    }
+    if (!ns) return;
     uint32_t* fc = NULL, nf = 0;
     surf_corners(dk, dk->links[li].surf[1], &fc, &nf);
     float* xyz = nf ? malloc((size_t)nf * 12 * sizeof(float)) : NULL;
     uint8_t* nc = nf ? malloc(nf) : NULL;
-    float* sp = NULL;
-    uint32_t* res = NULL;
-    size_t ns = 0;
-    if (xyz && nc) {
+    float* sp = malloc(ns * 3 * sizeof(float));
+    uint32_t* res = malloc(ns * sizeof(uint32_t));
+    if (xyz && nc && sp && res) {
         for (uint32_t f = 0; f < nf; f++) {
             nc[f] = fc[4 * f + 3] == UINT32_MAX ? 3 : 4;
             for (int k = 0; k < 4; k++) true_pt(fc[4 * f + (k < nc[f] ? k : 2)], xyz + 12 * (size_t)f + 3 * k);
         }
-        sp = malloc((D.n.n + 1) * 3 * sizeof(float));
-        res = malloc((D.n.n + 1) * sizeof(uint32_t));
         uint64_t key = 14695981039346656037ull;
         key = hash_bytes(key, xyz, (size_t)nf * 12 * sizeof(float));
         key = hash_bytes(key, nc, nf);
-        for (size_t j = 0; sp && j < D.n.n; j++) {
+        size_t nsj = 0;
+        for (size_t j = 0; j < D.n.n; j++) {
             const cnode* q = &D.n.a[j];
             if (q->link != li || q->nm) continue;
-            true_pt(q->node, sp + 3 * ns++);
+            true_pt(q->node, sp + 3 * nsj++);
         }
-        if (sp) key = hash_bytes(key, sp, ns * 3 * sizeof(float));
-        bool hit = sp && res && li < (int)CV_COUNT(Sc) && Sc[li].f && Sc[li].key == key && Sc[li].n == ns;
+        key = hash_bytes(key, sp, ns * 3 * sizeof(float));
+        bool hit = li < (int)CV_COUNT(Sc) && Sc[li].f && Sc[li].key == key && Sc[li].n == ns;
         cv_cgrid* g = hit ? NULL : cv_cgrid_build(xyz, nc, nf);
         size_t k = 0;
-        if (g && sp && res) nearest_all(g, sp, res, ns);
-        for (size_t j = 0; sp && res && (hit || g) && j < D.n.n; j++) {
+        if (g) nearest_all(g, sp, res, ns);
+        for (size_t j = 0; j < D.n.n && (hit || g); j++) {
             cnode* q = &D.n.a[j];
             if (q->link != li || q->nm) continue;
             uint32_t f = hit ? Sc[li].f[k] : res[k];
@@ -239,7 +336,7 @@ static void pair_by_search(const cv_inp* dk, int li) {
             if (f == UINT32_MAX) continue;
             pair_with(q, fc + 4 * (size_t)f, nc[f]);
         }
-        if (!hit && g && res && li < (int)CV_COUNT(Sc)) {
+        if (!hit && g && li < (int)CV_COUNT(Sc)) {
             free(Sc[li].f);
             Sc[li].f = res; res = NULL; Sc[li].key = key; Sc[li].n = ns;
         }
@@ -247,10 +344,11 @@ static void pair_by_search(const cv_inp* dk, int li) {
     }
     free(res); free(sp);
     free(xyz); free(nc); free(fc);
+    cv_padd(CV_PF_CD_SEARCH, cv_pnow() - pt);
 }
 
 static void build(void) {
-    D.n.n = 0; D.sf.n = 0;
+    pair_stale = false;
     memset(&D.info, 0, sizeof D.info);
     D.info.draw = -1;
     if (!G.loaded || !G.frd.n_nodes || G.stl_model) return;
@@ -258,9 +356,13 @@ static void build(void) {
         free(D.at);
         D.at = malloc((size_t)G.frd.n_nodes * sizeof(uint32_t));
         D.nat = D.at ? G.frd.n_nodes : 0;
+        D.n.n = 0;
+        if (D.at) memset(D.at, 0xff, (size_t)D.nat * sizeof(uint32_t));
+    } else if (D.at) {
+        for (size_t j = 0; j < D.n.n; j++) D.at[D.n.a[j].node] = UINT32_MAX;   /* the nodes of the previous build */
     }
     if (!D.at) return;
-    memset(D.at, 0xff, (size_t)D.nat * sizeof(uint32_t));
+    D.n.n = 0; D.sf.n = 0;
     /* the deck's contact pairs active now: their slave nodes and faces */
     const cv_inp* dk = deck_get();
     const bool* lon = deck_link_flags();
@@ -269,14 +371,23 @@ static void build(void) {
         const cv_link* l = &dk->links[i];
         if (l->kind != CV_LINK_CONTACT || !cv_inp_link_active(dk, ds, i) || (lon && !lon[i])) continue;
         npair++; one = i;
-        uint32_t n = 0;
-        uint32_t* ix = app_contact_surf_nodes(l->surf[0], &n);
-        for (uint32_t j = 0; j < n; j++) node_add(ix[j], i);
-        free(ix);
-        uint32_t* fc = NULL, nf = 0;
-        surf_corners(dk, l->surf[0], &fc, &nf);
-        for (uint32_t j = 0; j < 4 * nf; j++) cv_push(D.sf, fc[j]);
-        free(fc);
+        surf_cache* sfc = sf_link(i);
+        if (sfc && sfc->built) {
+            for (uint32_t j = 0; j < sfc->nn; j++) node_add(sfc->nodes[j], i);
+            if (sfc->nf) {
+                cv_reserve(D.sf, D.sf.n + (size_t)4 * sfc->nf);
+                for (size_t j = 0; j < (size_t)4 * sfc->nf; j++) cv_push(D.sf, sfc->fc[j]);
+            }
+        } else {
+            uint32_t n = 0;
+            uint32_t* ix = app_contact_surf_nodes(l->surf[0], &n);
+            for (uint32_t j = 0; j < n; j++) node_add(ix[j], i);
+            free(ix);
+            uint32_t* fc = NULL, nf = 0;
+            surf_corners(dk, l->surf[0], &fc, &nf);
+            for (uint32_t j = 0; j < 4 * nf; j++) cv_push(D.sf, fc[j]);
+            free(fc);
+        }
     }
     /* the .cel's pairs */
     const cv_cel* c = app_contact_cel();
@@ -293,8 +404,30 @@ static void build(void) {
             pair_with(q, mi, e->nm);
         }
     }
-    for (int i = 0; dk && i < dk->nlinks; i++)
-        if (dk->links[i].kind == CV_LINK_CONTACT && cv_inp_link_active(dk, ds, i) && !(lon && !lon[i])) pair_by_search(dk, i);
+    bool used_pc = false, any_search = false;
+    for (int i = 0; dk && i < dk->nlinks; i++) {
+        const cv_link* l = &dk->links[i];
+        if (l->kind != CV_LINK_CONTACT || !cv_inp_link_active(dk, ds, i) || (lon && !lon[i])) continue;
+        bool need = true;
+        if (G.playing && pair_cache_ok()) {
+            need = false;
+            for (size_t j = 0; j < D.n.n; j++) {
+                cnode* q = &D.n.a[j];
+                if (q->link != i || q->nm) continue;
+                const pair_rec* r = pair_find(q->node);
+                if (r && r->link == i && r->nm) {
+                    double tp = cv_pnow();
+                    pair_with(q, r->m, r->nm);
+                    cv_padd(CV_PF_CD_PROJ, cv_pnow() - tp);
+                    if (q->nm) used_pc = true;   /* the face found before Play serves; re-paired exactly when it stops */
+                }
+                if (!q->nm) need = true;
+            }
+        }
+        if (need) { any_search = true; pair_by_search(dk, i); }
+    }
+    pair_stale = used_pc;
+    if (!used_pc || any_search || !pair_cache_ok()) pair_cache_save();
     if (!D.n.n) return;
     /* the CONTACT block of the increment on screen */
     int fi = find_field(G.step, "CONTACT");
@@ -411,6 +544,8 @@ static void draw_nodes(const uint8_t* shown, bool links, int by) {
     vb fb = {0}, ob = {0};
     cv_fvec in = {0};
     float r = 1e-6f * G.diag;
+    cv_reserve(fb.p, D.n.n * 3); cv_reserve(fb.d, D.n.n * 6);
+    cv_reserve(ob.p, D.n.n * 3); cv_reserve(ob.d, D.n.n * 6);
     for (size_t j = 0; j < D.n.n; j++) {
         const cnode* q = &D.n.a[j];
         if (q->st < 0 || (shown && !shown[q->node])) continue;
@@ -502,20 +637,34 @@ void app_cdisp_clear(void) {
     D.info.draw = -1; D.info.balls = false;
 }
 
+/* the model is going: the face cache and the surfaces kept for its deck go with it */
+void app_cdisp_reset(void) {
+    free(PC.a); memset(&PC, 0, sizeof PC);
+    pair_stale = false;
+    if (SFC.s) for (int i = 0; i < SFC.nlinks; i++) { free(SFC.s[i].nodes); free(SFC.s[i].fc); }
+    free(SFC.s); memset(&SFC, 0, sizeof SFC);
+    for (size_t i = 0; i < CV_COUNT(Sc); i++) free(Sc[i].f);
+    memset(Sc, 0, sizeof Sc);
+}
+
 static bool late;                           /* hidden and playing: the numbers of the panel wait for the stop */
 
 void app_cdisp_tick(void) {
     if (late && !(G.playing && !G.cel_show)) app_cdisp_refresh();
+    else if (pair_stale && !G.playing) app_cdisp_refresh();     /* Play stopped: pair exactly again */
 }
 
 void app_cdisp_refresh(void) {
     app_cdisp_clear();
     late = G.loaded && G.playing && !G.cel_show;
-    if (late) return;                       /* pairing every slave node costs more than the rest of an increment */
+    if (late) { pair_stale = false; return; }   /* pairing every slave node costs more than the rest of an increment */
     D.info.nodes = 0;
-    if (G.at_t0) return;                    /* the unloaded model: nothing is in contact yet */
+    if (G.at_t0) { pair_stale = false; return; }    /* the unloaded model: nothing is in contact yet */
+    double pt = cv_pnow();
     build();
+    cv_padd(CV_PF_CD_BUILD, cv_pnow() - pt);
     if (!G.cel_show || !D.n.n) return;
+    double pd = cv_pnow();
     uint8_t* shown = NULL;
     if (G.vis && G.frd.n_nodes && (shown = calloc(G.frd.n_nodes, 1)))
         for (size_t i = 0; i < G.skin.n_pt; i++) shown[G.skin.pt[i]] = 1;
@@ -533,6 +682,7 @@ void app_cdisp_refresh(void) {
     if (draw == CV_CDRAW_CCX) draw_solids(shown, I->by);
     I->draw = draw;
     free(shown);
+    cv_padd(CV_PF_CD_DRAW, cv_pnow() - pd);
 }
 
 /* ---- the STATUS of the CONTACT field --------------------------------------------- */

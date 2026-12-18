@@ -13,6 +13,7 @@
    from its name and constants. */
 #include <math.h>
 #include "app_int.h"
+#include "prof.h"
 #include "look.h"
 #include "nrm.h"
 #include "gpu.h"
@@ -53,10 +54,12 @@ static void sync_normals(void) {
         L.buf = malloc((size_t)k.nn * 4);
         L.buf_n = L.buf ? k.nn : 0;
     }
+    double t0 = cv_pnow();
     if (!L.buf || !cv_nrm_skin(k.xyz, k.disp, k.scale, k.nn, G.skin.tri, G.skin.n_tri, L.buf)) {
         cv_render_normals(NULL, 0); L.have = false; return;
     }
     cv_render_normals(L.buf, k.nn);           /* after cv_render_positions, which drops them */
+    cv_padd(CV_PF_NORMALS, cv_pnow() - t0);
     L.done = k; L.have = true;
 }
 
@@ -190,7 +193,15 @@ void app_look_frame(cv_draw* d) {
     d->exposure = G.look_exposure;
     cv_bg_colors(app_eff_bg_mode(), G.bg, d->bg_top, d->bg_bot, NULL);
     d->face_mr[0] = 0.f; d->face_mr[1] = d->faces_color == CV_COLOR_SOLID ? 0.5f : 0.4f;   /* satin; a field glossier */
-    bool moving = G.nav_live || G.flight || G.playing;
+    /* Frames being written (exports, pictures, reports) keep every pass: they are not
+       paced, and a held shadow or floor would show in the picture. Otherwise while
+       anything moves (a drag, Play, Animate) the interactive path is used: a software
+       renderer leaves AO and the shadow map out, and the floor's contact shadow stands
+       while the shape animates or plays, built again once it rests. AO stays on while
+       moving on hardware when "AO while moving" is on. */
+    bool writing = G.video != NULL || G.seq_left > 0 || app_pvd_running() || app_picture_busy() || app_report_busy();
+    bool anim = G.playing || G.anim_on;
+    bool moving = !writing && (G.nav_live || G.flight || G.playing || G.anim_on);
     bool soft = cv_gpu_is_software();
     d->ao = d->look && G.look_ao && G.show_faces && !cv_render_see_on() &&
             (!moving || (G.look_ao_moving && !soft));
@@ -199,7 +210,7 @@ void app_look_frame(cv_draw* d) {
     /* the floor: under the box of the shape as drawn, a hair lower so a part resting on it does not cut it */
     memcpy(d->bg_plain, G.bg, sizeof d->bg_plain); d->bg_mode = app_eff_bg_mode();
     d->floor_on = d->look && G.look_floor && G.show_faces && !app_picture_alpha() && d->diag > 0.f;
-    d->floor_hold = G.playing && soft;
+    d->floor_hold = !writing && anim;
     d->shadow = d->look && G.look_shadow && G.show_faces && !cv_render_see_on() && !(moving && soft);
     d->shadow_size = soft ? CV_SHADOW_SOFT : CV_SHADOW_SIZE;
     d->light_jitter[0] = d->light_jitter[1] = 0.f;

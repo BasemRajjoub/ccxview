@@ -4,14 +4,43 @@
 #include <ctype.h>
 
 #ifdef __EMSCRIPTEN__
-/* WebGL: the browser owns the context; no timer queries, no fallback to arrange */
+#include <emscripten.h>
+/* WebGL: the browser owns the context; no timer queries, no fallback to arrange.
+   The renderer name and whether it is a software rasteriser (SwiftShader & co) are
+   read from the page's WebGL context, so the interactive-quality decisions (AO and
+   the shadow map while moving, the held floor) behave as on the desktop. */
+static struct { char name[128]; bool software; } S;
+
 void cv_gpu_remember_args(int argc, char** argv) { (void)argc; (void)argv; }
 void cv_gpu_software_mode(void) {}
 bool cv_gpu_is_software_run(void) { return false; }
 void cv_gpu_fallback(void) {}
-void cv_gpu_init(void) {}
-const char* cv_gpu_name(void) { return "WebGL"; }
-bool cv_gpu_is_software(void) { return false; }
+void cv_gpu_init(void) {
+    char buf[256];
+    buf[0] = 0;
+    EM_ASM({
+        try {
+            var c = Module['canvas'] || document.querySelector('canvas');
+            if (!c) return;
+            var gl = c.getContext('webgl2') || c.getContext('webgl');
+            if (!gl) return;
+            var e = gl.getExtension('WEBGL_debug_renderer_info');
+            var r = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+            if (!r) return;
+            var b = new TextEncoder().encode(String(r));
+            var n = Math.min(b.length, $1 - 1);
+            HEAPU8.set(b.subarray(0, n), $0);
+            HEAPU8[$0 + n] = 0;
+        } catch (err) {}
+    }, buf, (int)sizeof buf);
+    if (!buf[0]) snprintf(buf, sizeof buf, "WebGL");
+    snprintf(S.name, sizeof S.name, "%s", buf);
+    static const char* const soft[] = { "llvmpipe", "softpipe", "SwiftShader", "Software",
+        "Microsoft Basic Render", "Basic Render Driver", "GDI Generic", "Mesa Offscreen", "Apple Software" };
+    for (size_t i = 0; i < CV_COUNT(soft); i++) if (strstr(buf, soft[i])) S.software = true;
+}
+const char* cv_gpu_name(void) { return S.name; }
+bool cv_gpu_is_software(void) { return S.software; }
 float cv_gpu_percent(bool* whole_gpu) { if (whole_gpu) *whole_gpu = false; return -1; }
 #else
 #ifdef _WIN32

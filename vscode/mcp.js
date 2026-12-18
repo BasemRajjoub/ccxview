@@ -95,6 +95,8 @@ async function run(args, cwd, timeout = 180000) {
         if (err.code === 'ENOENT') return rej(new Error(`ccxview was not found at ${exe}. Set "ccxview.executable" in VS Code or CCXVIEW_EXE.`));
         if (err.code === 'EACCES') return rej(new Error(`${exe} is not executable: chmod +x "${exe}"`));
         if (err.killed) return rej(new Error(`ccxview did not finish within ${timeout / 1000} s`));
+        // --check exits 2 when the file was read with complaints; the output still has the answers
+        if (args.includes('--check') && err.code === 2) { res({ out, err: errout }); return; }
         return rej(new Error([out, errout].filter(s => s && s.trim()).join('\n').trim() || String(err.message)));
       }
       res({ out, err: errout });
@@ -322,7 +324,8 @@ async function values(file, a, step) {
       args.push('--select', 'set:' + a.set, ...(is(d.elsets) && !is(d.nsets) ? ['--select', 'nodes'] : []), '--select', 'csv');
     }
     else args.push('--export', 'csv');
-    const r = await run([...args, '--describe'], dir);
+    // the CSV is written as the model loads; two frames only let --describe print (not the 30 a shot waits for)
+    const r = await run([...args, '--describe', '--frames', '2'], dir);
     const d = lastDescribe(r.out);
     checkRun({ ...a, step }, d);
     const csv = made().find(n => /\.csv$/i.test(n));

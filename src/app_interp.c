@@ -8,6 +8,7 @@
 #include "app_int.h"
 #include "symnodes.h"
 #include "interp.h"
+#include "prof.h"
 #include "steppos.h"
 #include <math.h>
 
@@ -15,6 +16,8 @@ static float *bufA, *bufB, *elA, *elB;     /* the scalar of position k and k+1 (
 static size_t cap_n, cap_e;
 static float loA, hiA, loB, hiB;           /* the ranges of the two: the legend slides from one to the other */
 static bool have;                          /* bufA / bufB match the shown segment and field */
+static bool seg_ready;                     /* the blend of the current segment is set up (app_set_pos + overlays) */
+bool app_interp_defer;                     /* set while a segment's app_set_pos runs: overlays wait for app_shape_follow */
 static bool sk_set, sk_autos;              /* the deformation state shape_blend was built for */
 static float sk_scale, sk_auto;
 static int sk_step;
@@ -59,14 +62,15 @@ static float step_disp_scale(int s, float peak) {
    and a mode shape have very different auto scales: raw DISP(k+1) - DISP(k) would be
    blown up by the static step's factor). Manual deformation scale: ratio 1, as before. */
 static void shape_blend(void) {
+    double pt = cv_pnow();
     int next = next_step();
     shape_key();
     int fi = find_field(next, "DISP");
     const float* v = fi >= 0 ? cache_get(next, fi) : NULL;
     int nc = fi >= 0 ? G.frd.steps[next].fields[fi].ncomp : 0;
-    if (!v || nc < 3 || !G.disp) { free(G.disp2); G.disp2 = NULL; cv_render_displacement2(NULL, 0); return; }
+    if (!v || nc < 3 || !G.disp) { free(G.disp2); G.disp2 = NULL; cv_render_displacement2(NULL, 0); cv_padd(CV_PF_SHAPE_BLEND, cv_pnow() - pt); return; }
     if (!G.disp2) G.disp2 = malloc((size_t)G.frd.n_nodes * 3 * sizeof(float));
-    if (!G.disp2) { cv_render_displacement2(NULL, 0); return; }
+    if (!G.disp2) { cv_render_displacement2(NULL, 0); cv_padd(CV_PF_SHAPE_BLEND, cv_pnow() - pt); return; }
     const float raw = units_len_raw();
     float ratio = 1.f;
     if (G.deform_auto && G.deform_scale > 0.f) {
@@ -88,6 +92,7 @@ static void shape_blend(void) {
             G.disp2[3 * i + k] = ((x == x && !isinf(x)) ? x * raw * ratio : 0.f) - G.disp[3 * i + k];
         }
     cv_render_displacement2(G.disp2, G.frd.n_nodes);
+    cv_padd(CV_PF_SHAPE_BLEND, cv_pnow() - pt);
 }
 
 /* the deformation scale or auto setting changed while between two increments: build disp2
@@ -97,7 +102,7 @@ void app_interp_shape_sync(void) {
     if (!G.loaded || !(G.step_t > 0.f) || !app_interp_on()) return;
     if (sk_set && sk_autos == G.deform_auto && sk_scale == G.deform_scale && sk_auto == G.auto_scale && sk_step == G.step) return;
     shape_blend();
-    app_shape_follow();
+    { double t = cv_pnow(); app_shape_follow(); cv_padd(CV_PF_SHAPE_FOLLOW, cv_pnow() - t); }
     view_bounds();
     G.field_gen++;
 }
@@ -128,11 +133,13 @@ static bool grow(void) {
 /* G.scalar (and the element means) at the shown t, from the two buffers. The legend's range slides
    from increment k's to k+1's with t, so the colours glide with no jump at either end. */
 static void blend_fill(void) {
+    double t0 = cv_pnow();
     cv_interp_blend(bufA, bufB, G.step_t, G.scalar, G.frd.n_nodes);
     if (G.elem_val) cv_elem_mean(&G.frd, G.scalar, G.elem_val);
     app_refresh_range();                        /* the extremes and their markers of what is shown */
     float t = G.step_t;
     app_range_union(loA + t * (loB - loA), hiA + t * (hiB - hiA));   /* unless locked */
+    cv_padd(CV_PF_BLEND_FILL, cv_pnow() - t0);
 }
 
 bool app_interp_field(void) {
@@ -165,6 +172,7 @@ bool app_interp_field(void) {
 
 /* t moved within the segment already set up: blend again and show it */
 static void t_changed(bool fill) {
+    double t0 = cv_pnow();
     if (have) {
         if (fill) blend_fill();
         cv_render_scalar(G.scalar, G.frd.n_nodes);
@@ -173,6 +181,7 @@ static void t_changed(bool fill) {
     }
     view_bounds();
     G.field_gen++;
+    cv_padd(CV_PF_TCHANGED, cv_pnow() - t0);
 }
 
 /* The overlays were built with app_set_pos, before G.disp2 existed: once per segment they are
@@ -185,52 +194,92 @@ static void app_shape_follow(void) {
 }
 
 void app_interp_set(double p) {
+    double tp = cv_pnow();
     int cnt = app_step_count(), pos; float t;
     if (cnt < 1) return;
     cv_interp_split(p, cnt, &pos, &t);
     if (!app_interp_on() || t <= 0.f || !app_interp_seg_ok(pos)) {
         if (t > 0.f) pos = cv_interp_nearest(p, cnt);       /* no blending here: the nearest increment */
-        if (pos != app_step_pos() || G.step_t > 0.f) app_set_pos(pos);
+        if (pos != app_step_pos() || G.step_t > 0.f || seg_ready) { seg_ready = false; app_set_pos(pos); }
+        cv_padd(CV_PF_PSET, cv_pnow() - tp);
         return;
     }
-    if (G.step_t > 0.f && pos == app_step_pos() && have) { G.step_t = t; t_changed(true); return; }
+    if (G.step_t > 0.f && pos == app_step_pos() && seg_ready) { G.step_t = t; t_changed(true); cv_padd(CV_PF_PSET, cv_pnow() - tp); return; }
+    seg_ready = false;
+    double ts = cv_pnow();
+    app_interp_defer = true;
     app_set_pos(pos);                           /* the full refresh of the lower increment; step_t is 0 */
+    app_interp_defer = false;
+    cv_padd(CV_PF_SETPOS, cv_pnow() - ts);
     G.step_t = t;
     shape_blend();
+    double tf = cv_pnow();
     app_shape_follow();                         /* what sits on the shape: on the blend, not on increment k */
+    cv_padd(CV_PF_SHAPE_FOLLOW, cv_pnow() - tf);
+    double ti = cv_pnow();
     app_interp_field();                         /* blends G.scalar at t; shown by t_changed */
+    cv_padd(CV_PF_INTERP_FIELD, cv_pnow() - ti);
     t_changed(false);
+    seg_ready = true;
+    cv_padd(CV_PF_PSET, cv_pnow() - tp);
 }
 
-/* Play, smooth: time moves p on; a frame that took long just lands further on (nothing queues),
-   and the next change waits as long again as the last one took, as the discrete Play does */
+/* While Play runs: decode, one field a frame, what the coming increments will need (the
+   next increment's CONTACT block, then the DISP and shown field of the one after it: a
+   segment entering increment k blends to k + 1, so their decode would all land in the
+   frame that crosses the boundary otherwise). */
+static void prefetch_ahead(void) {
+    if (!G.loaded || app_busy()) return;
+    int cnt = app_step_count();
+    if (cnt < 2) return;
+    int p0 = app_step_pos(), s1 = -1, s2 = -1; bool z;
+    cv_steppos_decode(app_t0_ok(), G.frd.n_steps, (p0 + 1) % cnt, &s1, &z);
+    cv_steppos_decode(app_t0_ok(), G.frd.n_steps, (p0 + 2) % cnt, &s2, &z);
+    if (s1 >= 0 && app_prefetch_contact(s1)) return;
+    if (s2 >= 0 && app_prefetch_fields(s2)) return;
+    if (s2 == s1 && s1 >= 0) app_prefetch_fields(s1);
+}
+
+/* Play, smooth: time moves p on; a frame that took long just lands further on (nothing
+   queues). The position is continuous (not quantised to interp_n sub-steps, which stay
+   the bar's ticks and the every-step export's frames), so the blend moves at the
+   display's own rate. With "Play every frame" the sub-steps are visited one at a time,
+   however slow the model: the playback takes longer instead of jumping. */
 void app_interp_play(double now) {
-    static double p, shown = -1, target = -1, last, cost;
+    static double p, shown = -1, target = -1, last;
     if (G.last_tick == 0) { G.last_tick = now; p = app_interp_pos(); shown = target = p; return; }
     double dt = now - G.last_tick;
     G.last_tick = now;
     if (fabs(app_interp_pos() - shown) > 1e-6) p = app_interp_pos();       /* moved by hand meanwhile */
     int cnt = app_step_count();
     int done;
-    /* every frame: one sub-step per tick, however long the last one took; no skipping, the clock just slows */
-    bool all = G.play_all_frames;
-    if (all) {
+    prefetch_ahead();
+    if (G.play_all_frames) {
         double slot = G.interp_sec / CV_MAX(G.interp_n, 1);
         if (now - last < slot) return;
         last = now;
         dt = slot;
-    }
-    p = cv_interp_play(p, dt, G.interp_sec, cnt, G.play_mode, &G.play_dir, &done);
-    double q = cv_interp_quant(CV_MIN(p, (double)(cnt - 1)), G.interp_n);
-    if (fabs(q - target) < 1e-9 || (!all && now - last < 2.0 * cost)) {
-        if (done && fabs(target - (cnt - 1)) < 1e-9) G.playing = false;      /* once: the end is on screen */
+        p = cv_interp_play(p, dt, G.interp_sec, cnt, G.play_mode, &G.play_dir, &done);
+        double q = cv_interp_quant(CV_MIN(p, (double)(cnt - 1)), G.interp_n);
+        if (fabs(q - target) < 1e-9) {
+            if (done && fabs(target - (cnt - 1)) < 1e-9) G.playing = false;      /* once: the end is on screen */
+            return;
+        }
+        app_interp_set(q);
+        target = q;
+        shown = app_interp_pos();
+        if (done && q >= cnt - 1 - 1e-9) G.playing = false;
         return;
     }
-    last = now;
+    p = cv_interp_play(p, dt, G.interp_sec, cnt, G.play_mode, &G.play_dir, &done);
+    double q = CV_MIN(p, (double)(cnt - 1));
+    if (fabs(q - target) < 1e-9) {
+        if (done && fabs(target - (cnt - 1)) < 1e-9) G.playing = false;
+        return;
+    }
     app_interp_set(q);
     target = q;
     shown = app_interp_pos();
-    cost = CV_MIN(cv_now() - now, 1.0);
     if (done && q >= cnt - 1 - 1e-9) G.playing = false;
 }
 

@@ -14,6 +14,7 @@
    another jobname_WarnNode*Miss*.nam), drawn in front of everything. */
 #include "app.h"
 #include "app_int.h"
+#include "prof.h"
 #include "cel.h"
 #include "os.h"
 #include <math.h>
@@ -89,6 +90,7 @@ void app_contact_clear(void) {
     free_files();
     clear_aux();
     sk_free();
+    app_cdisp_reset();
 }
 
 /* ---- reading ------------------------------------------------------------------------ */
@@ -496,6 +498,6 @@ void app_contact_refresh(void) {
         deck_lines_inst(CV_INST_CSLN, &csl.p, &csl.d, r);
         cv_free_vec(csl.p); cv_free_vec(csl.d);
     }
-    app_cdisp_refresh();
+    { double t = cv_pnow(); app_cdisp_refresh(); cv_padd(CV_PF_CDISP, cv_pnow() - t); }
     free(shown);
 }

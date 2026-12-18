@@ -1739,6 +1739,7 @@ static void test_localsys_requests(void) {
 #include "t_selstats.h"
 #include "t_steppos.h"
 #include "t_interp.h"
+#include "t_prof.h"
 #include "t_symnodes.h"
 #include "t_cambl.h"
 #include "t_selfilter.h"
@@ -1779,6 +1780,7 @@ int main(void) {
     test_selstats();
     test_steppos();
     test_interp();
+    test_prof();
     test_symnodes();
     test_cambl();
     test_selfilter();

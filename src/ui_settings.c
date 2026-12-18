@@ -125,9 +125,9 @@ static void display_rows(struct nk_context* ctx) {
     if (uik_check(ctx, "Smooth steps", &G.smooth_steps, "Play and the step bar run between the increments: the shape and the field blended in sub-steps\n"
                   "(static runs and mode shapes; steady state keeps its swing). Off: whole increments only") && !G.smooth_steps) app_interp_set(app_step_pos());
     if (G.smooth_steps) {
-        uik_int(ctx, "steps between increments", &G.interp_n, 1, 60, 1, "The sub-steps Play visits between two increments (also the frames per increment of the every-step export). 1: none");
+        uik_int(ctx, "steps between increments", &G.interp_n, 1, 60, 1, "The sub-steps between two increments: small dim ticks under the step bar, and the frames\nper increment of the every-step export. 1: none");
         uik_float(ctx, "seconds per increment", &G.interp_sec, 0.1f, 10.f, 0.1f, "How long Play takes from one increment to the next");
-        uik_check(ctx, "Play every frame (slower on big models)", &G.play_all_frames, "Play shows every sub-step, never skipping one: on a big model it runs slower than the seconds per increment, but never jumps");
+        uik_check(ctx, "Play every frame (slower on big models)", &G.play_all_frames, "Play visits every sub-step in turn, however slow the model: it takes longer than the seconds\nper increment, but never jumps. Off: Play moves continuously at the display's own rate");
         uik_check(ctx, "snap to an increment on release", &G.interp_snap, "Letting go of a dragged step bar slider moves to the nearest increment (a click stays where it lands)");
         uik_check(ctx, "sub-step ticks", &G.interp_ticks, "Small dim ticks under the step bar for the sub-steps");
         uik_check(ctx, "blend mode shapes", &G.interp_modes, "Between a mode-shaped step and a static step or another mode shape: a morph\n(a view aid, no physical meaning); off: mode shapes step");

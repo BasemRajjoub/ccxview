@@ -5,6 +5,7 @@
    linearization). */
 #include "app_int.h"
 #include "eclass.h"
+#include "prof.h"
 #include "symnodes.h"
 #include "label.h"
 #include "calc.h"
@@ -58,11 +59,40 @@ const float* cache_get(int step, int field) {
     if (slot == CV_CACHE_N) slot = 0;
     float* v = malloc(bytes);
     if (!v) { cv_msg_add(&G.msgs, 0, false, "out of memory decoding a field"); return NULL; }
+    double pt = cv_pnow();
     field_read(step, d, v, &G.msgs);
     deck_localize(step, d, v);
     units_apply(d->name, d->ncomp, v, G.frd.n_nodes);
+    cv_padd(CV_PF_DECODE, cv_pnow() - pt);
     G.cache[slot] = (cv_cache_entry){ step, field, v, bytes, ++G.cache_clock };
     return v;
+}
+
+static bool cache_has(int step, int field) {
+    for (int i = 0; i < CV_CACHE_N; i++)
+        if (G.cache[i].vals && G.cache[i].step == step && G.cache[i].field == field) return true;
+    return false;
+}
+
+/* Play, ahead of an increment: decode at most one field it will need (its DISP or the shown
+   field), so the frame that enters the increment does not pay every decode at once.
+   False: nothing was decoded (all there, or none of them in s). */
+bool app_prefetch_fields(int s) {
+    if (!G.loaded || app_busy() || s < 0 || s >= G.frd.n_steps) return false;
+    int fi;
+    if ((fi = find_field(s, "DISP")) >= 0 && !cache_has(s, fi)) { cache_get(s, fi); return true; }
+    if (G.has_field && G.field_src == 0 && G.field_name[0] && !app_en_active() && !(G.diff_mode && G.cmp_on) &&
+        (fi = find_field(s, G.field_name)) >= 0 && !cache_has(s, fi)) { cache_get(s, fi); return true; }
+    return false;
+}
+
+/* the contact display's CONTACT block of increment s, ahead of it */
+bool app_prefetch_contact(int s) {
+    if (!G.loaded || app_busy() || !G.cel_show || s < 0 || s >= G.frd.n_steps) return false;
+    int fi = find_field(s, "CONTACT");
+    if (fi < 0 || cache_has(s, fi)) return false;
+    cache_get(s, fi);
+    return true;
 }
 
 void field_read(int step, const cv_field_desc* d, float* out, cv_msgs* msgs) {
@@ -805,13 +835,15 @@ void refresh_field(void) {
             for (uint32_t i = 0; i < G.frd.n_nodes; i++) if (G.scalar[i] == G.scalar[i]) G.scalar[i] = 0.f;
             if (G.elem_val) for (uint32_t e = 0; e < G.frd.n_elems; e++) if (G.elem_val[e] == G.elem_val[e]) G.elem_val[e] = 0.f;
         }
-        if (G.step_t > 0 && !en) app_interp_field();   /* between two increments: the field blended */
+        if (G.step_t > 0 && !en) { double t = cv_pnow(); app_interp_field(); cv_padd(CV_PF_INTERP_FIELD, cv_pnow() - t); }   /* between two increments: the field blended */
         if (en) cv_render_scalar(NULL, 0);          /* no nodal values: nodes and edges go plain */
         else cv_render_scalar(G.scalar, G.frd.n_nodes);
     }
     G.field_gen++;
-    refresh_tri_values();
-    app_shape_overlays_refresh();
+    if (!app_interp_defer) {                  /* a smooth segment rebuilds these once, with the blend (app_shape_follow) */
+        refresh_tri_values();
+        app_shape_overlays_refresh();
+    }
     if (deck_loaded()) deck_refresh_symbols();   /* masses and spiders take the field's colours */
     refresh_hist();
     refresh_integ();
@@ -907,10 +939,10 @@ void app_set_step_t0(int s, bool t_zero) {
     G.step = s;
     G.step_t = 0.f;                       /* a real position; app_interp_set puts the fraction back */
     G.at_t0 = t_zero && app_t0_ok();
-    refresh_disp();
-    deck_refresh_highlight();             /* highlights move with the shape */
+    { double t = cv_pnow(); refresh_disp(); cv_padd(CV_PF_DISP, cv_pnow() - t); }
+    if (!app_interp_defer) deck_refresh_highlight();             /* highlights move with the shape (deferred: app_shape_follow) */
     view_bounds();                       /* depth range follows the moving shape */
-    refresh_field();
+    { double t = cv_pnow(); refresh_field(); cv_padd(CV_PF_FIELD, cv_pnow() - t); }
     G.probe_on = false;
 }
 
