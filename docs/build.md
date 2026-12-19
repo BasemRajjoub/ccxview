@@ -129,7 +129,7 @@ the same version.
 
 ## Samples
 
-- `samples/showcase/`: the plate with a hole preloaded in the browser build.
+- `samples/showcase/`: the plate with a hole (not in the browser build: its empty view opens the generated samples).
 - `samples/elements/`: one small solved deck with every element type and feature.
 - `samples/symbols/`: one tile per support, load, thermal load and constraint symbol.
 - `samples/vessel/`: a pressure vessel for the stress linearization.

@@ -227,20 +227,19 @@ clean:
 
 .PHONY: all test uitest bench gen corpus samples clean bundle-mesa win fuzz
 
-# ---- browser build (Emscripten). One self-contained HTML file with the showcase
-# model inside; CI publishes it as the GitHub Pages site. No threads (plain hosting
-# has no SharedArrayBuffer), so a model loads on the main thread.
+# ---- browser build (Emscripten). One self-contained HTML file: no model inside, it opens
+# on the empty view with the samples (generated in the code) and Open. CI publishes it as
+# the GitHub Pages site. No threads (plain hosting has no SharedArrayBuffer).
 EMCC ?= emcc
 WASM_SRC = $(CORE) $(APP) src/web.c src/sokol_impl.c
-WASM_EMBED = $(foreach f,frd dat inp sta cvg,--embed-file samples/showcase/showcase.$(f)@/showcase.$(f))
 WASM_OBJ = $(patsubst %.c,build/web/obj/%.o,$(WASM_SRC))
 wasm: build/web/ccxview.html
 build/web/obj/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(EMCC) -O3 -flto -std=gnu99 -Wall -Wno-unused-parameter -Wno-missing-field-initializers -Wno-macro-redefined \
 	    -Wno-typedef-redefinition -DSOKOL_GLES3 -Ivendor $(VERSION_DEF) $(DEPS) -c $< -o $@
-build/web/ccxview.html: $(WASM_OBJ) web/shell.html samples/showcase/showcase.frd
-	$(EMCC) -O3 -flto $(WASM_OBJ) -o $@ --shell-file web/shell.html $(WASM_EMBED) \
+build/web/ccxview.html: $(WASM_OBJ) web/shell.html
+	$(EMCC) -O3 -flto $(WASM_OBJ) -o $@ --shell-file web/shell.html \
 	    -sSINGLE_FILE=1 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFORCE_FILESYSTEM=1 \
 	    -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=64MB -sMAXIMUM_MEMORY=4GB -sSTACK_SIZE=8MB \
 	    -sEXPORTED_FUNCTIONS=_main,_cv_web_unload -sEXPORTED_RUNTIME_METHODS=FS,UTF8ToString,stringToUTF8 \
