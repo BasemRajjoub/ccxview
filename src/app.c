@@ -1148,7 +1148,9 @@ static void drag_move(float dx, float dy, bool shift) {
 
 /* Ctrl/Cmd combinations ccxview itself uses (or a text box edits with): consumed before
    the browser sees them, also while the palette or a text box owns the keyboard. Ctrl+V
-   stays out so the browser's paste event fires; Ctrl+R/S/T/W/N & co stay the browser's. */
+   stays out so the browser's paste event fires; Ctrl+R/S/T/W/N & co stay the browser's.
+   A plain character key is never consumed while typing: on the web, consuming its key-down
+   cancels the browser's key-press, and the text box or palette never gets its CHAR event. */
 static bool app_ctrl_key(sapp_keycode k, bool shift) {
     switch (k) {
         case SAPP_KEYCODE_K: case SAPP_KEYCODE_O: case SAPP_KEYCODE_L: case SAPP_KEYCODE_F: case SAPP_KEYCODE_E:
@@ -1314,7 +1316,6 @@ static void event(const sapp_event* ev) {
             const bool c = (ev->modifiers & (SAPP_MODIFIER_CTRL | SAPP_MODIFIER_SUPER)) != 0;
             const bool shift = (ev->modifiers & SAPP_MODIFIER_SHIFT) != 0;
             const bool alt = (ev->modifiers & SAPP_MODIFIER_ALT) != 0;
-            const bool char_key = (int)ev->key_code > 0 && ev->key_code < SAPP_KEYCODE_WORLD_1;
             /* On the web, character keys normally bubble to the browser so it can make
                CHAR events; sapp_consume_event() stops the browser's own action (Ctrl+K
                focusing its address bar, Ctrl+O its file dialog ...). Nuklear already
@@ -1331,8 +1332,7 @@ static void event(const sapp_event* ev) {
             }
             if (ui_palette_shown()) {                 /* its keys alone */
                 ui_palette_key(ev->key_code, c, alt);
-                if ((!c && !alt && char_key) || (c && !alt && app_ctrl_key(ev->key_code, shift)))
-                    sapp_consume_event();
+                if (c && !alt && app_ctrl_key(ev->key_code, shift)) sapp_consume_event();   /* never a plain character: see app_ctrl_key */
                 break;
             }
             if (ev->key_code == SAPP_KEYCODE_ESCAPE) { app_render_cancel(); ui_search_escape(); ui_fpick_escape(); }
@@ -1341,8 +1341,8 @@ static void event(const sapp_event* ev) {
                any Nuklear window (legend, gizmo, the hint bar), and a look drag in flight
                sweeps the cursor over them, which would drop the movement keys */
             if (g_nk && ui_text_focus(g_nk)) {
-                if ((!c && !alt && char_key) || (c && !alt && app_ctrl_key(ev->key_code, shift)))
-                    sapp_consume_event();              /* typing is ours; Ctrl+V still makes the browser's paste event */
+                if (c && !alt && app_ctrl_key(ev->key_code, shift))
+                    sapp_consume_event();              /* Ctrl+V still makes the browser's paste event */
                 break;
             }
             if ((int)ev->key_code >= 0 && (int)ev->key_code < (int)SAPP_MAX_KEYCODES) g_keys[ev->key_code] = true;
