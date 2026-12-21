@@ -202,6 +202,11 @@ static void restyle(struct nk_context* ctx, float s) {
         st->tab.rounding = r; st->window.rounding = 0;
         st->window.popup_border = 1; st->checkbox.border = 0;
     }
+    /* Nuklear never sets the colours of a combo's own symbol (nk_combo_begin_symbol, the
+       Render options button): left at zero it draws nothing. They follow the combo's button. */
+    st->combo.symbol_normal = st->combo.button.text_normal;
+    st->combo.symbol_hover = st->combo.button.text_hover;
+    st->combo.symbol_active = st->combo.button.text_active;
     if (themes[U.theme].nk < 0) {
         /* calmer palette than the default */
         st->window.fixed_background = nk_style_item_color(nk_rgba(38, 38, 40, 245));
