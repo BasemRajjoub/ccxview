@@ -307,6 +307,7 @@ static const char* const g_pal[] = { "*.json", "*.xml", NULL };
 static const char* const g_all[] = { "*", NULL };
 typedef struct { const char* name; const char* const* globs; } dfilter;
 static const char* const g_png[] = { "*.png", NULL };
+static const char* const g_webp[] = { "*.webp", NULL };
 static const struct { const char* title; const char* desc; dfilter f[3]; } kinds[6] = {
     { "Open CalculiX model or results", "CalculiX files, STL geometry",
       { { "CalculiX, STL (*.frd, *.inp, *.dat, *.fbd, *.stl, *.cel)", g_model }, { "STL geometry (*.stl)", g_stl }, { "All files", g_all } } },
@@ -319,7 +320,7 @@ static const struct { const char* title; const char* desc; dfilter f[3]; } kinds
     { "Import colour palettes", "Colour palettes (JSON, XML)",
       { { "Colour palettes (*.json, *.xml)", g_pal }, { "All files", g_all }, { NULL, NULL } } },
     { "Save picture", "PNG picture",
-      { { "PNG picture (*.png)", g_png }, { "All files", g_all }, { NULL, NULL } } },
+      { { "PNG picture (*.png)", g_png }, { "WebP picture (*.webp)", g_webp }, { "All files", g_all } } },
 };
 static int kind_ok(int k) { return k >= 0 && k < (int)(sizeof kinds / sizeof kinds[0]) ? k : CV_DLG_MODEL; }
 

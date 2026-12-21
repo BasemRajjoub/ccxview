@@ -24,4 +24,4 @@ licenses/ holds the licence of ccxview (PolyForm Small Business 1.0.0 with an
 additional permission for personal, academic and non-profit use; larger
 companies: https://basemrajjoub.com/), of the fonts
 compiled into it: Inter and Noto Sans Math (SIL Open Font License 1.1) and
-Lucide (ISC), and of the libraries TinyExpr (zlib) and miniz (MIT).
+Lucide (ISC), and of the libraries TinyExpr (zlib), miniz (MIT) and libwebp (BSD-3-Clause, with its patent grant).

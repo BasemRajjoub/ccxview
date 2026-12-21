@@ -15,6 +15,7 @@
 #include "export_vtu.h"
 #include "video.h"
 #include "gif.h"
+#include "webpenc.h"
 #include "ui.h"
 #include "app_cmds.h"
 #include "filedlg.h"
@@ -235,7 +236,7 @@ static void init(void) {
     G.cyc_n = G.cyc_show = 12; G.cyc_axis = 2;
     G.tree[CV_TREE_LAYERS] = G.tree[CV_TREE_GROUPS] = G.tree[CV_TREE_FIELDS] = G.tree[CV_TREE_VIEW] = 1;
     G.tree[CV_TREE_CAMERA] = G.tree[CV_TREE_COLOURS] = G.tree[CV_TREE_CONTACT] = 1;
-    G.exp_video = true; G.exp_cycles = 1; G.exp_fps = 30; G.exp_lock_range = true;
+    G.exp_video = true; G.exp_webp_q = CV_WEBP_Q_ANIM; G.exp_cycles = 1; G.exp_fps = 30; G.exp_lock_range = true;
     G.pic_floor = G.pic_shadow = G.pic_ao = true; G.pic_backdrop = 3;   /* the picture: as on screen */
     G.pic_legend = G.pic_axes = G.pic_title = G.pic_tags = G.pic_markers = true;
     G.watch = O.watch;
@@ -810,12 +811,13 @@ static void frame(void) {
    the run and restored afterwards */
 /* MP4: the frames the sequence export would save as PNGs go to the encoder */
 static char g_video_path[1100];
-static bool g_video_gif;                     /* G.video is a cv_gif*, not a cv_video* */
+static int g_video_kind;                     /* what G.video is: 0 cv_video*, 1 cv_gif*, 2 cv_webp_anim* */
 
 static void video_frame(void) {
     unsigned char* px = cv_read_pixels_region(G.vp_x + 2, G.vp_y + 2, G.vp_w - 4, G.vp_h - 4, sapp_height());
-    bool ok = px && (g_video_gif ? cv_gif_frame(G.video, px, G.vp_w - 4, G.vp_h - 4, true)
-                                  : cv_video_frame(G.video, px, G.vp_w - 4, G.vp_h - 4, true));
+    bool ok = px && (g_video_kind == 2 ? cv_webp_anim_frame(G.video, px, G.vp_w - 4, G.vp_h - 4, true)
+                   : g_video_kind == 1 ? cv_gif_frame(G.video, px, G.vp_w - 4, G.vp_h - 4, true)
+                                       : cv_video_frame(G.video, px, G.vp_w - 4, G.vp_h - 4, true));
     if (!ok) {
         cv_msg_add(&G.msgs, 0, false, "video: a frame could not be encoded");
         G.seq_left = 1;                        /* stop after this one */
@@ -824,7 +826,7 @@ static void video_frame(void) {
 }
 
 static void video_finish(void) {
-    bool ok = g_video_gif ? cv_gif_close(G.video) : cv_video_close(G.video);
+    bool ok = g_video_kind == 2 ? cv_webp_anim_close(G.video) : g_video_kind == 1 ? cv_gif_close(G.video) : cv_video_close(G.video);
     G.video = NULL;
     snprintf(G.note, sizeof G.note, ok ? "saved %s" : "could not write %s", g_video_path);
     G.note_t = cv_now();
@@ -869,8 +871,8 @@ static void seq_prepare(void) {
 }
 
 static bool video_begin(const char* suffix) {
-    g_video_gif = G.exp_gif;
-    const char* ext = g_video_gif ? "gif" : "mp4";
+    g_video_kind = G.exp_webp ? 2 : G.exp_gif ? 1 : 0;
+    const char* ext = g_video_kind == 2 ? "webp" : g_video_kind == 1 ? "gif" : "mp4";
     char base[1024];
     snprintf(base, sizeof base, "%s", G.path);
     char* dot = strrchr(base, '.');
@@ -882,9 +884,10 @@ static bool video_begin(const char* suffix) {
         else snprintf(g_video_path, sizeof g_video_path, "%s_%s_%d.%s", base, suffix, k, ext);
         k++;
     } while (cv_file_size(g_video_path) > 0 && k < 1000);
-    G.video = g_video_gif ? (void*)cv_gif_open(g_video_path, G.vp_w - 4, G.vp_h - 4, CV_MAX(G.exp_fps, 1))
-                          : (void*)cv_video_open(g_video_path, G.vp_w - 4, G.vp_h - 4, CV_MAX(G.exp_fps, 1), 4);
-    if (!G.video) cv_msg_add(&G.msgs, 0, false, g_video_gif ? "gif: cannot write the file" : "video: cannot start the encoder (view too small?)");
+    G.video = g_video_kind == 2 ? (void*)cv_webp_anim_open(g_video_path, G.vp_w - 4, G.vp_h - 4, CV_MAX(G.exp_fps, 1), G.exp_webp_q)
+            : g_video_kind == 1 ? (void*)cv_gif_open(g_video_path, G.vp_w - 4, G.vp_h - 4, CV_MAX(G.exp_fps, 1))
+                                : (void*)cv_video_open(g_video_path, G.vp_w - 4, G.vp_h - 4, CV_MAX(G.exp_fps, 1), 4);
+    if (!G.video) cv_msg_add(&G.msgs, 0, false, g_video_kind == 2 ? "webp: cannot write the file" : g_video_kind == 1 ? "gif: cannot write the file" : "video: cannot start the encoder (view too small?)");
     return G.video != NULL;
 }
 
@@ -988,6 +991,7 @@ static bool still_ask(void) {
    nothing is overwritten, or where the Save dialog says; app_picture.c set it up */
 void export_now(void) {
     char base[1024], path[1100], tag[24];
+    const char* pext = G.pic_webp && G.seq_left == 0 ? ".webp" : ".png";
     snprintf(base, sizeof base, "%s", G.path);
     char* dot = strrchr(base, '.');
     char* sep = cv_last_sep(base);
@@ -999,8 +1003,8 @@ void export_now(void) {
     } else if (G.seq_left > 0) {
         snprintf(path, sizeof path, "%s_%s_anim%02d.png", base, step_tag(tag, sizeof tag), G.seq_total - G.seq_left);
     } else do {
-        if (k == 0) snprintf(path, sizeof path, "%s_%s.png", base, step_tag(tag, sizeof tag));
-        else snprintf(path, sizeof path, "%s_%s_%d.png", base, step_tag(tag, sizeof tag), k);
+        if (k == 0) snprintf(path, sizeof path, "%s_%s%s", base, step_tag(tag, sizeof tag), pext);
+        else snprintf(path, sizeof path, "%s_%s_%d%s", base, step_tag(tag, sizeof tag), k, pext);
         k++;
     } while (cv_file_size(path) > 0 && k < 1000);
     /* 2 px in from each side: the neighbouring panels draw their borders on the edge */
@@ -1031,7 +1035,7 @@ void app_still_done(int st, const char* path) {
     if (st == CV_DLG_CANCELLED) {
         snprintf(G.note, sizeof G.note, "picture not saved");
         G.note_t = cv_now();
-    } else if (cv_path_add_ext(p, sizeof p, ".png")) still_write(p, g_still.px, g_still.w, g_still.h);
+    } else if (cv_path_add_ext(p, sizeof p, G.pic_webp ? ".webp" : ".png")) still_write(p, g_still.px, g_still.w, g_still.h);
     else saved_note(p, false);
     free(g_still.px);
     g_still.px = NULL;
@@ -1653,7 +1657,7 @@ sapp_desc sokol_main(int argc, char* argv[]) {
         else if (!strcmp(argv[i], "--export")) {
             const char* k = i + 1 < argc ? argv[i + 1] : "";
             O.export_kind = !strcmp(k, "csv") ? 3 : !strcmp(k, "vtk") ? 4 : !strcmp(k, "seq") ? 5 : !strcmp(k, "mp4") ? 6
-                          : !strcmp(k, "seqsteps") ? 7 : !strcmp(k, "mp4steps") ? 8 : !strcmp(k, "gif") ? 9 : !strcmp(k, "gifsteps") ? 10 : !strcmp(k, "pvd") ? 11 : 1;
+                          : !strcmp(k, "seqsteps") ? 7 : !strcmp(k, "mp4steps") ? 8 : !strcmp(k, "gif") ? 9 : !strcmp(k, "gifsteps") ? 10 : !strcmp(k, "pvd") ? 11 : !strcmp(k, "webp") ? 12 : !strcmp(k, "webpsteps") ? 13 : 1;
             if (O.export_kind != 1 || !strcmp(k, "png")) i++;
         }
         else if (!strcmp(argv[i], "--opt") && i + 1 < argc && O.nopts < 32) O.opts[O.nopts++] = argv[++i];

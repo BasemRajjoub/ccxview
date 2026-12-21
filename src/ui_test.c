@@ -1024,12 +1024,13 @@ static bool formula_gone(struct nk_context* ctx) { return !G.show_calc_help; }
 static void export_open(struct nk_context* ctx) {
     for (int k = 0; k < CV_TREE_N; k++) G.tree[k] = k == CV_TREE_EXPORT;
     tab_by_trees();
-    G.exp_video = true; G.exp_gif = false;
+    G.exp_video = true; G.exp_gif = false; G.exp_webp = false;
     struct nk_window* w = win_of(ctx, "Scene"); if (w) w->scrollbar.y = 100000;
 }
-static bool export_gif(struct nk_context* ctx) { return G.exp_video && G.exp_gif; }
+static bool export_gif(struct nk_context* ctx) { return G.exp_video && G.exp_gif && !G.exp_webp; }
+static bool export_webp(struct nk_context* ctx) { return G.exp_video && G.exp_webp; }
 static bool export_png(struct nk_context* ctx) { return !G.exp_video; }
-static bool export_mp4(struct nk_context* ctx) { return G.exp_video && !G.exp_gif; }
+static bool export_mp4(struct nk_context* ctx) { return G.exp_video && !G.exp_gif && !G.exp_webp; }
 static bool report_saved(struct nk_context* ctx) {
     const char* p = strstr(G.note, "saved ");
     const char* e = p ? strstr(p, "_report.md") : NULL;
@@ -1116,7 +1117,7 @@ static bool rep_pdf_pictures(struct nk_context* ctx) {
 }
 static void rep_end(struct nk_context* ctx) { (void)ctx; G.rep_skip = 0; G.show_report = false; }
 static void export_end(struct nk_context* ctx) {
-    G.exp_video = true; G.exp_gif = false;
+    G.exp_video = true; G.exp_gif = false; G.exp_webp = false;
     struct nk_window* w = win_of(ctx, "Scene"); if (w) w->scrollbar.y = 0;
 }
 /* the formula library: Fields open and scrolled down to the Calculated section, its saved list unfolded */
@@ -2786,6 +2787,7 @@ static const step script[] = {
 
     CASE("export: the animation format is MP4, GIF or a PNG sequence; the report as .md and .pdf"),
     DO(export_open), WAIT(3), AT_TIP("Scene", "Animated GIF, 256 fixed colours"), CLICK, WAIT(2), EXPECT(export_gif, "GIF chosen"),
+    AT_TIP("Scene", "Animated WebP: full colour"), CLICK, WAIT(2), EXPECT(export_webp, "WebP chosen"),
     AT_TIP("Scene", "One PNG per frame"), CLICK, WAIT(2), EXPECT(export_png, "PNG sequence chosen"),
     AT_TIP("Scene", "H.264 video: small files"), CLICK, WAIT(2), EXPECT(export_mp4, "MP4 chosen"),
     AT_TIP("Scene", "The model definition as a Markdown report"), CLICK, WAIT(3), EXPECT(report_saved, "the report is written beside the model"),

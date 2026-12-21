@@ -27,7 +27,7 @@ Fast, portable viewer for CalculiX results and models. One small executable writ
 - **Engineering tools:** ASME VIII-2 stress linearization, shell forces and concrete reinforcement, failure criteria, mesh quality, integrals, calculated fields, unit conversion, comparison of two runs.
 - **Plots and selection:** history and path plots, box selection, measurements, labels, named sets.
 - **Samples built in:** gears, turbine, flange, crash tube, bridge and more, generated with your parameters.
-- **Export:** PNG, MP4, GIF, CSV, VTK, model report (Markdown or PDF); everything scriptable from the command line.
+- **Export:** PNG, WebP (still and animated), MP4, GIF, CSV, VTK, model report (Markdown or PDF); everything scriptable from the command line.
 - **VS Code and AI agents:** results open in a VS Code tab, and an MCP server lets AI agents read values, make pictures and export.
 
 ```sh

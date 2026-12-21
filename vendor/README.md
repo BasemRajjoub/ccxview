@@ -15,6 +15,7 @@ Single-header libraries, unmodified, fetched from upstream master on 2026-09-25.
 | minimp4.h | github.com/lieff/minimp4 | CC0 / public domain |
 | tinyexpr.c/.h (fetched 2026-10-02) | github.com/codeplea/tinyexpr | zlib, [licenses/LICENSE-tinyexpr.txt](licenses/LICENSE-tinyexpr.txt) |
 | miniz.c/.h (3.1.2, fetched 2026-10-02) | github.com/richgel999/miniz (release amalgamation) | MIT, [licenses/LICENSE-miniz.txt](licenses/LICENSE-miniz.txt) |
+| libwebp/ (b160917, fetched 2026-12-21; src/dec, dsp, enc, mux, utils, webp and sharpyuv, unmodified, the mips/msa files removed) | chromium.googlesource.com/webm/libwebp | BSD-3-Clause with Google's patent grant, [licenses/LICENSE-libwebp.txt](licenses/LICENSE-libwebp.txt), [licenses/PATENTS-libwebp.txt](licenses/PATENTS-libwebp.txt) (writes the WebP pictures and animations, src/webpenc.c) |
 | pdfgen.c/.h (fetched 2026-11-24) | github.com/AndreRenaud/PDFGen | public domain (Unlicense), [licenses/LICENSE-pdfgen.txt](licenses/LICENSE-pdfgen.txt) |
 
 ## fonts

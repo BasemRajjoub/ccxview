@@ -678,15 +678,16 @@ static void anim_segments(struct nk_context* ctx) {
     static const char* const kn[2] = { "deformation cycle", "every step" }, *const kt[2] = {
         "One full swing of the deformation of this step (Animate)",
         "Every increment once, each held as long as the play speed (fps in the time bar) shows it" };
-    static const char* const fn[3] = { "MP4", "GIF", "PNG files" }, *const ft[3] = {
+    static const char* const fn[4] = { "MP4", "GIF", "WebP", "PNG files" }, *const ft[4] = {
         "H.264 video: small files, plays everywhere",
         "Animated GIF, 256 fixed colours: bigger than MP4 for most models, but pastes into slides and chats as a picture",
+        "Animated WebP: full colour, a picture that loops in browsers and chats, a fraction of a GIF's size",
         "One PNG per frame; for 'every step' one per increment" };
     uik_cols(ctx, 1);
     uim_segments_t(ctx, kn, 2, &G.exp_kind, kt);
-    int f = !G.exp_video ? 2 : G.exp_gif ? 1 : 0;
+    int f = !G.exp_video ? 3 : G.exp_webp ? 2 : G.exp_gif ? 1 : 0;
     uik_cols(ctx, 1);
-    if (uim_segments_t(ctx, fn, 3, &f, ft)) { G.exp_video = f < 2; G.exp_gif = f == 1; }
+    if (uim_segments_t(ctx, fn, 4, &f, ft)) { G.exp_video = f < 3; G.exp_gif = f == 1; G.exp_webp = f == 2; }
 }
 
 /* ---- the Export tab: pictures, animations, data and the view state ------------------- */
@@ -709,11 +710,13 @@ void section_export(struct nk_context* ctx, float s, float row) {
     if (nk_option_label(ctx, "deformation cycle", G.exp_kind == 0)) G.exp_kind = 0;
     tip(ctx, "Every increment once, each held as long as the play speed (fps in the time bar) shows it");
     if (nk_option_label(ctx, "every step", G.exp_kind == 1)) G.exp_kind = 1;
-    uik_cols(ctx, 3);
+    uik_cols(ctx, 4);
     tip(ctx, "H.264 video: small files, plays everywhere");
-    if (nk_option_label(ctx, "MP4", G.exp_video && !G.exp_gif)) { G.exp_video = true; G.exp_gif = false; }
+    if (nk_option_label(ctx, "MP4", G.exp_video && !G.exp_gif && !G.exp_webp)) { G.exp_video = true; G.exp_gif = false; G.exp_webp = false; }
     tip(ctx, "Animated GIF, 256 fixed colours: bigger than MP4 for most models, but pastes into slides and chats as a picture");
-    if (nk_option_label(ctx, "GIF", G.exp_video && G.exp_gif)) { G.exp_video = true; G.exp_gif = true; }
+    if (nk_option_label(ctx, "GIF", G.exp_video && G.exp_gif && !G.exp_webp)) { G.exp_video = true; G.exp_gif = true; G.exp_webp = false; }
+    tip(ctx, "Animated WebP: full colour, a picture that loops in browsers and chats, a fraction of a GIF's size");
+    if (nk_option_label(ctx, "WebP", G.exp_video && G.exp_webp)) { G.exp_video = true; G.exp_gif = false; G.exp_webp = true; }
     tip(ctx, "One PNG per frame; for 'every step' one per increment");
     if (nk_option_label(ctx, "PNG files", !G.exp_video)) G.exp_video = false;
     }

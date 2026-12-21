@@ -233,6 +233,9 @@ typedef struct {
     int       exp_kind;              /* 0 deformation cycle, 1 every step */
     bool      exp_video;             /* one video file (MP4, or GIF with exp_gif) instead of a PNG sequence */
     bool      exp_gif;               /* the video file is an animated GIF */
+    bool      exp_webp;              /* the video file is an animated WebP (not with exp_gif) */
+    int       exp_webp_q;            /* its quality, 1..100 */
+    bool      pic_webp;              /* a picture is saved as WebP by default, not PNG */
     int       exp_cycles;            /* deformation cycles recorded */
     int       exp_fps;               /* frames per second of a video / cycle */
     bool      exp_lock_range;        /* keep the colour range fixed while recording */

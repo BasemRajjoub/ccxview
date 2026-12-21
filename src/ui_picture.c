@@ -54,6 +54,7 @@ void uii_window_picture(struct nk_context* ctx, float s, float row, int fw, int 
                   "As shown: the backdrop of the look. Transparent: only the model and the overlays on the page (no backdrop, "
                   "no floor). White: a white page");
         if (G.pic_bg == CV_PIC_BG_ALPHA && G.pic_quality == 1) uik_note(ctx, "a rendered picture is opaque: transparent is Quick's");
+        uik_check(ctx, "Save as WebP", &G.pic_webp, "A WebP file instead of a PNG: a fraction of the size, same look to the eye. A name typed in the Save dialog with .png or .webp decides");
         uii_hsep(ctx, s);
 
         nk_layout_row_dynamic(ctx, row, 1);

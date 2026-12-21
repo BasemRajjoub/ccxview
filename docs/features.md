@@ -961,10 +961,16 @@ BE2/BE3).
 
 ## Export
 
-PNG of the view (quick or rendered, with a transparent or white background when asked), MP4 video or PNG
+PNG of the view (quick or rendered, with a transparent or white background when asked), MP4 video, animated GIF, animated WebP or PNG
 sequence of a deformation cycle or of every step, CSV, VTK for ParaView (also every increment at once as .vtu files with a .pvd: the Export tab's "All steps (ParaView)", `--export pvd`; all nodal fields, time per increment, Warp By Vector works on DISP). It runs one increment per frame behind a centred progress box (increment k of n, the file, Cancel or Esc, which deletes what was written; the rest of the window is blocked meanwhile), and a
 view file to reproduce a picture later. All
 available from the command line for scripting ([usage.md](usage.md)).
+
+A picture can be a WebP instead of a PNG (the Export picture window's "Save as WebP", the setting
+`pic_webp`, or a name typed with `.webp` in the Save dialog, `--shot` and `--render`): the same look at a
+fraction of the size (a render at 1600 x 1000 is about 60 KB, the PNG about 800 KB). An animated WebP
+(Export tab, format WebP; `--export webp` and `webpsteps`; quality `exp_webp_q`) keeps full colour, stores only what changes between frames and loops
+in browsers, chats and web pages; it is a third to a sixth of the GIF of the same clip. WebP is lossy (VP8, quality 85 for a picture, 75 for an animation).
 
 One Export picture window (the Export tab's "Export picture...", the command palette, the
 Render tab's and the top bar's Render image) sets how the PNG of the view is taken, and its

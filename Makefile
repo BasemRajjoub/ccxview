@@ -33,7 +33,7 @@ RELEASE ?= 0
 LTO      = $(if $(filter 1,$(RELEASE)),$(if $(filter Darwin,$(UNAME)),-flto,-flto=auto -Wno-maybe-uninitialized),)   # LTO sees across files and guesses wrong about init
 CFLAGS  ?= $(OPT) -g $(LTO)
 CFLAGS  += -std=c99 -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-format-truncation
-CPPFLAGS += -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE -DSOKOL_GLCORE -Ivendor
+CPPFLAGS += -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE -DSOKOL_GLCORE -Ivendor -Ivendor/libwebp/src
 
 UNAME := $(shell uname -s)
 ifeq ($(UNAME),Darwin)
@@ -48,8 +48,10 @@ else
   GUI_LIBS   := $(shell pkg-config --libs x11 xi xcursor gl 2>/dev/null || echo -lX11 -lXi -lXcursor -lGL) -ldl -lpthread -lm
 endif
 
-CORE = src/frd.c src/units.c src/look.c src/nrm.c src/failure.c src/quality.c src/report.c src/report_pdf.c src/integ.c src/shell.c src/rebar.c src/mesh.c src/field.c src/glyph.c src/traj.c src/calc.c src/calclib.c src/os.c src/prof.c src/filedlg.c src/dat.c src/datip.c src/nodalrec.c src/elemnodal.c src/ndof.c src/eclass.c src/gauss.c src/inp.c src/inp_localsys.c src/inp_loads.c src/inp_steps.c src/cap.c src/label.c src/fbd.c src/cgx.c src/sta.c src/log.c src/cfg.c src/idlist.c src/selset.c src/seltopo.c src/selfilter.c src/export.c src/export_vtu.c src/path.c src/stl.c src/cel.c src/contact.c src/clayer.c src/measure.c src/clipplane.c src/pickinfo.c src/selstats.c src/steppos.c src/interp.c src/tbtext.c src/gif.c src/video.c src/video_h264.c src/video_mp4.c src/fsearch.c src/cpal.c src/viewcube.c src/cli_help.c src/symnodes.c src/cambl.c src/sample.c src/sample_gears.c src/sample_turbine.c src/sample_flange.c src/sample_crush.c src/sample_debond.c src/sample_wing.c src/sample_bridge.c src/sample_plate.c src/sample_lattice.c
+CORE = src/webpenc.c src/frd.c src/units.c src/look.c src/nrm.c src/failure.c src/quality.c src/report.c src/report_pdf.c src/integ.c src/shell.c src/rebar.c src/mesh.c src/field.c src/glyph.c src/traj.c src/calc.c src/calclib.c src/os.c src/prof.c src/filedlg.c src/dat.c src/datip.c src/nodalrec.c src/elemnodal.c src/ndof.c src/eclass.c src/gauss.c src/inp.c src/inp_localsys.c src/inp_loads.c src/inp_steps.c src/cap.c src/label.c src/fbd.c src/cgx.c src/sta.c src/log.c src/cfg.c src/idlist.c src/selset.c src/seltopo.c src/selfilter.c src/export.c src/export_vtu.c src/path.c src/stl.c src/cel.c src/contact.c src/clayer.c src/measure.c src/clipplane.c src/pickinfo.c src/selstats.c src/steppos.c src/interp.c src/tbtext.c src/gif.c src/video.c src/video_h264.c src/video_mp4.c src/fsearch.c src/cpal.c src/viewcube.c src/cli_help.c src/symnodes.c src/cambl.c src/sample.c src/sample_gears.c src/sample_turbine.c src/sample_flange.c src/sample_crush.c src/sample_debond.c src/sample_wing.c src/sample_bridge.c src/sample_plate.c src/sample_lattice.c
 APP  = src/app.c src/app_field.c src/app_steppos.c src/app_interp.c src/app_overlay.c src/app_tensor.c src/app_traj.c src/app_path.c src/app_linearize.c src/app_cam.c src/app_load.c src/app_settings.c src/app_gauss.c src/app_nrec.c src/app_enodal.c src/app_deck.c src/app_fail.c src/app_mesh.c src/app_shell.c src/app_loads.c src/app_fbd.c src/app_select.c src/app_seltools.c src/app_selfe.c src/app_selfilter.c src/app_seluse.c src/app_label.c src/app_labelpos.c src/app_sidecar.c src/app_integ.c src/app_stl.c src/app_contact.c src/app_cdisp.c src/app_clayer.c src/app_see.c src/app_measure.c src/app_clip.c src/app_inspect.c src/app_title.c src/app_report.c src/app_picture.c src/app_pvd.c src/app_eclass.c src/render.c src/render_ao.c src/render_bg.c src/render_shadow.c src/app_look.c src/ui.c src/ui_probetag.c src/ui_style.c src/ui_panels.c src/ui_view.c src/ui_bars.c src/ui_viewcube.c src/ui_vcube_font.c src/ui_gizmo.c src/ui_gizmo_btn.c src/ui_gizmo_menu.c src/render_vcube.c src/ui_tbar.c src/ui_tbar_items.c src/ui_windows.c src/ui_fail.c src/ui_cpal.c src/ui_report.c src/ui_picture.c src/ui_pvd.c src/ui_mesh.c src/ui_info.c src/ui_deck.c src/ui_menu.c src/ui_label.c src/ui_stl.c src/ui_contact.c src/ui_fopts.c src/ui_measure.c src/ui_clip.c src/ui_look.c src/ui_kit.c src/ui_search.c src/ui_palette.c src/ui_tabs.c src/ui_rail.c src/ui_fpick.c src/ui_fpick_src.c src/ui_glass.c src/ui_modern.c src/ui_settings.c src/app_cmds.c src/app_cmds_lib.c src/ui_title.c src/ui_plots.c src/ui_integ.c src/ui_rebar.c src/ui_select.c src/ui_inspector.c src/ui_test.c src/font_data.c src/gpu.c src/app_idle.c src/app_render.c src/app_sample.c src/app_describe.c src/ui_sample.c
+# libwebp (vendor/libwebp, unmodified): the WebP writer. One object per file, no warnings of ours.
+WEBP_SRC = $(wildcard vendor/libwebp/src/*/*.c vendor/libwebp/sharpyuv/*.c)
 CCX_EXAMPLES ?= $(HOME)/CalculiX-Examples
 
 # the release version (VERSION; bumping it on master makes a release, see .github/workflows),
@@ -71,7 +73,7 @@ endif
 
 # one object directory per set of flags, so switching RELEASE never mixes them
 OBJ = build/obj/$(if $(filter 1,$(RELEASE)),release,dev)
-NATIVE_OBJ = $(patsubst %.c,$(OBJ)/%.o,$(CORE) $(CORE_EXTRA) $(APP))
+NATIVE_OBJ = $(patsubst %.c,$(OBJ)/%.o,$(CORE) $(CORE_EXTRA) $(WEBP_SRC) $(APP))
 DEPS = -MMD -MP -MF $(@:.o=.d) -MT $@
 
 $(OBJ)/src/sokol_impl.o: src/sokol_impl.c
@@ -80,6 +82,10 @@ $(OBJ)/src/sokol_impl.o: src/sokol_impl.c
 $(OBJ)/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(VERSION_DEF) $(GUI_CFLAGS) $(CFLAGS) $(DEPS) -c $< -o $@
+
+$(OBJ)/vendor/libwebp/%.o: vendor/libwebp/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) -Ivendor/libwebp $(CFLAGS) -w $(DEPS) -c $< -o $@
 
 build/ccxview build/bin/ccxview: $(NATIVE_OBJ) $(OBJ)/src/sokol_impl.o
 	@mkdir -p $(dir $@)
@@ -100,7 +106,11 @@ ifneq (,$(findstring MINGW,$(UNAME)))   # no libdl; the system libraries, and so
 else
   TEST_DL = -ldl
 endif
-TEST_OBJ = $(patsubst %.c,build/obj/test/%.o,tests/test_main.c $(filter-out src/video_mp4.c,$(CORE)) $(CORE_EXTRA) $(TEST_EXTRA) src/gpu.c)
+TEST_OBJ = $(patsubst %.c,build/obj/test/%.o,tests/test_main.c $(filter-out src/video_mp4.c,$(CORE)) $(CORE_EXTRA) $(TEST_EXTRA) $(WEBP_SRC) src/gpu.c)
+# libwebp is fuzzed upstream: only the address check here, its intended shifts and the like are not ours
+build/obj/test/vendor/libwebp/%.o: vendor/libwebp/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) -Ivendor/libwebp $(CFLAGS) -w -DCV_DEBUG -fsanitize=address $(DEPS) -c $< -o $@
 build/obj/test/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -DCV_DEBUG $(SAN) $(DEPS) -c $< -o $@
@@ -133,7 +143,7 @@ test: build/test_main test-ndof-camera
 uitest: all
 	scripts/ui-test.sh
 
-build/bench: $(patsubst %.c,$(OBJ)/%.o,tests/bench.c $(CORE))
+build/bench: $(patsubst %.c,$(OBJ)/%.o,tests/bench.c $(CORE) $(WEBP_SRC))
 	$(CC) $(CFLAGS) $^ -o $@ -lm -lpthread
 
 build/gen_frd: tests/gen_frd.c tests/frd_write.h
@@ -182,7 +192,7 @@ ifeq ($(origin WIN_G),undefined)
 endif
 # GUI subsystem: no cmd window behind the viewer. WIN_CONSOLE=1 keeps one (debugging).
 WIN_SUBSYS = $(if $(filter 1,$(WIN_CONSOLE)),-mconsole,-mwindows)
-WIN_SRC = $(CORE) $(APP) vendor/tinyfiledialogs.c
+WIN_SRC = $(CORE) $(APP) vendor/tinyfiledialogs.c $(WEBP_SRC)
 ifneq ($(ZIG),)
 WIN_CC = $(ZIG) cc --target=x86_64-windows-gnu
 WIN_LTO =                                   # zig's lld cannot LTO against the mingw C runtime
@@ -200,13 +210,16 @@ endif
 # zig cc caches every compile by content (ZIG_GLOBAL_CACHE_DIR), but not when asked for
 # dependency files: so with zig each object depends on every header and zig skips what
 # did not change; mingw writes .d files like the native build
-WIN_CFLAGS = $(OPT) $(WIN_G) $(WIN_LTO) -std=c99 $(WIN_DEFS) -DSOKOL_GLCORE -Ivendor $(if $(ZIG),,$(DEPS))
-WIN_HDRS = $(if $(ZIG),$(wildcard src/*.h vendor/*.h) vendor/miniz.c,)
+WIN_CFLAGS = $(OPT) $(WIN_G) $(WIN_LTO) -std=c99 $(WIN_DEFS) -DSOKOL_GLCORE -Ivendor -Ivendor/libwebp/src $(if $(ZIG),,$(DEPS))
+WIN_HDRS = $(if $(ZIG),$(wildcard src/*.h vendor/*.h) vendor/miniz.c $(WEBP_SRC) $(wildcard vendor/libwebp/src/*/*.h vendor/libwebp/sharpyuv/*.h),)
 WIN_OBJ = $(patsubst %.c,build/win/obj/%.o,$(WIN_SRC))
 win: build/win/ccxview.exe
 build/win/obj/src/sokol_impl.o: src/sokol_impl.c $(WIN_HDRS)
 	@mkdir -p $(dir $@)
 	$(WIN_CC) $(WIN_CFLAGS) -w -c $< -o $@
+build/win/obj/vendor/libwebp/%.o: vendor/libwebp/%.c $(WIN_HDRS)
+	@mkdir -p $(dir $@)
+	$(WIN_CC) $(WIN_CFLAGS) -Ivendor/libwebp -w -c $< -o $@
 build/win/obj/%.o: %.c $(WIN_HDRS)
 	@mkdir -p $(dir $@)
 	$(WIN_CC) $(WIN_CFLAGS) -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers \
@@ -231,13 +244,16 @@ clean:
 # on the empty view with the samples (generated in the code) and Open. CI publishes it as
 # the GitHub Pages site. No threads (plain hosting has no SharedArrayBuffer).
 EMCC ?= emcc
-WASM_SRC = $(CORE) $(APP) src/web.c src/sokol_impl.c
+WASM_SRC = $(CORE) $(APP) $(WEBP_SRC) src/web.c src/sokol_impl.c
 WASM_OBJ = $(patsubst %.c,build/web/obj/%.o,$(WASM_SRC))
 wasm: build/web/ccxview.html
+build/web/obj/vendor/libwebp/%.o: vendor/libwebp/%.c
+	@mkdir -p $(dir $@)
+	$(EMCC) -O3 -flto -std=gnu99 -w -Ivendor/libwebp -Ivendor/libwebp/src $(DEPS) -c $< -o $@
 build/web/obj/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(EMCC) -O3 -flto -std=gnu99 -Wall -Wno-unused-parameter -Wno-missing-field-initializers -Wno-macro-redefined \
-	    -Wno-typedef-redefinition -DSOKOL_GLES3 -Ivendor $(VERSION_DEF) $(DEPS) -c $< -o $@
+	    -Wno-typedef-redefinition -DSOKOL_GLES3 -Ivendor -Ivendor/libwebp/src $(VERSION_DEF) $(DEPS) -c $< -o $@
 build/web/ccxview.html: $(WASM_OBJ) web/shell.html
 	$(EMCC) -O3 -flto $(WASM_OBJ) -o $@ --shell-file web/shell.html \
 	    -sSINGLE_FILE=1 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFORCE_FILESYSTEM=1 \

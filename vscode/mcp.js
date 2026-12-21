@@ -412,7 +412,7 @@ const image = data => ({ type: 'image', data, mimeType: 'image/png' });
 const file = { type: 'string', description: 'absolute path of the model (.frd, .inp, .stl)' };
 const obj = (properties, required = ['file']) => ({ type: 'object', properties, required });
 
-const KINDS = ['mp4', 'gif', 'mp4steps', 'gifsteps', 'png', 'csv', 'vtk', 'pvd', 'seq', 'seqsteps'];
+const KINDS = ['mp4', 'gif', 'webp', 'mp4steps', 'gifsteps', 'webpsteps', 'png', 'csv', 'vtk', 'pvd', 'seq', 'seqsteps'];
 
 const tools = {
   ccxview_info: {
@@ -522,10 +522,10 @@ const tools = {
   },
 
   ccxview_export: {
-    description: 'Write a file from a model, hidden in the background. mp4/gif: animation of the deformation at one increment; mp4steps/gifsteps: animation through all increments; png; csv (nodal values); vtk; pvd (ParaView, all increments); seq/seqsteps (PNG frames). Takes the same view options as ccxview_image. Returns the paths.',
+    description: 'Write a file from a model, hidden in the background. mp4/gif/webp: animation of the deformation at one increment (webp: full colour, small); mp4steps/gifsteps/webpsteps: animation through all increments; png; csv (nodal values); vtk; pvd (ParaView, all increments); seq/seqsteps (PNG frames). Takes the same view options as ccxview_image. Returns the paths.',
     inputSchema: obj({
       file, kind: { type: 'string', enum: KINDS }, ...view,
-      size: { type: 'string', description: 'WIDTHxHEIGHT, default 1280x720 (gif 640x480)' },
+      size: { type: 'string', description: 'WIDTHxHEIGHT, default 1280x720 (gif, webp 640x480)' },
       out: { type: 'string', description: 'absolute folder or file path; default: beside the model' },
       overwrite: { type: 'boolean', description: 'replace files that already exist (default: refuse)' },
     }, ['file', 'kind']),
@@ -533,7 +533,7 @@ const tools = {
       if (!KINDS.includes(a.kind)) throw new Error('kind must be one of ' + KINDS.join(', '));
       const f = model(a.file);
       checkArgs(a, f);
-      const { size, note } = sizeFor(a.size || (a.kind.startsWith('gif') ? '640x480' : '1280x720'));
+      const { size, note } = sizeFor(a.size || (/^(gif|webp)/.test(a.kind) ? '640x480' : '1280x720'));
       return staged(f, async (copy, dir, made) => {
         const args = [copy, '--no-sidecar', '--no-panels', '--size', size, ...viewArgs(a)];
         if (a.kind === 'png') args.push('--shot', path.join(dir, path.basename(f, path.extname(f)) + '.png'));

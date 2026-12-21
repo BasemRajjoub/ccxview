@@ -478,6 +478,7 @@ static const struct { const char *name, *by, *licence, *url; } credits[] = {
     { "tinyfiledialogs",  "Guillaume Vareille",              "zlib",        "https://sourceforge.net/projects/tinyfiledialogs/" },
     { "minih264, minimp4", "Lieff",                          "CC0",         "https://github.com/lieff/minih264" },
     { "TinyExpr",         "Lewis Van Winkle",                "zlib",        "https://github.com/codeplea/tinyexpr" },
+    { "libwebp",          "Google",                          "BSD-3-Clause", "https://chromium.googlesource.com/webm/libwebp" },
     { "miniz",            "Rich Geldreich and contributors", "MIT",         "https://github.com/richgel999/miniz" },
     { "Inter (font)",     "Rasmus Andersson",                "OFL 1.1",     "https://github.com/rsms/inter" },
     { "Noto Sans Math (font)", "Google, Noto project",       "OFL 1.1",     "https://github.com/notofonts/math" },

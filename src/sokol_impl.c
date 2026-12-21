@@ -7,6 +7,7 @@
 #include "sokol_glue.h"
 #define NK_IMPLEMENTATION
 #include "nk.h"
+#include "webpenc.h"
 #include "sokol_nuklear.h"
 
 /* Nuklear's overlay command buffer: what is drawn into it lies over every window
@@ -57,16 +58,23 @@ static unsigned char* cv_png_deflate(unsigned char* data, int len, int* out_len,
 __declspec(dllimport) void __stdcall glReadPixels(int, int, int, int, unsigned, unsigned, void*);
 #endif
 
-/* Save the default framebuffer as PNG (--shot). Returns false on failure. */
+static bool is_webp_path(const char* path) {
+    size_t n = strlen(path);
+    return n > 5 && (path[n - 5] == '.') && (path[n - 4] | 32) == 'w' && (path[n - 3] | 32) == 'e'
+        && (path[n - 2] | 32) == 'b' && (path[n - 1] | 32) == 'p';
+}
+
+/* Save the default framebuffer as PNG, or WebP when the name ends in .webp (--shot). Returns false on failure. */
 bool cv_save_png(const char* path, int w, int h) {
     unsigned char* px = malloc((size_t)w * h * 4);
     if (!px) return false;
     glPixelStorei(0x0D05 /* GL_PACK_ALIGNMENT */, 1);
     glReadPixels(0, 0, w, h, 0x1908 /* GL_RGBA */, 0x1401 /* GL_UNSIGNED_BYTE */, px);
-    stbi_flip_vertically_on_write(1);
-    int ok = stbi_write_png(path, w, h, 4, px, w * 4);
+    bool ok;
+    if (is_webp_path(path)) ok = cv_webp_write(path, px, w, h, true, CV_WEBP_Q_STILL);
+    else { stbi_flip_vertically_on_write(1); ok = stbi_write_png(path, w, h, 4, px, w * 4) != 0; }
     free(px);
-    return ok != 0;
+    return ok;
 }
 
 /* A window-space rectangle (top-left origin) as RGBA rows, bottom row first
@@ -114,8 +122,9 @@ unsigned char* cv_read_png_region(int x, int y, int w, int h, int fb_h, const fl
     return px;
 }
 
-/* what cv_read_png_region read, written as a PNG (rows bottom first) */
+/* what cv_read_png_region read, written as a PNG, or as a WebP for a .webp name (rows bottom first) */
 bool cv_write_png_rgba(const char* path, const unsigned char* px, int w, int h) {
+    if (is_webp_path(path)) return cv_webp_write(path, px, w, h, true, CV_WEBP_Q_STILL);
     stbi_flip_vertically_on_write(1);
     return stbi_write_png(path, w, h, 4, px, w * 4) != 0;
 }
