@@ -1,0 +1,72 @@
+# The web page on its own: builds the browser build from the branch and publishes it to
+# GitHub Pages. By hand only (Actions tab -> pages -> Run workflow). No version bump, no
+# new release, no other binary is touched.
+#
+# replace_asset: also replace ccxview-web.zip on the release of the current VERSION with
+# this build (the release must exist; its other files stay as they are).
+name: pages
+
+on:
+  workflow_dispatch:
+    inputs:
+      replace_asset:
+        description: "also replace ccxview-web.zip on the release of the current VERSION"
+        type: boolean
+        default: false
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  EMSDK_VERSION: 6.0.10              # as release.yml
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write                 # for replacing the release's web archive
+    steps:
+      - uses: actions/checkout@v7
+      - id: emsdk
+        uses: actions/cache@v6
+        with:
+          path: emsdk
+          key: emsdk-${{ env.EMSDK_VERSION }}
+      - name: install emsdk
+        if: steps.emsdk.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git
+          emsdk/emsdk install "$EMSDK_VERSION"
+          emsdk/emsdk activate "$EMSDK_VERSION"
+          rm -rf emsdk/downloads emsdk/.git
+      - run: |
+          source emsdk/emsdk_env.sh
+          make -j"$(nproc)" wasm
+      - run: mkdir site && cp build/web/ccxview.html site/index.html
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: site }
+      - if: inputs.replace_asset
+        run: |
+          scripts/pack-binaries.sh
+          gh release upload "v$(tr -d ' \r\n' < VERSION)" dist/ccxview-web.zip --clobber
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+      actions: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
