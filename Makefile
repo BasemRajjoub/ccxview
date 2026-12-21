@@ -242,7 +242,7 @@ build/web/ccxview.html: $(WASM_OBJ) web/shell.html
 	$(EMCC) -O3 -flto $(WASM_OBJ) -o $@ --shell-file web/shell.html \
 	    -sSINGLE_FILE=1 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFORCE_FILESYSTEM=1 \
 	    -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=64MB -sMAXIMUM_MEMORY=4GB -sSTACK_SIZE=8MB \
-	    -sEXPORTED_FUNCTIONS=_main,_cv_web_unload -sEXPORTED_RUNTIME_METHODS=FS,UTF8ToString,stringToUTF8 \
+	    -sEXPORTED_FUNCTIONS=_main -sEXPORTED_RUNTIME_METHODS=FS,UTF8ToString,stringToUTF8 \
 	    -lGL
 
 # the headers each object was built from (written by -MMD)

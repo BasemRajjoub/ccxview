@@ -8,20 +8,11 @@
 #include <sys/stat.h>
 #include "sokol_app.h"
 
-EM_JS(void, web_settings_load, (const char* path), {
-    try {
-        var s = localStorage.getItem('ccxview.ini');
-        if (!s) return;
-        var p = UTF8ToString(path);
-        FS.mkdirTree(p.substring(0, p.lastIndexOf('/')));
-        FS.writeFile(p, s);
-    } catch (e) {}
-});
-EM_JS(void, web_settings_store, (const char* path), {
-    try { localStorage.setItem('ccxview.ini', FS.readFile(UTF8ToString(path), { encoding: 'utf8' })); } catch (e) {}
-});
-EM_JS(void, web_hook_unload, (void), {
-    window.addEventListener('pagehide', function() { Module._cv_web_unload(); });
+/* Settings are not kept in the browser: a stale file from an older build (or another
+   browser profile) once hid the floor and shadows, so every page load starts from the
+   defaults. What an earlier build stored in localStorage is removed. */
+EM_JS(void, web_settings_forget, (void), {
+    try { localStorage.removeItem('ccxview.ini'); } catch (e) {}
 });
 EM_JS(void, web_set_title, (const char* title), {
     try { document.title = UTF8ToString(title); } catch (e) {}
@@ -76,17 +67,10 @@ EM_JS(int, web_pick_path, (char* out, int n), {
     return 1;
 });
 
-void cv_web_init(void) {
-    char path[1024];
-    if (cv_cfg_default_path(path, sizeof path)) web_settings_load(path);
-    web_hook_unload();
-}
-
-EMSCRIPTEN_KEEPALIVE void cv_web_unload(void) { settings_save(0, 0); }
+void cv_web_init(void) { web_settings_forget(); }
 
 void cv_web_set_title(const char* title) { web_set_title(title); }
 void cv_web_exported(const char* path) { web_download(path); }
-void cv_web_settings_saved(const char* path) { web_settings_store(path); }
 
 void cv_web_pick_start(int kind) { web_pick_start(kind); }
 
