@@ -10,7 +10,8 @@ Fast, portable viewer for CalculiX results and models. One small executable writ
 [Linux](https://github.com/BasemRajjoub/ccxview/releases/latest/download/ccxview-linux-x86_64.tar.gz) ·
 [Windows](https://github.com/BasemRajjoub/ccxview/releases/latest/download/ccxview-windows-x86_64.zip) ·
 [macOS](https://github.com/BasemRajjoub/ccxview/releases/latest/download/ccxview-macos-arm64.tar.gz) ·
-[Web, one HTML file](https://github.com/BasemRajjoub/ccxview/releases/latest/download/ccxview-web.zip)
+[Web, one HTML file](https://github.com/BasemRajjoub/ccxview/releases/latest/download/ccxview-web.zip) ·
+[VS Code extension](https://github.com/BasemRajjoub/ccxview/releases/latest/download/ccxview.vsix)
 
 **Website, pricing and support:** https://ccxview.com
 
@@ -27,6 +28,7 @@ Fast, portable viewer for CalculiX results and models. One small executable writ
 - **Plots and selection:** history and path plots, box selection, measurements, labels, named sets.
 - **Samples built in:** gears, turbine, flange, crash tube, bridge and more, generated with your parameters.
 - **Export:** PNG, MP4, GIF, CSV, VTK, model report (Markdown or PDF); everything scriptable from the command line.
+- **VS Code and AI agents:** results open in a VS Code tab, and an MCP server lets AI agents read values, make pictures and export.
 
 ```sh
 ccxview model.frd
@@ -34,12 +36,25 @@ ccxview model.frd --render 64 out.png
 ccxview model.frd --calc "S1 - S3" --export mp4
 ```
 
+## VS Code and AI agents
+
+The VS Code extension opens `.frd` files in a tab (`.inp`, `.dat`, `.fbd` and `.stl` on request) and lists the models of your workspace in a CCX panel. It carries ccxview for Windows, Linux (x64) and macOS (Apple Silicon).
+
+It also includes an MCP server, so an AI agent can look at your results: max and min values with node and position, values per set, pictures from any angle or section, mp4 / gif / csv / vtk exports, reports, and the open tab. Claude Code, Claude Desktop, Cursor, Windsurf, Gemini CLI and Codex are set up with the plug button in the CCX panel; GitHub Copilot in VS Code needs no setup.
+
+```sh
+code --install-extension ccxview.vsix
+```
+
+Details and the tool list: [vscode/README.md](vscode/README.md).
+
 ## More
 
 - [Features in full](docs/features.md)
 - [Command line, mouse and keys](docs/usage.md)
 - [Deck keywords and symbols](docs/keywords.md)
 - [Result fields](docs/results.md)
+- [VS Code extension and MCP server](vscode/README.md)
 - [Building and testing](docs/build.md)
 - [Design notes](docs/spec.md)
 
