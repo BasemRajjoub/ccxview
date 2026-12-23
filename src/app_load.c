@@ -935,6 +935,12 @@ void app_start_dir(char* out, size_t n) {
         if (s) { *s = 0; if (cv_is_dir(out)) return; }
     }
     if (settings_last_dir()[0] && cv_is_dir(settings_last_dir())) { snprintf(out, n, "%s", settings_last_dir()); return; }
+    if (cv_is_store()) {                    /* nothing to see beside a Store install */
+        char h[1024];
+        const char* home = cv_getenv("USERPROFILE", h, sizeof h);
+        snprintf(out, n, "%s", home && *home ? home : ".");
+        return;
+    }
     char sp[1100];                          /* samples/ beside the binary, or beside its bin/ folder */
     snprintf(sp, sizeof sp, "%s%csamples", G.exe_dir, cv_path_sep());
     if (G.exe_dir[0] && cv_is_dir(sp)) { snprintf(out, n, "%s", sp); return; }

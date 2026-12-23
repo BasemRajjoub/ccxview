@@ -1,7 +1,7 @@
 /* cfg.h -- the settings file: a flat "key = value" INI kept beside the
-   executable (ccxview.ini), so a copied folder takes its settings along; the
-   web build keeps it in localStorage. Comments (#, ;)
-   and unknown keys survive a save. Values are strings; typed getters parse
+   executable (ccxview.ini), so a copied folder takes its settings along (the Store
+   install: in %LOCALAPPDATA%\ccxview); the web build keeps it in localStorage.
+   Comments (#, ;) and unknown keys survive a save. Values are strings; typed getters parse
    them. Headless, never fails on bad input. */
 #ifndef CV_CFG_H
 #define CV_CFG_H

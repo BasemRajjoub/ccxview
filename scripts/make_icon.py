@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw, ImageFont
 S = 1024                                   # drawn big, scaled down per size
 YELLOW, BLACK = (255, 214, 0), (0, 0, 0)
 BANDS = [(40, 60, 230), (0, 200, 240), (40, 210, 70), (250, 220, 30), (235, 40, 30)]  # the viewer's default map
-FONTS = ["C:/Windows/Fonts/arialbd.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf",
+FONTS = ["C:/Windows/Fonts/arialbd.ttf", "arialbd.ttf", "Arial_Bold.ttf", "DejaVuSans-Bold.ttf",
          "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"]
 
 

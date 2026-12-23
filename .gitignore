@@ -1,6 +1,7 @@
 build/
 *.png
 !docs/img/*.png
+!packaging/msix/Assets/*.png
 *.frd
 !samples/showcase/showcase.frd
 samples/showcase/showcase.12d

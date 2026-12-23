@@ -1488,6 +1488,7 @@ sapp_desc sokol_main(int argc, char* argv[]) {
     cv_web_set_title("ccxview " CV_VERSION);   /* the tab shows the version before the first frame's title */
 #endif
     cv_attach_console();                      /* --check, --help etc. from a terminal (Windows; nothing elsewhere) */
+    cv_store_leave_system_dir(argc, argv);
     cv_gpu_remember_args(argc, argv);
     bool software = cv_gpu_is_software_run();
     const char* check = NULL;

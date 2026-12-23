@@ -34,6 +34,12 @@ double cv_now(void);   /* seconds, monotonic */
 typedef struct { char name[256]; bool dir; uint64_t size; } cv_dirent;
 int  cv_list_dir(const char* dir, cv_dirent** out);
 bool cv_exe_dir(char* out, size_t n);        /* folder holding the executable */
+/* The Microsoft Store (MSIX) install of ccxview, packaging/msix/: the same exe, told
+   apart at run time. Its folder is read-only. Always false elsewhere. */
+bool cv_is_store(void);
+/* The Store app started from the Start menu or by a double-click stands in System32,
+   where nothing can be written: move to the user's folder. No-op otherwise. */
+void cv_store_leave_system_dir(int argc, char** argv);
 bool cv_open_url(const char* url);            /* in the default browser; http(s) only; false: could not start it */
 bool cv_open_file(const char* path);          /* with the system's app for it (a picture viewer ...); false: none here (the web) or could not start it */
 bool cv_is_dir(const char* path);

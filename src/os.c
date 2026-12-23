@@ -163,6 +163,27 @@ bool cv_exe_dir(char* out, size_t n) {
     return true;
 }
 
+/* Looked up by name: Windows 7 has no such export. The package's name is checked, as
+   a child of another packaged program may carry that one's identity. */
+bool cv_is_store(void) {
+    typedef LONG (WINAPI *fn_t)(UINT32*, PWSTR);
+    fn_t fn = (fn_t)(void*)GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "GetCurrentPackageFullName");
+    wchar_t name[256];
+    UINT32 n = 256;
+    return fn && fn(&n, name) == ERROR_SUCCESS && !wcsncmp(name, L"BasemRajjoub.ccxview_", 21);
+}
+
+void cv_store_leave_system_dir(int argc, char** argv) {
+    if (!cv_is_store()) return;
+    for (int i = 1; i < argc; i++)                     /* a relative path given here must still be found */
+        if (argv[i][0] != '-' && !(argv[i][0] && argv[i][1] == ':') && argv[i][0] != '\\') return;
+    wchar_t cwd[1024], sys[MAX_PATH], home[1024];
+    DWORD a = GetCurrentDirectoryW(1024, cwd), b = GetSystemDirectoryW(sys, MAX_PATH);
+    if (!a || a >= 1024 || !b || b >= MAX_PATH || _wcsicmp(cwd, sys)) return;
+    DWORD c = GetEnvironmentVariableW(L"USERPROFILE", home, 1024);
+    if (c && c < 1024) SetCurrentDirectoryW(home);
+}
+
 float cv_cpu_percent(void) {
     static ULONGLONG prev_cpu, prev_wall;
     FILETIME c, e, k, u, now;
@@ -570,6 +591,9 @@ int cv_list_dir(const char* dir, cv_dirent** out) {
     *out = v.a;
     return (int)v.n;
 }
+
+bool cv_is_store(void) { return false; }
+void cv_store_leave_system_dir(int argc, char** argv) { (void)argc; (void)argv; }
 
 bool cv_exe_dir(char* out, size_t n) {
 #if defined(__APPLE__)

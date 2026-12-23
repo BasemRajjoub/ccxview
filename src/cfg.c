@@ -40,6 +40,11 @@ bool cv_cfg_default_path(char* out, size_t n) {
         const char* home = cv_getenv("HOME", dir, sizeof dir);
         if (!home || !*home) return false;
         k = snprintf(out, n, "%s/.config/ccxview/ccxview.ini", home);
+    } else if (cv_is_store()) {
+        /* the Store's install folder is read-only; uninstalling removes these */
+        const char* local = cv_getenv("LOCALAPPDATA", dir, sizeof dir);
+        if (!local || !*local) return false;
+        k = snprintf(out, n, "%s\\ccxview\\ccxview.ini", local);
     } else {
         /* portable: the settings travel with the executable */
         if (!cv_exe_dir(dir, sizeof dir) || !dir[0]) return false;

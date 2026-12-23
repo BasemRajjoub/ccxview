@@ -160,7 +160,11 @@ void cv_gpu_fallback(void) {
     if (!cv_exe_dir(exe, sizeof exe)) return;
     snprintf(dll, sizeof dll, "%s\\mesa\\opengl32.dll", exe);
     if (cv_file_size(dll) == 0) {
-        MessageBoxA(NULL, "No OpenGL 4.1 capable graphics driver was found.\n\n"
+        MessageBoxA(NULL, cv_is_store() ?                  /* its folder takes no mesa\\ */
+                    "No OpenGL 4.1 capable graphics driver was found.\n\n"
+                    "Install the graphics driver of your PC or card maker. Without a GPU, use the\n"
+                    "download version of ccxview with Mesa's software renderer." :
+                    "No OpenGL 4.1 capable graphics driver was found.\n\n"
                     "For software rendering put Mesa's opengl32.dll (llvmpipe) into a folder\n"
                     "named 'mesa' beside ccxview.exe and start it again.",
                     "ccxview: no GPU", MB_OK | MB_ICONERROR);
