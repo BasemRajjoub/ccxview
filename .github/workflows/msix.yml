@@ -1,0 +1,52 @@
+# The Microsoft Store package (packaging/msix/), on the msstore branch. The exe is built
+# as release.yml builds it (mingw-w64 on Linux), then packed on Windows. The .msix is a
+# run artifact only: it is uploaded to Partner Center by hand, never to a GitHub release.
+name: msix
+
+on:
+  push:
+    branches: [msstore]
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: msix-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  exe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: a tag must name VERSION
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(tr -d ' \r\n' < VERSION)"
+      - name: mingw-w64
+        run: |
+          get() { sudo apt-get install -y -qq --no-install-recommends gcc-mingw-w64-x86-64-win32; }
+          get || { sudo apt-get update -qq && get; }
+      - run: make -j"$(nproc)" ZIG= MINGW=x86_64-w64-mingw32-gcc win
+      - name: only Windows' own DLLs
+        run: |
+          ! x86_64-w64-mingw32-objdump -p build/win/ccxview.exe | grep -iE 'DLL Name: (lib|mcf)'
+      - run: x86_64-w64-mingw32-strip --strip-debug build/win/ccxview.exe
+      - uses: actions/upload-artifact@v7
+        with: { name: msix-exe, path: build/win/ccxview.exe, retention-days: 1 }
+
+  pack:
+    needs: exe
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: msix-exe, path: build/win }
+      - run: packaging/msix/pack.sh build/win/ccxview.exe
+        shell: bash
+      - uses: actions/upload-artifact@v7
+        with: { name: msix, path: dist/*.msix, if-no-files-found: error, retention-days: 30 }
