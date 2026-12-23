@@ -1,6 +1,18 @@
 /* sokol_impl.c -- the single translation unit holding the sokol + Nuklear
    implementations (compiled as Objective-C on macOS). */
 #define SOKOL_IMPL
+#if defined(_WIN32)
+/* Windows without a GPU driver offers OpenGL 1.1: sokol_app then stops on an assert
+   (no WGL_ARB_pixel_format), not on a log item app.c could see. That one goes to the
+   software fallback; every other assert stays an assert. */
+#include <assert.h>
+#include <string.h>
+#include "gpu.h"
+static void cv_sokol_assert(const char* what) {
+    if (strstr(what, "wgl.arb_pixel_format")) cv_gpu_fallback();   /* returns only when there is none */
+}
+#define SOKOL_ASSERT(c) do { if (!(c)) { cv_sokol_assert(#c); assert(!#c); } } while (0)
+#endif
 #include "sokol_app.h"
 #include "sokol_gfx.h"
 #include "sokol_log.h"
