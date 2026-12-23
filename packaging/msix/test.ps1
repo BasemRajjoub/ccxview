@@ -80,12 +80,6 @@ try {
         if ($code -ne 0) { throw "exit $code" }
         if ((Get-Item "$Out\shot.png").Length -lt 5000) { throw 'picture too small' }
     }
-    Check 'settings saved outside the install folder' {
-        $ini = @("$env:LOCALAPPDATA\Packages\$($pkg.PackageFamilyName)\LocalCache\Local\ccxview\ccxview.ini",
-                 "$env:LOCALAPPDATA\ccxview\ccxview.ini") | Where-Object { Test-Path $_ }
-        if (-not $ini) { throw 'no ccxview.ini' }
-        Write-Host $ini
-    }
     Check '.frd offered to ccxview' {
         $ids = (Get-Item 'Registry::HKEY_CURRENT_USER\Software\Classes\.frd\OpenWithProgids').Property
         if (-not ($ids -like 'AppX*')) { throw 'no AppX entry for .frd' }
@@ -103,6 +97,17 @@ try {
         if (-not $p) { throw 'not running' }
         Write-Host "software renderer loaded: $([bool]($p.Modules.ModuleName -eq 'libgallium_wgl.dll'))"
         Screenshot "$Out\screen.png"
+    }
+    # scripted runs write no settings: close the window above as a user does
+    Check 'settings saved outside the install folder' {
+        $p = @(Get-Process ccxview -ErrorAction Ignore | Where-Object MainWindowHandle -ne 0)
+        if (-not $p) { throw 'no window to close' }
+        $null = $p[0].CloseMainWindow()
+        if (-not $p[0].WaitForExit(30000)) { Report; throw 'the window did not close' }
+        $ini = @("$env:LOCALAPPDATA\Packages\$($pkg.PackageFamilyName)\LocalCache\Local\ccxview\ccxview.ini",
+                 "$env:LOCALAPPDATA\ccxview\ccxview.ini") | Where-Object { Test-Path $_ }
+        if (-not $ini) { throw 'no ccxview.ini' }
+        Write-Host $ini
     }
 }
 finally {
