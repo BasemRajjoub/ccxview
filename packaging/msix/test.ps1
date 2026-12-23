@@ -13,6 +13,27 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 Copy-Item "$root\samples\showcase\showcase.frd" $Out
 $script:failed = @()
 
+# what a hung run is waiting on: the processes, their windows and loaded GL
+function Report {
+    Get-CimInstance Win32_Process -Filter "Name='ccxview.exe'" | ForEach-Object {
+        $p = Get-Process -Id $_.ProcessId -ErrorAction Ignore
+        Write-Host "pid $($_.ProcessId) parent $($_.ParentProcessId) window '$($p.MainWindowTitle)'"
+        Write-Host "  $($_.CommandLine)"
+        $p.Modules | Where-Object ModuleName -match 'opengl32|gallium' | ForEach-Object { Write-Host "  $($_.FileName)" }
+    }
+    Screenshot "$Out\hang-$((Get-Date).Ticks).png"
+}
+
+function Screenshot($to) {                                 # not every machine has a screen
+    try {
+        Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+        $r = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+        $bmp = New-Object System.Drawing.Bitmap $r.Width, $r.Height
+        [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($r.Location, [System.Drawing.Point]::Empty, $r.Size)
+        $bmp.Save($to)
+    } catch { Write-Host "no screen capture: $_" }
+}
+
 function Check($name, [scriptblock]$body) {
     Write-Host "=== $name"
     try { & $body; Write-Host "PASS $name" }
@@ -24,8 +45,10 @@ function Ccxview([string[]]$argv) {
     $p = Start-Process "$env:LOCALAPPDATA\Microsoft\WindowsApps\ccxview.exe" -ArgumentList $argv -PassThru -NoNewWindow `
         -WorkingDirectory $Out -RedirectStandardOutput "$Out\stdout.txt" -RedirectStandardError "$Out\stderr.txt"
     $null = $p.Handle                                      # or ExitCode stays empty
-    if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "no exit within 180 s (a message box?)" }
+    $done = $p.WaitForExit(90000)
+    if (-not $done) { Report; Get-Process ccxview -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 2 }
     Get-Content "$Out\stdout.txt", "$Out\stderr.txt" | Write-Host
+    if (-not $done) { throw 'no exit within 90 s' }
     return $p.ExitCode
 }
 
@@ -71,7 +94,7 @@ try {
         $env:CCXVIEW_EXE = 'ccxview'
         Remove-Item "$Out\mcp.png" -ErrorAction Ignore
         node "$PSScriptRoot\mcp-test.js" "$Out\showcase.frd" "$Out\mcp.png"
-        if ($LASTEXITCODE) { throw 'mcp-test.js failed' }
+        if ($LASTEXITCODE) { Report; Get-Process ccxview -ErrorAction Ignore | Stop-Process -Force; throw 'mcp-test.js failed' }
     }
     Check 'Start menu: a window that stays up' {
         Start-Process "shell:AppsFolder\$($pkg.PackageFamilyName)!ccxview"
@@ -79,13 +102,7 @@ try {
         $p = @(Get-Process ccxview -ErrorAction Ignore)
         if (-not $p) { throw 'not running' }
         Write-Host "software renderer loaded: $([bool]($p.Modules.ModuleName -eq 'libgallium_wgl.dll'))"
-        try {                                              # for a look at it; not every machine has a screen
-            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-            $r = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-            $bmp = New-Object System.Drawing.Bitmap $r.Width, $r.Height
-            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($r.Location, [System.Drawing.Point]::Empty, $r.Size)
-            $bmp.Save("$Out\screen.png")
-        } catch { Write-Host "no screen capture: $_" }
+        Screenshot "$Out\screen.png"
     }
 }
 finally {

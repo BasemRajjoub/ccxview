@@ -185,7 +185,10 @@ void cv_gpu_fallback(void) {
         si.hStdOutput = out;
         si.hStdError = GetStdHandle(STD_ERROR_HANDLE);
     }
-    if (CreateProcessW(NULL, GetCommandLineW(), NULL, NULL, piped, 0, NULL, NULL, &si, &pi)) {
+    /* this exe by its own path: the command line may name it by the Store's alias */
+    wchar_t self[1024];
+    DWORD k = GetModuleFileNameW(NULL, self, 1024);
+    if (k && k < 1024 && CreateProcessW(self, GetCommandLineW(), NULL, NULL, piped, 0, NULL, NULL, &si, &pi)) {
         DWORD code = 0;
         if (piped && WaitForSingleObject(pi.hProcess, INFINITE) == WAIT_OBJECT_0) GetExitCodeProcess(pi.hProcess, &code);
         CloseHandle(pi.hThread); CloseHandle(pi.hProcess);

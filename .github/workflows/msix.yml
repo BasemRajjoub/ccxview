@@ -52,6 +52,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: msix, path: dist/*.msix, if-no-files-found: error, retention-days: 30 }
       - name: install it and use it
+        timeout-minutes: 12
         shell: pwsh
         run: packaging/msix/test.ps1 -Msix (Get-Item dist/*.msix) -Out "$env:USERPROFILE\msix-test"
       - name: Windows App Certification Kit
