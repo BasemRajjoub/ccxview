@@ -79,8 +79,10 @@ static struct {
 static void* gl_proc(const char* name) {
 #ifdef _WIN32
     static HMODULE lib;
+    static PROC (WINAPI *wgl)(LPCSTR);
     if (!lib) lib = GetModuleHandleA("opengl32.dll");
-    void* p = (void*)wglGetProcAddress(name);
+    if (!wgl && lib) wgl = (PROC (WINAPI*)(LPCSTR))(void*)GetProcAddress(lib, "wglGetProcAddress");
+    void* p = wgl ? (void*)wgl(name) : NULL;
     if (!p && lib) p = (void*)GetProcAddress(lib, name);
     return p;
 #else
@@ -125,12 +127,15 @@ void cv_gpu_software_mode(void) {
     set_env("CCXVIEW_SOFTWARE", "1");
 #ifdef _WIN32
     /* A Mesa opengl32.dll beside us, in mesa/. Loaded by full path first, so
-       sokol's LoadLibrary("opengl32.dll") gets this module, not System32's. */
+       sokol's LoadLibrary("opengl32.dll") gets this module, not System32's: that
+       works only while the exe imports nothing from opengl32.dll itself. Its
+       own DLLs (libgallium_wgl.dll) are looked for beside it. */
+    set_env("GALLIUM_DRIVER", "llvmpipe");
     char exe[1024], dll[1100];
     if (cv_exe_dir(exe, sizeof exe)) {
         snprintf(dll, sizeof dll, "%s\\mesa\\opengl32.dll", exe);
         wchar_t w[1100];
-        if (MultiByteToWideChar(CP_UTF8, 0, dll, -1, w, 1100)) LoadLibraryW(w);
+        if (MultiByteToWideChar(CP_UTF8, 0, dll, -1, w, 1100)) LoadLibraryExW(w, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
     }
 #elif defined(__linux__)
     set_env("LIBGL_ALWAYS_SOFTWARE", "1");
@@ -160,13 +165,9 @@ void cv_gpu_fallback(void) {
     if (!cv_exe_dir(exe, sizeof exe)) return;
     snprintf(dll, sizeof dll, "%s\\mesa\\opengl32.dll", exe);
     if (cv_file_size(dll) == 0) {
-        MessageBoxA(NULL, cv_is_store() ?                  /* its folder takes no mesa\\ */
-                    "No OpenGL 4.1 capable graphics driver was found.\n\n"
-                    "Install the graphics driver of your PC or card maker. Without a GPU, use the\n"
-                    "download version of ccxview with Mesa's software renderer." :
-                    "No OpenGL 4.1 capable graphics driver was found.\n\n"
-                    "For software rendering put Mesa's opengl32.dll (llvmpipe) into a folder\n"
-                    "named 'mesa' beside ccxview.exe and start it again.",
+        MessageBoxA(NULL, "No OpenGL 4.1 capable graphics driver was found.\n\n"
+                    "For software rendering put Mesa's opengl32.dll and libgallium_wgl.dll\n"
+                    "(llvmpipe) into a folder named 'mesa' beside ccxview.exe and start it again.",
                     "ccxview: no GPU", MB_OK | MB_ICONERROR);
         return;
     }
@@ -174,9 +175,21 @@ void cv_gpu_fallback(void) {
     set_env("CCXVIEW_SOFTWARE", "1");
     STARTUPINFOW si; PROCESS_INFORMATION pi;
     memset(&si, 0, sizeof si); si.cb = sizeof si;
-    if (CreateProcessW(NULL, GetCommandLineW(), NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
+    /* Output into a pipe or file (a script, an agent): the new process writes
+       there too, and this one stays to give its exit code. */
+    HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+    bool piped = out && out != INVALID_HANDLE_VALUE && GetFileType(out) != FILE_TYPE_CHAR;
+    if (piped) {
+        si.dwFlags = STARTF_USESTDHANDLES;
+        si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+        si.hStdOutput = out;
+        si.hStdError = GetStdHandle(STD_ERROR_HANDLE);
+    }
+    if (CreateProcessW(NULL, GetCommandLineW(), NULL, NULL, piped, 0, NULL, NULL, &si, &pi)) {
+        DWORD code = 0;
+        if (piped && WaitForSingleObject(pi.hProcess, INFINITE) == WAIT_OBJECT_0) GetExitCodeProcess(pi.hProcess, &code);
         CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
-        ExitProcess(0);
+        ExitProcess(code);
     }
 #elif defined(__linux__)
     fprintf(stderr, "ccxview: no GL 4.1 context, restarting with Mesa llvmpipe (software)\n");

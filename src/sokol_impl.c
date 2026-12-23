@@ -54,8 +54,16 @@ static unsigned char* cv_png_deflate(unsigned char* data, int len, int* out_len,
 #include "stb_image_write.h"
 
 #if defined(_WIN32)
-/* sokol's WGL loader does not fetch glReadPixels; GL 1.1 is exported by opengl32. */
-__declspec(dllimport) void __stdcall glReadPixels(int, int, int, int, unsigned, unsigned, void*);
+/* sokol's WGL loader does not fetch glReadPixels; GL 1.1 is exported by opengl32.
+   Looked up, not imported: an import would load System32's opengl32.dll before a
+   Mesa one could take its place (cv_gpu_software_mode). */
+static void cv_glReadPixels(int x, int y, int w, int h, unsigned format, unsigned type, void* px) {
+    static void (__stdcall *fn)(int, int, int, int, unsigned, unsigned, void*);
+    if (!fn) fn = (void (__stdcall*)(int, int, int, int, unsigned, unsigned, void*))(void*)
+                  GetProcAddress(GetModuleHandleA("opengl32.dll"), "glReadPixels");
+    if (fn) fn(x, y, w, h, format, type, px);
+}
+#define glReadPixels cv_glReadPixels
 #endif
 
 static bool is_webp_path(const char* path) {

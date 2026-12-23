@@ -10,8 +10,8 @@ Linux:   ccxview -- 64-bit, glibc 2.28 or newer (Ubuntu 20.04, Debian 10,
 macOS:   ccxview -- Apple Silicon, macOS 12 or newer. The binary is not signed:
          run "xattr -d com.apple.quarantine ccxview" once after unpacking.
 Windows: ccxview.exe -- 64-bit Windows 10/11, no installation, no DLLs.
-         Without a GPU driver, put Mesa's opengl32.dll in a "mesa" folder
-         beside it.
+         Without a GPU driver, put Mesa's opengl32.dll and libgallium_wgl.dll in
+         a "mesa" folder beside it.
 Browser: ccxview.html -- WebGL2, one file: open it from disk or put it on any
          web server. Open... and drag and drop take files from your machine;
          exports arrive as downloads. Live: https://basemrajjoub.github.io/ccxview/
