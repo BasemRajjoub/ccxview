@@ -1,6 +1,7 @@
 # The Microsoft Store package (packaging/msix/), on the msstore branch. The exe is built
 # as release.yml builds it (mingw-w64 on Linux), then packed on Windows. The .msix is a
 # run artifact only: it is uploaded to Partner Center by hand, never to a GitHub release.
+# Then it is installed and used (test.ps1); the runner has no GPU, so on Mesa.
 name: msix
 
 on:
@@ -40,7 +41,7 @@ jobs:
   pack:
     needs: exe
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v7
@@ -50,3 +51,23 @@ jobs:
         shell: bash
       - uses: actions/upload-artifact@v7
         with: { name: msix, path: dist/*.msix, if-no-files-found: error, retention-days: 30 }
+      - name: install it and use it
+        shell: pwsh
+        run: packaging/msix/test.ps1 -Msix (Get-Item dist/*.msix) -Out "$env:USERPROFILE\msix-test"
+      - name: Windows App Certification Kit
+        if: success() || failure()
+        continue-on-error: true           # it wants a desktop session, which a runner may not give it
+        shell: pwsh
+        run: |
+          $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
+          & $kit reset
+          & $kit test -appxpackagepath "$env:USERPROFILE\msix-test\signed.msix" -reportoutputpath "$env:USERPROFILE\msix-test\wack.xml"
+          Select-String -Path "$env:USERPROFILE\msix-test\wack.xml" -Pattern 'OVERALL_RESULT="\w+"' | ForEach-Object { $_.Matches.Value }
+      - uses: actions/upload-artifact@v7
+        if: success() || failure()
+        with:
+          name: msix-test
+          path: |
+            ~/msix-test/*.png
+            ~/msix-test/*.txt
+            ~/msix-test/wack.xml

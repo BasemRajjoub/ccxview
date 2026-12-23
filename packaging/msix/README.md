@@ -6,7 +6,9 @@ ccxview as an MSIX package, kept on the `msstore` branch. Store ID `9PD00XQ4K4R5
 |---|---|
 | `AppxManifest.xml` | identity from Partner Center, full-trust x64 app, `ccxview.exe` alias, `.frd` association |
 | `Assets/` | logos, drawn by `make_assets.py` from the icon of `scripts/make_icon.py` |
-| `pack.sh` | `ccxview.exe` -> `ccxview-<version>-x64.msix` (`makepri`, `makeappx`) |
+| `pack.sh` | `ccxview.exe` + Mesa -> `ccxview-<version>-x64.msix` (`makepri`, `makeappx`) |
+| `test.ps1`, `mcp-test.js` | installs the package on Windows and uses it |
+| `licenses/` | Mesa and LLVM, packed beside ccxview's own |
 | `.github/workflows/msix.yml` | builds the exe as releases do, packs it on Windows |
 
 The Store refuses a version that starts with 0, so the package version is
@@ -37,13 +39,24 @@ One exe; it asks Windows at run time whether it is the Store install.
   private storage and removes it on uninstall). The install folder is read-only.
 - Started in `System32` (Start menu, double-click), it moves to the user's folder, so
   exports of the built-in samples can be written.
-- No software-renderer fallback: a `mesa\` folder cannot be added.
+- Mesa's software renderer (llvmpipe) is in the package's `mesa\`, used when there is
+  no OpenGL 4.1 driver. Version and hash are pinned in `pack.sh`.
 - Self-update: ccxview has none; the Store updates the package.
 
-## Test in a Windows VM
+## Automatic test
 
-The VM needs OpenGL 4.1: VMware or VirtualBox with 3D acceleration on. A VM without
-a GPU only shows "No OpenGL 4.1 capable graphics driver".
+Every run of the workflow installs the package on the Windows runner (test-signed) and
+checks: the alias (`--version`, `--check`, `--shot`), settings location, the `.frd`
+entry, the MCP server, and a start from the Start menu. The runner has no GPU, so this
+is the Mesa path. Output and pictures are in the `msix-test` artifact. The Windows App
+Certification Kit runs after it and does not fail the run.
+
+## A look by eye, in a Windows VM
+
+Icons, double-click and the window itself. On this NixOS machine the VM exists
+(`/etc/nixos/modules/system/windows-vm.nix`): `windows-start`, then
+http://localhost:8006 or RDP on `localhost:3389`. Put the `.msix` into
+`~/windows-share` and copy it to a folder inside Windows. Then:
 
 1. Settings -> System -> For developers -> **Developer Mode** on.
 2. Unzip the `.msix` (it is a zip) into an empty folder, then in PowerShell there:
@@ -70,16 +83,7 @@ a GPU only shows "No OpenGL 4.1 capable graphics driver".
    - [ ] Change a setting, restart: kept.
    - [ ] Double-click a `.frd` (choose ccxview): it opens.
    - [ ] Open a built-in sample, export a picture: written under your user folder.
-   - [ ] In a terminal, in the folder of a model: `ccxview --version`,
-         `ccxview --check model.frd`, `ccxview model.frd --shot out.png --frames 60`
-         (`out.png` appears in that folder).
-   - [ ] `ccxview --help > help.txt` fills the file.
-   - [ ] MCP: set `CCXVIEW_EXE=ccxview` for the MCP server and ask the agent for a
-         picture and an export. `vscode/mcp.js` has ccxview write into `%TEMP%`, inside
-         AppData, which Windows may redirect for packaged apps. If the agent finds no
-         picture, that is the reason.
-4. Run the **Windows App Certification Kit** (in the Windows SDK) on the installed app.
-5. Uninstall: `Get-AppxPackage BasemRajjoub.ccxview | Remove-AppxPackage`.
+4. Uninstall: `Get-AppxPackage BasemRajjoub.ccxview | Remove-AppxPackage`.
 
 ## Submit
 
@@ -89,8 +93,8 @@ a GPU only shows "No OpenGL 4.1 capable graphics driver".
 3. **Submission options:** justify `runFullTrust`, for example:
    "Desktop OpenGL viewer written in C (Win32). It opens the user's simulation files
    and is also run from the command line through its execution alias."
-4. **Notes for certification:** "Needs a graphics driver with OpenGL 4.1. Without a
-   model, open a built-in sample from the start screen."
+4. **Notes for certification:** "Without an OpenGL 4.1 driver it draws with the
+   included Mesa renderer. Without a model, open a built-in sample from the start screen."
 5. Fill in pricing, age rating, listing text and screenshots, and a privacy policy
    link if asked. Submit.
 
