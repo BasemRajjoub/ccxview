@@ -15,7 +15,7 @@ mkdir -p dist
 CACHE=${CCXVIEW_CACHE:-$HOME/.cache/ccxview-portable}
 mkdir -p "$CACHE"
 # ccache is unpacked without owners: its rpm wants a group of its own, which a rootless
-# podman without /etc/subuid cannot give.
+# podman with only one user mapped (no sub-UID range, or a sandbox) cannot give.
 $RUN build -t "ccxview-build:${IMG##*:}" - <<EOF
 FROM $IMG
 RUN yum install -y -q libX11-devel libXi-devel libXcursor-devel mesa-libGL-devel cpio >/dev/null \\
