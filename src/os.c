@@ -466,8 +466,27 @@ bool cv_open_url(const char* url) {
 
 bool cv_open_file(const char* path) { return path[0] && path[0] != '-' && launch(path); }   /* never read as an option */
 
+/* Files the web page put straight into the heap: cv_map_open hands those bytes out, so a
+   large .frd is in memory once, not in the page's file system and again in the mapping. */
+static struct { char path[512]; const char* data; size_t size; bool once; } held[8];
+
+void cv_map_hold(const char* path, char* data, size_t size, bool once) {
+    for (size_t i = 0; i < CV_COUNT(held); i++)
+        if (!held[i].data) {
+            snprintf(held[i].path, sizeof held[i].path, "%s", path);
+            held[i].data = data; held[i].size = size; held[i].once = once;
+            return;
+        }
+}
+
 bool cv_map_open(cv_map* m, const char* path) {
     memset(m, 0, sizeof *m);
+    for (size_t i = 0; i < CV_COUNT(held); i++)
+        if (held[i].data && !strcmp(held[i].path, path)) {
+            m->data = held[i].data; m->size = held[i].size;
+            m->handle_[0] = (void*)&held[i];
+            return true;
+        }
     int fd = open(path, O_RDONLY);
     if (fd < 0) return false;
     struct stat st;
@@ -483,7 +502,13 @@ bool cv_map_open(cv_map* m, const char* path) {
 }
 
 void cv_map_close(cv_map* m) {
-    if (m->size) munmap((void*)m->data, m->size);
+    if (m->handle_[0]) {                     /* held: kept, unless it was for one reading */
+        for (size_t i = 0; i < CV_COUNT(held); i++)
+            if (m->handle_[0] == (void*)&held[i] && held[i].once) {
+                free((void*)held[i].data);
+                held[i].data = NULL;
+            }
+    } else if (m->size) munmap((void*)m->data, m->size);
     memset(m, 0, sizeof *m);
 }
 

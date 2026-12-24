@@ -48,31 +48,55 @@
     vscode.postMessage({ type: 'failed', text: t });
   };
 
-  let files;
-  try {
-    files = await Promise.all(C.files.map(async f => {
-      const r = await fetch(f.url);
-      if (!r.ok) throw new Error(f.name + ': ' + r.status);
-      return { name: f.name, data: new Uint8Array(await r.arrayBuffer()) };
-    }));
-  } catch (e) { return fail('could not read the model: ' + e.message); }
+  // The .frd files go straight into the WebAssembly heap, the rest into its file system.
+  const get = async f => {
+    const r = await fetch(f.url);
+    if (!r.ok) throw new Error(f.name + ': ' + r.status);
+    return r;
+  };
+  const intoHeap = async f => {
+    const r = await get(f);
+    const ptr = Module._malloc(f.size || 1) >>> 0;
+    if (!ptr) throw new Error(f.name + ': out of memory');
+    let n = 0;
+    for (const reader = r.body.getReader(); ;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (n + value.length > f.size) throw new Error(f.name + ' changed while it was read');
+      Module.HEAPU8.set(value, ptr + n);   // HEAPU8 afresh: growing the memory replaces it
+      n += value.length;
+    }
+    if (n !== f.size) throw new Error(f.name + ' changed while it was read');
+    return ptr;
+  };
+  const put = async f => {
+    const p = '/ccx/' + f.name;
+    Module.FS.mkdirTree(p.slice(0, p.lastIndexOf('/')));
+    if (!/\.frd$/i.test(f.name)) {
+      Module.FS.writeFile(p, new Uint8Array(await (await get(f)).arrayBuffer()), { canOwn: true });
+      return;
+    }
+    const ptr = await intoHeap(f);
+    Module.FS.writeFile(p, new Uint8Array(0));    // it has to exist: the deck beside it is looked for
+    const len = p.length * 4 + 1, name = Module._malloc(len);
+    Module.stringToUTF8(p, name, len);
+    Module._cv_web_file(name, ptr, f.size);
+    Module._free(name);
+  };
 
   window.Module = {
     canvas,
     arguments: C.argv,
-    preRun: [() => {
-      for (const f of files) {
-        const p = '/ccx/' + f.name;
-        Module.FS.mkdirTree(p.slice(0, p.lastIndexOf('/')));
-        Module.FS.writeFile(p, f.data);
-      }
-      files = null;
-    }],
+    noInitialRun: true,
     print: t => { console.log(t); log(t); },
     printErr: t => { console.error(t); log(t); },
     onAbort: what => fail('ccxview stopped: ' + what),
-    onRuntimeInitialized: () => {
+    onRuntimeInitialized: async () => {
+      try {
+        for (const f of C.files) await put(f);
+      } catch (e) { return fail('could not read the model: ' + e.message); }
       status.remove();
+      Module.callMain(C.argv);
       // main() loads the model on this thread; report once a few frames are drawn
       setTimeout(() => vscode.postMessage({ type: 'ready' }), 1500);
     },

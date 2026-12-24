@@ -5,6 +5,7 @@
 #include "app.h"
 #include "filedlg.h"
 #include "cfg.h"
+#include "os.h"
 #include <sys/stat.h>
 #include "sokol_app.h"
 
@@ -68,6 +69,11 @@ EM_JS(int, web_pick_path, (char* out, int n), {
 });
 
 void cv_web_init(void) { web_settings_forget(); }
+
+/* from the page's script, before main: a file it read into the heap itself */
+EMSCRIPTEN_KEEPALIVE void cv_web_file(const char* path, char* data, size_t size) {
+    cv_map_hold(path, data, size, false);
+}
 
 void cv_web_set_title(const char* title) { web_set_title(title); }
 void cv_web_exported(const char* path) { web_download(path); }

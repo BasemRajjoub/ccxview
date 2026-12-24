@@ -112,7 +112,7 @@ class View {
     const nonce = crypto.randomBytes(16).toString('hex');
     const config = {
       script: web.asWebviewUri(vscode.Uri.joinPath(media, 'ccxview.js')).toString(),
-      files: [...files].map(([name, p]) => ({ name, url: web.asWebviewUri(vscode.Uri.file(p)).toString() })),
+      files: [...files].map(([name, p]) => ({ name, url: web.asWebviewUri(vscode.Uri.file(p)).toString(), size: fs.statSync(p).size })),
       argv: ['/ccx/' + path.basename(this.file), '--verbose', ...argv],
       nonce,
     };
