@@ -379,6 +379,7 @@ typedef struct {
     bool      orbit_box;             /* off the model, a drag rotates about the box of what is drawn */
     bool      zoom_cursor;           /* the wheel zooms toward the cursor */
     bool      wheel_invert;          /* wheel up zooms out */
+    bool      wheel_steps;           /* the wheel over the step bar changes the increment (off: by accident, #70) */
     bool      show_pivot;            /* mark the point the view turns / zooms about while navigating */
     int       nav_mode;              /* CV_NAV_*: what the mouse is doing to the view */
     bool      nav_live;              /* a drag is on: the mark shows only then */

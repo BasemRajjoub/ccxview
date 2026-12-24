@@ -375,16 +375,15 @@ void section_groups(struct nk_context* ctx, float s, float row) {
                 }
                 if (rgb && g_pick_axis == a && g_pick_idx == i) {
                     struct nk_rect clip = ctx->current->layout->clip;
-                    float pw = 230 * s, ph = 170 * s + 3 * row + 6 * ctx->style.window.spacing.y;
+                    float pw = 230 * s, ph = 170 * s + 5 * row + 8 * ctx->style.window.spacing.y;
                     struct nk_rect pr = nk_rect(sb.x + sb.w + 4 * s - clip.x, sb.y + sb.h - clip.y, pw, ph);
                     if (nk_popup_begin(ctx, NK_POPUP_STATIC, "pick", NK_WINDOW_BORDER | NK_WINDOW_NO_SCROLLBAR, pr)) {
                         nk_layout_row_dynamic(ctx, 170 * s, 1);
                         struct nk_colorf cf = { rgb[0], rgb[1], rgb[2], 1 };
                         struct nk_colorf nf = nk_color_picker(ctx, cf, NK_RGB);
-                        uik_cols(ctx, 3);
-                        nf.r = nk_propertyf(ctx, "#R", 0, nf.r, 1, 0.01f, 0.005f);
-                        nf.g = nk_propertyf(ctx, "#G", 0, nf.g, 1, 0.01f, 0.005f);
-                        nf.b = nk_propertyf(ctx, "#B", 0, nf.b, 1, 0.01f, 0.005f);
+                        float c[3] = { nf.r, nf.g, nf.b };
+                        uik_rgb(ctx, c);
+                        nf.r = c[0]; nf.g = c[1]; nf.b = c[2];
                         if (nf.r != rgb[0] || nf.g != rgb[1] || nf.b != rgb[2]) {
                             rgb[0] = nf.r; rgb[1] = nf.g; rgb[2] = nf.b;
                             if (G.faces_mode != FM_TYPE + a) app_set_faces_mode(FM_TYPE + a);

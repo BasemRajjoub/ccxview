@@ -112,7 +112,7 @@ void panel_timebar(struct nk_context* ctx, float s, float row, float width) {
     nk_layout_row_push(ctx, CV_MAX(width - fixed, 30 * s));
     struct nk_rect sb = nk_widget_bounds(ctx);
     int st = app_step_pos();
-    if (n > 1 && nk_input_is_mouse_hovering_rect(&ctx->input, sb) && ctx->input.mouse.scroll_delta.y != 0) {
+    if (G.wheel_steps && n > 1 && nk_input_is_mouse_hovering_rect(&ctx->input, sb) && ctx->input.mouse.scroll_delta.y != 0) {
         app_step_by(ctx->input.mouse.scroll_delta.y > 0 ? 1 : -1);    /* wheel steps increments */
         ctx->input.mouse.scroll_delta.y = 0;
         st = app_step_pos();
@@ -143,6 +143,7 @@ void panel_timebar(struct nk_context* ctx, float s, float row, float width) {
             want = f;
     } else if (n > 1) {
         if (want >= 0) st = (int)want;
+        uii_test_mark(ctx, "#step slider");
         if (ui_slider_int(ctx, 0, &st, n - 1, 1) && st != app_step_pos()) want = st;
     }
     bool held = drag && down;

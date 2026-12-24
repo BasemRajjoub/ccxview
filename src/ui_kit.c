@@ -331,6 +331,18 @@ bool uik_int(struct nk_context* ctx, const char* label, int* v, int lo, int hi, 
     return used(ch, v);
 }
 
+bool uik_rgb(struct nk_context* ctx, float rgb[3]) {
+    static const char* const nm[3] = { "#R", "#G", "#B" };
+    bool ch = false;
+    uik_cols(ctx, 1);
+    for (int k = 0; k < 3; k++) {
+        int v = (int)(rgb[k] * 255.f + 0.5f), w = v;
+        nk_property_int(ctx, nm[k], 0, &w, 255, 1, 1);
+        if (w != v) { rgb[k] = w / 255.f; ch = true; }
+    }
+    return ch;
+}
+
 /* label + a swatch: the click opens a picker (a colour wheel and R G B boxes) under it */
 bool uik_color(struct nk_context* ctx, const char* label, float* rgb, const char* help) {
     static const float* open;
@@ -341,15 +353,13 @@ bool uik_color(struct nk_context* ctx, const char* label, float* rgb, const char
     if (open != rgb) return false;
     bool ch = false;
     struct nk_rect clip = ctx->current->layout->clip;
-    float s = U.scale, pw = 230 * s, ph = 170 * s + 3 * RH() + 6 * ctx->style.window.spacing.y;
+    float s = U.scale, pw = 230 * s, ph = 170 * s + 5 * RH() + 8 * ctx->style.window.spacing.y;
     struct nk_rect pr = nk_rect(bb.x + bb.w - pw - clip.x, bb.y + bb.h - clip.y, pw, ph);
     if (nk_popup_begin(ctx, NK_POPUP_STATIC, "uikpick", NK_WINDOW_BORDER | NK_WINDOW_NO_SCROLLBAR, pr)) {
         nk_layout_row_dynamic(ctx, 170 * s, 1);
         struct nk_colorf cf = nk_color_picker(ctx, (struct nk_colorf){ rgb[0], rgb[1], rgb[2], 1 }, NK_RGB);
-        nk_layout_row_dynamic(ctx, RH(), 3);
-        static const char* nm[3] = { "#R", "#G", "#B" };
         float c[3] = { cf.r, cf.g, cf.b };
-        for (int k = 0; k < 3; k++) c[k] = nk_propertyf(ctx, nm[k], 0, c[k], 1, 0.01f, 0.005f);
+        uik_rgb(ctx, c);
         for (int k = 0; k < 3; k++) if (c[k] != rgb[k]) { rgb[k] = c[k]; ch = true; }
         nk_layout_row_dynamic(ctx, RH(), 1);
         if (nk_button_label(ctx, "done")) { open = NULL; nk_popup_close(ctx); }

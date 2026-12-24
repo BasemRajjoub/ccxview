@@ -21,15 +21,14 @@ static void swatch(struct nk_context* ctx, float s, float row, int i, cv_stl_lay
     if (nk_button_color(ctx, nk_rgb_f(l->rgb[0], l->rgb[1], l->rgb[2]))) pick = pick == i ? -1 : i;
     if (pick != i) return;
     struct nk_rect clip = ctx->current->layout->clip;
-    float pw = 230 * s, ph = 170 * s + 3 * row + 6 * ctx->style.window.spacing.y;
+    float pw = 230 * s, ph = 170 * s + 5 * row + 8 * ctx->style.window.spacing.y;
     struct nk_rect pr = nk_rect(sb.x + sb.w + 4 * s - clip.x, sb.y + sb.h - clip.y, pw, ph);
     if (!nk_popup_begin(ctx, NK_POPUP_STATIC, "pick geometry colour", NK_WINDOW_BORDER | NK_WINDOW_NO_SCROLLBAR, pr)) { pick = -1; return; }
     nk_layout_row_dynamic(ctx, 170 * s, 1);
     struct nk_colorf nf = nk_color_picker(ctx, (struct nk_colorf){ l->rgb[0], l->rgb[1], l->rgb[2], 1 }, NK_RGB);
-    uik_cols(ctx, 3);
-    nf.r = nk_propertyf(ctx, "#R", 0, nf.r, 1, 0.01f, 0.005f);
-    nf.g = nk_propertyf(ctx, "#G", 0, nf.g, 1, 0.01f, 0.005f);
-    nf.b = nk_propertyf(ctx, "#B", 0, nf.b, 1, 0.01f, 0.005f);
+    float c[3] = { nf.r, nf.g, nf.b };
+    uik_rgb(ctx, c);
+    nf.r = c[0]; nf.g = c[1]; nf.b = c[2];
     l->rgb[0] = nf.r; l->rgb[1] = nf.g; l->rgb[2] = nf.b;
     uik_cols(ctx, 1);
     if (nk_button_label(ctx, "done")) { pick = -1; nk_popup_close(ctx); }

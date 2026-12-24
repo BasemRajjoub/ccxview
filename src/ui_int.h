@@ -184,6 +184,8 @@ bool uik_num(struct nk_context* ctx, const char* label, float* v, float lo, floa
 bool uik_int(struct nk_context* ctx, const char* label, int* v, int lo, int hi, int step, const char* help);
 bool uik_nums(struct nk_context* ctx, const char* label, int n, float* v, float lo, float hi, float step, const char* const* tips);
 bool uik_color(struct nk_context* ctx, const char* label, float* rgb, const char* help);
+/* a picker's R, G, B boxes, 0..255, a row each so three digits show (#69) */
+bool uik_rgb(struct nk_context* ctx, float rgb[3]);
 int  uik_buttons(struct nk_context* ctx, const char* label, int n, const char* const* labels, const char* const* tips);
 bool uik_chips(struct nk_context* ctx, int n, const char* const* labels, nk_bool* const* v, const char* const* tips);   /* modern only */
 

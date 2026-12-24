@@ -159,13 +159,13 @@ static void color_row(struct nk_context* ctx, float s, float row, int i, int k) 
     if (nk_button_symbol(ctx, NK_SYMBOL_X)) act = 3;
     if (is_open) {
         struct nk_rect clip = ctx->current->layout->clip;
-        float pw = 240 * s, ph = 160 * s + 3 * row + 6 * ctx->style.window.spacing.y;
+        float pw = 240 * s, ph = 160 * s + 5 * row + 8 * ctx->style.window.spacing.y;
         struct nk_rect pr = nk_rect(bb.x - clip.x, bb.y + bb.h - clip.y, pw, ph);
         if (nk_popup_begin(ctx, NK_POPUP_STATIC, "cpalpick", NK_WINDOW_BORDER | NK_WINDOW_NO_SCROLLBAR, pr)) {
             nk_layout_row_dynamic(ctx, 160 * s, 1);
             struct nk_colorf cf = nk_color_picker(ctx, nk_color_cf(nk_rgb(c[0], c[1], c[2])), NK_RGB);
             int v[3] = { (int)(cf.r * 255.f + 0.5f), (int)(cf.g * 255.f + 0.5f), (int)(cf.b * 255.f + 0.5f) };
-            nk_layout_row_dynamic(ctx, row, 3);
+            nk_layout_row_dynamic(ctx, row, 1);                    /* a row each: three digits show (#69) */
             static const char* const nm[3] = { "#R", "#G", "#B" };
             for (int j = 0; j < 3; j++) nk_property_int(ctx, nm[j], 0, &v[j], 255, 1, 1);
             bool ch = false;

@@ -151,10 +151,10 @@ static void display_rows(struct nk_context* ctx) {
 
 static void background_rows(struct nk_context* ctx) {
     uik_color(ctx, "Colour", G.bg, "The view's background colour when the Render view is off (Backdrop: plain), in exports too");
-    static const char* presets[] = { "white", "grey", "black" };
-    int p = uik_buttons(ctx, NULL, 3, presets, NULL);
-    if (p >= 0) {                                   /* soft white and grey, as the usual viewers */
-        static const float pc[3][3] = { { 0.96f, 0.96f, 0.95f }, { 0.33f, 0.32f, 0.31f }, { 0, 0, 0 } };
+    static const char* presets[] = { "white", "soft white", "grey", "black" };
+    int p = uik_buttons(ctx, NULL, 4, presets, NULL);
+    if (p >= 0) {                                   /* soft white and grey as the usual viewers; white is white (#68) */
+        static const float pc[4][3] = { { 1, 1, 1 }, { 0.96f, 0.96f, 0.95f }, { 0.33f, 0.32f, 0.31f }, { 0, 0, 0 } };
         G.bg_mode = 0;
         for (int k = 0; k < 3; k++) G.bg[k] = pc[p][k];
     }
@@ -165,6 +165,7 @@ static void mouse_rows(struct nk_context* ctx) {
     uik_check(ctx, "Rotate about the model's box", &G.orbit_box, "Grabbing empty space: rotate about where the cursor meets the box of\neverything drawn (copies too, clipping ignored), so it stays next to the model;\noff, about the view centre");
     uik_check(ctx, "Zoom toward the cursor", &G.zoom_cursor, "The wheel zooms toward the point under the cursor; off, toward the view centre");
     uik_check(ctx, "Invert wheel zoom", &G.wheel_invert, "Wheel up zooms out instead of in");
+    uik_check(ctx, "Wheel steps increments", &G.wheel_steps, "The wheel over the step bar changes the increment;\noff, only clicking and dragging do");
     uik_check(ctx, "Show rotation centre", &G.show_pivot,
               "While navigating, mark the point the view turns or zooms about:\nan axis cross at the rotation centre, a ring at the zoom point");
 }

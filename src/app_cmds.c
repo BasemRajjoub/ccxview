@@ -301,6 +301,7 @@ const cv_cmd cv_cmds[] = {
     BOOLP("orbit_cursor", "Rotate about the cursor", "orbit pivot mouse", "Drag rotates about the point of the model you grab", G.orbit_cursor, NULL, SET("Mouse")),
     BOOLP("orbit_box", "Rotate about the model's box", "orbit pivot empty space bounding box near", "Grabbing empty space, the drag rotates about where the cursor meets the box of everything drawn, so it stays next to the model", G.orbit_box, NULL, SET("Mouse")),
     BOOLP("zoom_cursor", "Zoom toward the cursor", "wheel mouse", "The wheel zooms toward the point under the cursor", G.zoom_cursor, NULL, SET("Mouse")),
+    BOOLP("wheel_steps", "Wheel steps increments", "scroll step bar slider time", "The wheel over the step bar changes the increment; off, only clicking and dragging do", G.wheel_steps, NULL, SET("Mouse")),
     BOOLP("wheel_invert", "Invert wheel zoom", "scroll reverse", "Wheel up zooms out instead of in", G.wheel_invert, NULL, SET("Mouse")),
     BOOLP("show_pivot", "Show rotation centre", "pivot cross marker", "While navigating, mark the point the view turns or zooms about", G.show_pivot, NULL, SET("Mouse")),
     BOOLG("flight", "Free flight", "walk fly wasd inside navigate", "Walk through the model: WASD, E/Space up, Q down, Shift fast, drag to look", g_flight, s_flight, VW("Camera", CV_TREE_CAMERA)),

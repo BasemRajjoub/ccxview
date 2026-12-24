@@ -785,6 +785,9 @@ static bool sm_played(struct nk_context* ctx) { return G.playing && app_interp_p
 static bool tb_at_first(struct nk_context* ctx) { return app_step_pos() == 0; }
 static bool tb_at_last(struct nk_context* ctx) { return app_step_count() > 1 && app_step_pos() == app_step_count() - 1; }
 static void tb_mid(struct nk_context* ctx) { G.smooth_steps = false; G.playing = false; app_set_pos(1); }
+static bool tb_at_mid(struct nk_context* ctx) { return app_step_pos() == 1; }
+static void tb_wheel_on(struct nk_context* ctx) { G.wheel_steps = true; }
+static void tb_wheel_off(struct nk_context* ctx) { G.wheel_steps = false; }
 static void pm_set(struct nk_context* ctx) { G.play_mode = 0; }
 static bool pm_swing(struct nk_context* ctx) { return G.play_mode == 1; }
 static bool pm_once(struct nk_context* ctx) { return G.play_mode == 2; }
@@ -2344,6 +2347,10 @@ static const step script[] = {
     CASE("time bar: the first and last buttons jump to the ends"),
     DO(close_all), DO(tb_mid), WAIT(3), AT_TIP("Timebar", "Last increment"), CLICK, WAIT(2), EXPECT(tb_at_last, "the last position"),
     AT_TIP("Timebar", "First increment"), CLICK, WAIT(2), EXPECT(tb_at_first, "the first position"), PANELS_ANSWER,
+
+    CASE("time bar: the wheel over the slider steps only with the setting on"),
+    DO(close_all), DO(tb_mid), WAIT(3), AT_TIP_X("Timebar", "#step slider", 0.5f), WHEEL(-1), WAIT(3), EXPECT(tb_at_mid, "off: the position stays"),
+    DO(tb_wheel_on), WHEEL(-1), WAIT(3), EXPECT(tb_at_first, "on: a notch down steps back"), DO(tb_wheel_off), PANELS_ANSWER,
 
     CASE("time bar: the mode button cycles loop, swing, once"),
     DO(pm_set), WAIT(2), AT_TIP("Timebar", "Playback: loop"), CLICK, WAIT(2), EXPECT(pm_swing, "swing"),
