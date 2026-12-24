@@ -8,13 +8,19 @@ const http = require('http');
 const fs = require('fs');
 const crypto = require('crypto');
 
-const CHUNK = 16 << 20, KEEP = 2, TIMEOUT = 60000;
+const CHUNK = 16 << 20, KEEP = 2, TIMEOUT = 60000, SERIES_TIMEOUT = 600000;
 
 // server(model) -> what dataserver.serve resolved to, or undefined
 function fields(server, log = () => {}) {
   const token = crypto.randomBytes(24).toString('hex');
   const kept = [];   // [key, Buffer], newest last
-  const load = async (model, what) => {
+  const loading = new Map();   // key -> promise: asked again while it is read, read once
+  const load = (model, what) => {
+    const key = model + '/' + what;
+    if (!loading.has(key)) loading.set(key, read(model, what).finally(() => loading.delete(key)));
+    return loading.get(key);
+  };
+  const read = async (model, what) => {
     const key = model + '/' + what;
     const hit = kept.find(k => k[0] === key);
     if (hit) return hit[1];
@@ -42,7 +48,7 @@ function fields(server, log = () => {}) {
     const [, t, model, what, offset, length] = (req.url || '').split('/');
     if (t !== token) { res.writeHead(403); return res.end(); }
     // the page's read has no time-out of its own: it always gets an answer
-    const timer = setTimeout(() => { if (!res.headersSent) reply('E', Buffer.from('ccxview did not answer')); }, TIMEOUT);
+    const timer = setTimeout(() => { if (!res.headersSent) reply('E', Buffer.from('ccxview did not answer')); }, what?.startsWith('series.') ? SERIES_TIMEOUT : TIMEOUT);
     try {
       const data = await load(Number(model), what);
       if (!res.headersSent) reply('K', data.subarray(Number(offset), Number(offset) + Math.min(Number(length), CHUNK)));

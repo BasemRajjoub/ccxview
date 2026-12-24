@@ -17,6 +17,7 @@ static struct {
     uint32_t nrows;
     float*   series;                          /* the rows' values in every increment of sname */
     char     sname[16];
+    bool     sfailed;
 } R;
 
 static void say(const char* why) {
@@ -47,6 +48,7 @@ static bool row_values(int model, const cv_field_desc* d, float* out, char* why,
             total += (size_t)e->ncomp * R.nrows;
         }
     if (!found) return false;
+    if (R.sfailed) { snprintf(why, whyn, "the history could not be read"); return false; }
     if (!R.series || strcmp(R.sname, d->name)) {
         char what[1024];
         int k = snprintf(what, sizeof what, "%d/series.%s", model, d->name);
@@ -58,7 +60,7 @@ static bool row_values(int model, const cv_field_desc* d, float* out, char* why,
 #if CV_OS_WEB
         ok = ok && cv_web_read(what, 0, R.series, total * sizeof *R.series, why, whyn);
 #endif
-        if (!ok) { free(R.series); R.series = NULL; return false; }
+        if (!ok) { free(R.series); R.series = NULL; R.sfailed = true; return false; }
     }
     for (uint32_t j = 0; j < R.nrows; j++)
         memcpy(out + (size_t)R.rows[j] * d->ncomp, R.series + at + (size_t)j * d->ncomp, (size_t)d->ncomp * sizeof *out);
@@ -121,6 +123,7 @@ bool app_remote_load(cv_frd* f, int model, const char* data, size_t size, char* 
 void app_remote_rows(const uint32_t* nodes, uint32_t n) {
     free(R.series);
     R.series = NULL;
+    R.sfailed = false;
     R.rows = nodes;
     R.nrows = n <= 64 ? n : 0;
 }

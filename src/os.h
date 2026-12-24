@@ -16,7 +16,7 @@ typedef struct {
 bool cv_map_open(cv_map* m, const char* path);  /* false: cannot open/map */
 void cv_map_close(cv_map* m);
 /* Web only: cv_map_open(path) returns these malloc'd bytes; once: freed by its cv_map_close. */
-void cv_map_hold(const char* path, char* data, size_t size, bool once);
+bool cv_map_hold(const char* path, char* data, size_t size, bool once);   /* false: no room, data freed */
 
 typedef struct { void* h_; } cv_thread;
 bool cv_thread_start(cv_thread* t, void (*fn)(void*), void* arg);

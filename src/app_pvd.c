@@ -2,6 +2,7 @@
    a few within a frame's time budget) per frame, so the window keeps drawing, shows a
    progress box and can cancel. The writer is export_vtu.c's cv_pvd_*; no threads. */
 #include "app_int.h"
+#include "app_remote.h"
 #include "export_vtu.h"
 #include "web.h"
 
@@ -31,6 +32,21 @@ static void parts(void) {
     CV_EXPORT_PART(dir);
 }
 
+/* one increment; false: done, or a served model's field could not be read (then nothing is kept) */
+static bool step_on(void) {
+    app_remote_miss_clear();
+    if (g_pvd.done >= g_pvd.total || !cv_pvd_step(&g_pvd, &G.frd, G.vis)) return false;
+    if (app_remote_missed()) {
+        cv_pvd_abort(&g_pvd);
+        g_run = false;
+        snprintf(G.note, sizeof G.note, "export failed: a field could not be read");
+        say();
+        return false;
+    }
+    parts();
+    return true;
+}
+
 static void finish(void) {
     uint64_t bytes = g_pvd.bytes;
     int n = cv_pvd_finish(&g_pvd);
@@ -46,8 +62,7 @@ void app_pvd_tick(void) {
     if (!g_run || g_hold) return;
     double t0 = cv_now();
     do {
-        if (g_pvd.done >= g_pvd.total || !cv_pvd_step(&g_pvd, &G.frd, G.vis)) { finish(); return; }
-        parts();
+        if (!step_on()) { if (g_run) finish(); return; }
     } while (cv_now() - t0 < 0.03);
     app_wake();
 }
@@ -62,10 +77,8 @@ void app_pvd_cancel(void) {
 
 /* headless: all of it now */
 void app_pvd_finish_now(void) {
-    while (g_run) {
-        if (g_pvd.done >= g_pvd.total || !cv_pvd_step(&g_pvd, &G.frd, G.vis)) finish();
-        else parts();
-    }
+    while (g_run)
+        if (!step_on() && g_run) finish();
 }
 
 /* <model>_paraview/ and <model>_paraview.pvd beside the model: all nodal fields of each

@@ -86,8 +86,9 @@
   // a block in the heap, registered under a path (once: freed when read)
   const hold = (path, ptr, size, once) => {
     const name = cString(path);
-    Module._cv_web_file(name, ptr, size, once);
+    const ok = Module._cv_web_file(name, ptr, size, once);
     Module._free(name);
+    if (!ok) throw new Error('too many result files for one tab');
   };
   const mount = (path, data) => {
     Module.FS.mkdirTree(path.slice(0, path.lastIndexOf('/')));

@@ -32,6 +32,7 @@ shard() {
     rm -rf "$d"; mkdir -p "$d/$out/model"
     ln -s "$root/samples" "$d/samples"
     cp "${frd%.*}".* "$d/$out/model/"
+    rm -f "$d/$out/model/"*.ccxview             # a view saved by hand would change what the cases see
     cd "$d" || exit 1
     xpid=
     if [ -n "$UI_TEST_DISPLAY" ]; then export DISPLAY="$UI_TEST_DISPLAY"

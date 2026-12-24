@@ -91,7 +91,7 @@ function canOpenNative(ctx) {
 class View {
   constructor(ctx, file, panel, args) {
     Object.assign(this, { ctx, file, panel, args, log: [], waiters: [], shots: new Map(), ready: false,
-                          servers: new Map(), http: null, gen: 0, saving: new Map(),
+                          servers: new Map(), starting: new Set(), http: null, gen: 0, saving: new Map(),
                           dir: path.join(ctx.globalStorageUri.fsPath, 'serve', process.pid + '-' + (++serveDirs)) });
     panel.webview.onDidReceiveMessage(m => this.onMessage(m));
     this.render();
@@ -189,6 +189,8 @@ class View {
     if (!this.ready) return this.render();
     const plan = this.plan();
     if (plan.refuse) return this.render();
+    // the old model is still in the page while the new one arrives: two large ones do not fit
+    if (plan.files.reduce((n, f) => n + (/\.frd$/i.test(f.name) ? f.size : 0), 0) > 8e8) return this.render();
     this.stopServers();
     this.served = plan.served;
     fs.mkdirSync(this.dir, { recursive: true });
@@ -198,12 +200,16 @@ class View {
 
   stopServers() {
     this.gen++;
+    for (const kill of this.starting) kill();     // still indexing
+    this.starting.clear();
     for (const s of this.servers.values()) s.dispose();
     this.servers.clear();
     this.http?.close();
     this.http = null;
     this.served = [];
-    fs.rmSync(this.dir, { recursive: true, force: true });
+    // a process just killed may still hold its files (Windows): retried, and never an error
+    for (const n of fs.existsSync(this.dir) ? fs.readdirSync(this.dir) : [])
+      fs.rm(path.join(this.dir, n), { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }, () => {});
   }
 
   // A native ccxview for frd; resolves to what the page needs to load its index.
@@ -216,7 +222,9 @@ class View {
     const dir = path.join(this.dir, model + '-' + (++serveDirs));
     fs.mkdirSync(dir, { recursive: true });
     makeRunnable(exe);
-    const server = await serve(exe, frd, dir, process.env);
+    let kill;
+    const server = await serve(exe, frd, dir, process.env, k => { kill = k; this.starting.add(k); })
+      .finally(() => this.starting.delete(kill));
     if (gen !== this.gen) { server.dispose(); stale(); }
     this.servers.set(model, server);
     const ix = server.index;
@@ -269,7 +277,7 @@ class View {
 
   // an export, piece by piece; then the Save dialog (CCXVIEW_SAVE_DIR: there, for the tests)
   async download(m) {
-    const part = path.join(this.ctx.globalStorageUri.fsPath, `export-${process.pid}-${m.id}`);
+    const part = path.join(this.ctx.globalStorageUri.fsPath, `export-${path.basename(this.dir)}-${this.gen}-${m.id}`);
     fs.mkdirSync(path.dirname(part), { recursive: true });
     if (!this.saving.has(m.id)) fs.writeFileSync(part, '');
     this.saving.set(m.id, part);
@@ -285,6 +293,11 @@ class View {
 
   // the ParaView series, written beside the model as the native program does
   beside(m) {
+    try { this.writeBeside(m); }
+    catch (e) { vscode.window.showErrorMessage('ccxview: the export could not be written: ' + e.message); }
+  }
+
+  writeBeside(m) {
     if (!/^[^/\\]+_paraview(\.pvd|\/[^/\\]+)$/.test(m.name) || m.name.includes('..')) return;
     const to = path.join(path.dirname(this.file), m.name);
     fs.mkdirSync(path.dirname(to), { recursive: true });

@@ -468,17 +468,27 @@ bool cv_open_file(const char* path) { return path[0] && path[0] != '-' && launch
 
 /* Files the web page put straight into the heap: cv_map_open hands those bytes out, so a
    large .frd is in memory once, not in the page's file system and again in the mapping. */
-static struct { char path[512]; const char* data; size_t size; bool once; } held[16];
+static struct { char path[512]; const char* data; size_t size; bool once; int used; } held[16];
 
-void cv_map_hold(const char* path, char* data, size_t size, bool once) {
+static void release(size_t i) {
+    free((void*)held[i].data);
+    held[i].data = NULL;
+}
+
+bool cv_map_hold(const char* path, char* data, size_t size, bool once) {
     for (size_t i = 0; i < CV_COUNT(held); i++)
-        if (held[i].data && !strcmp(held[i].path, path)) { held[i].path[0] = 0; held[i].once = true; }
+        if (held[i].data && !strcmp(held[i].path, path)) {    /* replaced: gone when nobody reads it */
+            held[i].path[0] = 0; held[i].once = true;
+            if (!held[i].used) release(i);
+        }
     for (size_t i = 0; i < CV_COUNT(held); i++)
         if (!held[i].data) {
             snprintf(held[i].path, sizeof held[i].path, "%s", path);
-            held[i].data = data; held[i].size = size; held[i].once = once;
-            return;
+            held[i].data = data; held[i].size = size; held[i].once = once; held[i].used = 0;
+            return true;
         }
+    free(data);
+    return false;
 }
 
 bool cv_map_open(cv_map* m, const char* path) {
@@ -487,6 +497,7 @@ bool cv_map_open(cv_map* m, const char* path) {
         if (held[i].data && !strcmp(held[i].path, path)) {
             m->data = held[i].data; m->size = held[i].size;
             m->handle_[0] = (void*)&held[i];
+            held[i].used++;
             return true;
         }
     int fd = open(path, O_RDONLY);
@@ -506,10 +517,7 @@ bool cv_map_open(cv_map* m, const char* path) {
 void cv_map_close(cv_map* m) {
     if (m->handle_[0]) {                     /* held: kept, unless it was for one reading */
         for (size_t i = 0; i < CV_COUNT(held); i++)
-            if (m->handle_[0] == (void*)&held[i] && held[i].once) {
-                free((void*)held[i].data);
-                held[i].data = NULL;
-            }
+            if (m->handle_[0] == (void*)&held[i] && --held[i].used <= 0 && held[i].once) release(i);
     } else if (m->size) munmap((void*)m->data, m->size);
     memset(m, 0, sizeof *m);
 }

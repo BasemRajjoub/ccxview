@@ -124,8 +124,8 @@ EM_JS(int, web_beside, (const char* path), {
 bool cv_web_beside(const char* path) { return web_beside(path) != 0; }
 
 /* from the page's script, before main: a file it read into the heap itself */
-EMSCRIPTEN_KEEPALIVE void cv_web_file(const char* path, char* data, size_t size, int once) {
-    cv_map_hold(path, data, size, once != 0);
+EMSCRIPTEN_KEEPALIVE int cv_web_file(const char* path, char* data, size_t size, int once) {
+    return cv_map_hold(path, data, size, once != 0);
 }
 
 void cv_web_set_title(const char* title) { web_set_title(title); }

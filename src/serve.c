@@ -53,6 +53,9 @@ int cv_serve(const char* frd, const char* dir) {
     printf("{\"ready\":1,\"file\":\"index.bin\",\"bytes\":%llu,\"nodes\":%u,\"elems\":%u,\"steps\":%d}\n",
            (unsigned long long)cv_file_size(path), f.n_nodes, f.n_elems, f.n_steps);
     fflush(stdout);
+    /* not kept mapped while waiting: Windows would not let the solver write the file again */
+    const size_t size = m.size;
+    cv_map_close(&m);
 
     char line[2048];
     while (fgets(line, sizeof line, stdin)) {
@@ -68,17 +71,21 @@ int cv_serve(const char* frd, const char* dir) {
             if (!nn) { say_error(id, "no such node"); continue; }
         } else if (sscanf(line, "get %u", &id) != 1) continue;
         /* a solver writing on: the mapping no longer matches what was indexed */
-        if (cv_file_mtime(frd) != mtime || cv_file_size(frd) != m.size) { say_error(id, "the file changed: reload"); continue; }
+        if (cv_file_mtime(frd) != mtime || cv_file_size(frd) != size) { say_error(id, "the file changed: reload"); continue; }
         if (!nn && !cv_frdblob_field(&f, id)) { say_error(id, "no such field"); continue; }
         snprintf(path, sizeof path, "%s/f%u.bin", dir, id);
         snprintf(tmp, sizeof tmp, "%s.tmp", path);
+        if (!cv_map_open(&m, frd) || m.size != size) { cv_map_close(&m); say_error(id, "the file changed: reload"); continue; }
+        f.data = m.data;
         o = cv_fopen(tmp, "wb");
-        if (!o || !finish(o, nn ? series(&f, name, nodes, nn, o) : cv_frdblob_write_field(&f, id, o, NULL), tmp, path)) { say_error(id, "cannot decode the field"); continue; }
+        const bool ok = o && finish(o, nn ? series(&f, name, nodes, nn, o) : cv_frdblob_write_field(&f, id, o, NULL), tmp, path);
+        f.data = NULL;
+        cv_map_close(&m);
+        if (!ok) { say_error(id, "cannot decode the field"); continue; }
         printf("{\"id\":%u,\"file\":\"f%u.bin\",\"bytes\":%llu}\n", id, id, (unsigned long long)cv_file_size(path));
         fflush(stdout);
     }
     cv_frd_free(&f);
     free(f.msgs.a);
-    cv_map_close(&m);
     return 0;
 }

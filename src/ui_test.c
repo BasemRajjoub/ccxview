@@ -2096,6 +2096,7 @@ static const step script[] = {
     DO(sel_none), DO(app_nsel_clear_ctx), DO(named_open), DO(open_select), WAIT(3), DO(ids_1_20), AT_TIP("Inspector", "Take them by the mode"), CLICK, WAIT(2),
     DO(name_holea), AT_TIP("Inspector", "Keep the selection under this name"), CLICK, WAIT(3), EXPECT(kept_one, "kept as HOLEA"),
     AT_TIP("Inspector", "Nothing selected"), CLICK, WAIT(2), EXPECT(sel_empty, "cleared"),
+    AT_WIN("Inspector", 0.5f, 0.6f), WHEEL(-30), WAIT(3),     /* the kept names are below the fold */
     AT_TIP("Inspector", "#named sel HOLEA"), CLICK, WAIT(2), EXPECT(sel_20k, "HOLEA selected again"),
     DO(name_hb), AT_TIP("Inspector", "#named ren HOLEA"), CLICK, WAIT(2), EXPECT(renamed, "renamed HB"),
     AT_TIP("Inspector", "#named del HB"), CLICK, WAIT(2), EXPECT(none_kept, "forgotten"),

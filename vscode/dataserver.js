@@ -5,7 +5,7 @@ const readline = require('readline');
 const path = require('path');
 
 // Resolves once the index is written: { index: {path, bytes}, get(id), dispose() }.
-function serve(exe, frd, dir, env) {
+function serve(exe, frd, dir, env, onStart) {
   return new Promise((resolve, reject) => {
     const child = spawn(exe, ['--serve', frd, '--serve-dir', dir], { env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     const pending = new Map();    // field id -> {resolve, reject}[]
@@ -18,6 +18,7 @@ function serve(exe, frd, dir, env) {
       pending.clear();
     };
     child.stderr.on('data', d => { errors = (errors + d).slice(-2000); });
+    onStart?.(() => { lost('closed'); child.kill(); });
     child.stdin.on('error', () => {});
     child.on('error', e => lost('cannot run ccxview: ' + e.message));
     child.on('close', code => lost(`ccxview stopped (${code}) ${errors}`.trim()));

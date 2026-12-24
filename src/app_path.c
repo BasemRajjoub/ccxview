@@ -481,7 +481,9 @@ void refresh_hist(void) {
         return;
     }
     float* buf = NULL; size_t cap = 0;
-    if (G.field_src == 0) app_remote_rows(nodes, nn);   /* a large model: not whole fields for one curve */
+    bool whole = false;       /* section forces come from the nodes through the thickness too */
+    for (int s = 0; s < ns; s++) { const int k = find_field(s, G.field_name); if (k >= 0) { whole = shell_field(&G.frd.steps[s].fields[k]); break; } }
+    if (G.field_src == 0 && !whole) app_remote_rows(nodes, nn);   /* a large model: not whole fields for one curve */
     for (int s = 0; s < ns; s++) {
         int fi = find_field(s, G.field_name);
         if (fi < 0) continue;
