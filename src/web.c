@@ -6,6 +6,7 @@
 #include "filedlg.h"
 #include "cfg.h"
 #include "os.h"
+#include "app_remote.h"
 #include <sys/stat.h>
 #include "sokol_app.h"
 
@@ -70,9 +71,14 @@ EM_JS(int, web_pick_path, (char* out, int n), {
 
 void cv_web_init(void) { web_settings_forget(); }
 
+EM_JS(void, web_want, (int id), { if (Module.cvWant) Module.cvWant(id >>> 0); });
+void cv_web_want(uint32_t id) { web_want((int)id); }
+EMSCRIPTEN_KEEPALIVE void cv_web_field(uint32_t id, float* vals, size_t nfloats) { app_remote_arrived(id, vals, nfloats); }
+EMSCRIPTEN_KEEPALIVE void cv_web_field_failed(uint32_t id, const char* why) { app_remote_failed(id, why); }
+
 /* from the page's script, before main: a file it read into the heap itself */
-EMSCRIPTEN_KEEPALIVE void cv_web_file(const char* path, char* data, size_t size) {
-    cv_map_hold(path, data, size, false);
+EMSCRIPTEN_KEEPALIVE void cv_web_file(const char* path, char* data, size_t size, int once) {
+    cv_map_hold(path, data, size, once != 0);
 }
 
 void cv_web_set_title(const char* title) { web_set_title(title); }

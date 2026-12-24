@@ -8,9 +8,12 @@ const http = require('http');
 const crypto = require('crypto');
 const { spawn, execFileSync } = require('child_process');
 const agents = require('./agents');
+const { serve } = require('./dataserver');
 
 const HOME = path.join(os.homedir(), '.ccxview-vscode');
 const BRIDGES = path.join(HOME, 'bridges');
+const MAX_INDEX = 1.2e9;   // the mesh the tab can still build a view of (with room for fields)
+let serveDirs = 0;
 const SIBLINGS = /\.(frd|inp|dat|sta|cvg|cel|nam|ccxview|fbd)$/i;
 
 const views = new Map();        // key(fsPath) -> view
@@ -23,6 +26,14 @@ const BUNDLED = {
   'linux-x64': 'linux-x64/ccxview', 'darwin-arm64': 'darwin-arm64/ccxview',
 };
 const PLATFORM = process.platform + '-' + process.arch;
+
+// data directories of extension hosts that are gone
+function sweep(root) {
+  for (const n of fs.existsSync(root) ? fs.readdirSync(root) : []) {
+    try { process.kill(Number(n.split('-')[0]), 0); }
+    catch { fs.rmSync(path.join(root, n), { recursive: true, force: true }); }
+  }
+}
 
 // null: no native ccxview for this machine (the tab still works, it is WebAssembly)
 function executable(ctx) {
@@ -101,10 +112,27 @@ class View {
     this.ready = false;
     this.failed = false;
     this.log = [];
+    this.stopServer();
+    const size = p => fs.statSync(p).size;
     let bytes = 0;
-    for (const p of files.values()) bytes += fs.statSync(p).size;
-    const limit = vscode.workspace.getConfiguration('ccxview').get('maxTabFileMB') * 1e6;
-    if (bytes > limit) return this.refuse(bytes, limit);
+    for (const p of files.values()) bytes += size(p);
+    const config0 = vscode.workspace.getConfiguration('ccxview');
+    const limit = config0.get('maxTabFileMB') * 1e6;
+    if (bytes > limit) {
+      // too large to read into the page: the .frd stays with a native ccxview
+      const stem = path.basename(this.file, path.extname(this.file)).toLowerCase();
+      const main = [...files].find(([n]) => n.toLowerCase() === stem + '.frd');
+      const rest = [...files].filter(([n]) => !/\.frd$/i.test(n));
+      const fits = rest.reduce((s, [, p]) => s + size(p), 0) <= limit;
+      const exe = executable(this.ctx);
+      if (!main || !fits || !exe || this.args.includes('--compare') || config0.get('largeFiles') !== 'auto')
+        return this.refuse(bytes, limit);
+      this.served = { exe, frd: main[1], name: main[0] };
+      for (const n of [...files.keys()]) if (/^[^/]*\.frd$/i.test(n)) files.delete(n);
+      this.served.dir = path.join(this.ctx.globalStorageUri.fsPath, 'serve', process.pid + '-' + (++serveDirs));
+      fs.mkdirSync(this.served.dir, { recursive: true });
+      roots.add(this.served.dir);
+    }
     web.options = {
       enableScripts: true,
       localResourceRoots: [media, ...[...roots].map(r => vscode.Uri.file(r))],
@@ -114,6 +142,7 @@ class View {
       script: web.asWebviewUri(vscode.Uri.joinPath(media, 'ccxview.js')).toString(),
       files: [...files].map(([name, p]) => ({ name, url: web.asWebviewUri(vscode.Uri.file(p)).toString(), size: fs.statSync(p).size })),
       argv: ['/ccx/' + path.basename(this.file), '--verbose', ...argv],
+      served: this.served?.name,
       nonce,
     };
     web.html = `<!doctype html>
@@ -132,6 +161,42 @@ class View {
 <script nonce="${nonce}">window.CCX = ${JSON.stringify(config).replace(/</g, '\\u003c')};</script>
 <script nonce="${nonce}" src="${web.asWebviewUri(vscode.Uri.joinPath(media, 'boot.js'))}"></script>
 </body></html>`;
+  }
+
+  stopServer() {
+    const s = this.served;
+    this.served = null;
+    if (!s) return;
+    s.server?.dispose();
+    fs.rmSync(s.dir, { recursive: true, force: true });
+  }
+
+  async startServer() {
+    const s = this.served, web = this.panel.webview;
+    const block = f => ({ url: web.asWebviewUri(vscode.Uri.file(f.path)).toString(), size: f.bytes });
+    const post = m => { if (this.served === s) web.postMessage(m); };
+    try {
+      makeRunnable(s.exe);
+      const server = await serve(s.exe, s.frd, s.dir, process.env);
+      if (this.served !== s) return server.dispose();
+      s.server = server;
+      const ix = server.index;
+      this.log.push(`served: ${ix.nodes} nodes, ${ix.elems} elements, ${ix.steps} steps, index ${sizeText(ix.bytes)}`);
+      if (ix.bytes > MAX_INDEX) throw new Error('the mesh alone is too large for the tab: use the native ccxview');
+      post({ type: 'index', name: s.name, ...block(ix) });
+    } catch (e) { post({ type: 'index', error: e.message }); }
+  }
+
+  async sendField(id) {
+    const s = this.served;
+    if (!s?.server) return;
+    let m;
+    try {
+      const f = await s.server.get(id);
+      s.sent = (s.sent || new Map()).set(id, f.path);
+      m = { type: 'field', id, name: 'field ' + id, url: this.panel.webview.asWebviewUri(vscode.Uri.file(f.path)).toString(), size: f.bytes };
+    } catch (e) { m = { type: 'field', id, error: e.message }; }
+    if (this.served === s) this.panel.webview.postMessage(m);
   }
 
   // The model is too large for the tab (it is read into the page's memory): say so instead of failing.
@@ -169,6 +234,11 @@ if (b) b.onclick = () => api.postMessage({ type: 'openNative' });</script>
     else if (m.type === 'ready') {
       this.ready = true;
       for (const w of this.waiters.splice(0)) w();
+    } else if (m.type === 'boot') this.startServer();
+    else if (m.type === 'want') this.sendField(m.id);
+    else if (m.type === 'got') {
+      const f = this.served?.sent?.get(m.id);
+      if (f) fs.rm(f, () => {});
     } else if (m.type === 'openNative') vscode.commands.executeCommand('ccxview.openNative', vscode.Uri.file(this.file));
     else if (m.type === 'shot') {
       const done = this.shots.get(m.id);
@@ -219,6 +289,7 @@ function provider(ctx) {
       panel.onDidDispose(() => {
         clearTimeout(timer);
         watcher.dispose();
+        view.stopServer();
         if (views.get(k) === view) views.delete(k);
       });
     },
@@ -241,7 +312,7 @@ async function show(file, args, beside) {
     for (let i = 0; i < 100 && !(view = views.get(k)); i++) await new Promise(r => setTimeout(r, 100));
     if (!view) throw new Error('the view did not open');
   }
-  await view.waitReady();
+  await view.waitReady(view.served ? 600000 : 90000);
   return { file, ready: view.ready, log: view.log.slice(-40) };
 }
 
@@ -334,6 +405,7 @@ async function connectAgents(mcp) {
 
 function activate(ctx) {
   fs.mkdirSync(BRIDGES, { recursive: true });
+  sweep(path.join(ctx.globalStorageUri.fsPath, 'serve'));
   // a path that survives extension updates, for agents configured outside VS Code
   const mcp = path.join(HOME, 'mcp.js');
   fs.copyFileSync(path.join(ctx.extensionPath, 'mcp.js'), mcp);

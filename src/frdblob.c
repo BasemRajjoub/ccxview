@@ -127,6 +127,11 @@ bool cv_frdblob_write(const cv_frd* f, uint64_t src_bytes, FILE* o) {
     return ok && fseek(o, 0, SEEK_SET) == 0 && fwrite(&h, sizeof h, 1, o) == 1;
 }
 
+bool cv_frdblob_is(const char* data, size_t size);
+uint64_t cv_frdblob_src_bytes(const char* data, size_t size) {
+    return size >= sizeof(blob_head) && cv_frdblob_is(data, size) ? ((const blob_head*)data)->src_bytes : 0;
+}
+
 bool cv_frdblob_is(const char* data, size_t size) { return size >= 8 && !memcmp(data, MAGIC, 8); }
 
 typedef struct { const char* p; size_t left; } reader;

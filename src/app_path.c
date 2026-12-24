@@ -2,6 +2,7 @@
    pick markers, picking its ends, a ray into the solid, the samples, CSV) and
    the history plot (the field at one node over every step). */
 #include "app_int.h"
+#include "app_remote.h"
 #include "calc.h"
 #include "gauss.h"
 #include "path.h"
@@ -447,6 +448,7 @@ const float* step_field_get(void* ud, int s, int fi) {
 
 void refresh_hist(void) {
     if (!G.hist_open || !G.loaded) return;
+    if (app_remote_refuse("history plot")) { G.hist_open = false; return; }
     char key[480];
     snprintf(key, sizeof key, "%s|%d|%d|%g|%g|%g|%u|%u|%d|%d|%d|%s", G.field_name, G.comp, G.csys, G.csys_o[0], G.csys_o[1],
              G.csys_o[2], G.hist_node, G.hist_elem, G.elem_mode, G.field_src, G.frd.n_steps, G.field_src == 2 ? G.calc_expr : "");

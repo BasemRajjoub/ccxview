@@ -134,6 +134,12 @@
           "default": 1500,
           "description": "Largest model (MB, with the files beside it) that is read whole into the tab."
         },
+        "ccxview.largeFiles": {
+          "type": "string",
+          "enum": ["auto", "off"],
+          "default": "auto",
+          "description": "Models above ccxview.maxTabFileMB: auto keeps the .frd with a native ccxview, which feeds the tab field by field (no history plots, play, compare or multi-step exports); off only offers the native window."
+        },
         "ccxview.reloadOnChange": {
           "type": "boolean",
           "default": true,

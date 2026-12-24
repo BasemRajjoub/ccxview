@@ -24,6 +24,19 @@ or on a private X server if Xvfb is installed. On a machine without a desktop, i
 **Other systems** (Linux on Arm, Intel Macs): the tab works; for the rest build ccxview
 and set `ccxview.executable` to it.
 
+## Large results
+
+Above `ccxview.maxTabFileMB` (1500 MB) the tab does not read the `.frd` itself: the bundled
+native ccxview reads it on disk and sends the tab the mesh once, then each field as it is
+shown. A 14 GB result with many increments opens this way. The mesh still has to fit in the
+tab: 10 million hex elements did in a test.
+
+Not in the tab for such a model (use the native ccxview): history plots, play, compare,
+reload from inside the view, integrals over the increments, VTK, PVD, animation and report
+export. The agents' tools run natively and are not affected.
+
+`ccxview.largeFiles: off` offers the native window instead.
+
 ## Ask your agent
 
 - "What's the max von Mises stress in each step of beam.frd, and where?"

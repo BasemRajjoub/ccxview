@@ -13,6 +13,7 @@ void cv_web_set_title(const char* title);     /* the browser tab title, as the n
 void cv_web_exported(const char* path);       /* offer a file from the memory FS as a download */
 void cv_web_pick_start(int kind);             /* browser file picker for a CV_DLG_* kind; poll with cv_web_pick_poll */
 int  cv_web_pick_poll(char* out, size_t n);   /* CV_DLG_* state, path on CV_DLG_DONE */
+void cv_web_want(uint32_t id);               /* a served model: ask the page for field id */
 void cv_web_fetch_drops(void);                /* after SAPP_EVENTTYPE_FILES_DROPPED: pull the files in, open them */
 #define CV_EXPORTED(path)       cv_web_exported(path)
 #define CV_SETTINGS_SAVED(path) ((void)0)

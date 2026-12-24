@@ -69,6 +69,13 @@
     if (n !== f.size) throw new Error(f.name + ' changed while it was read');
     return ptr;
   };
+  // a block the server wrote: into the heap, then registered under a path (once: freed when read)
+  const hold = (path, ptr, size, once) => {
+    const len = path.length * 4 + 1, name = Module._malloc(len);
+    Module.stringToUTF8(path, name, len);
+    Module._cv_web_file(name, ptr, size, once);
+    Module._free(name);
+  };
   const put = async f => {
     const p = '/ccx/' + f.name;
     Module.FS.mkdirTree(p.slice(0, p.lastIndexOf('/')));
@@ -78,23 +85,62 @@
     }
     const ptr = await intoHeap(f);
     Module.FS.writeFile(p, new Uint8Array(0));    // it has to exist: the deck beside it is looked for
-    const len = p.length * 4 + 1, name = Module._malloc(len);
-    Module.stringToUTF8(p, name, len);
-    Module._cv_web_file(name, ptr, f.size);
-    Module._free(name);
+    hold(p, ptr, f.size, 0);
   };
+
+  // A model too large for the tab (C.served): its .frd stays with the native ccxview, which
+  // sends the mesh once and then single fields.
+  let indexed, waiting = 0;
+  const index = new Promise((res, rej) => { indexed = { res, rej }; });
+  const busy = n => {
+    waiting += n;
+    status.textContent = 'loading field...';
+    if (waiting && !status.isConnected) document.body.appendChild(status);
+    else if (!waiting) status.remove();
+  };
+  const putIndex = async () => {
+    status.textContent = 'reading ' + C.served + ' (a large file takes a while)...';
+    vscode.postMessage({ type: 'boot' });
+    const f = await index;
+    const ptr = await intoHeap(f);
+    const p = '/ccx/' + C.served;
+    Module.FS.mkdirTree('/ccx');
+    Module.FS.writeFile(p, new Uint8Array(0));
+    hold(p, ptr, f.size, 1);
+  };
+  const field = async m => {
+    try {
+      if (m.error) throw new Error(m.error);
+      const ptr = await intoHeap(m);
+      Module._cv_web_field(m.id, ptr, m.size / 4);
+    } catch (e) {
+      const len = e.message.length * 4 + 1, why = Module._malloc(len);
+      Module.stringToUTF8(e.message, why, len);
+      Module._cv_web_field_failed(m.id, why);
+      Module._free(why);
+    }
+    busy(-1);
+    vscode.postMessage({ type: 'got', id: m.id });
+  };
+  window.addEventListener('message', e => {
+    const m = e.data;
+    if (m.type === 'index') m.error ? indexed.rej(new Error(m.error)) : indexed.res(m);
+    else if (m.type === 'field') field(m);
+  });
 
   window.Module = {
     canvas,
     arguments: C.argv,
     noInitialRun: true,
+    cvWant: id => { busy(1); vscode.postMessage({ type: 'want', id }); },
     print: t => { console.log(t); log(t); },
     printErr: t => { console.error(t); log(t); },
     onAbort: what => fail('ccxview stopped: ' + what),
     onRuntimeInitialized: async () => {
       try {
         for (const f of C.files) await put(f);
-      } catch (e) { return fail('could not read the model: ' + e.message); }
+        if (C.served) await putIndex();
+      } catch (e) { return fail('could not read the model: ' + (e?.message || e?.stack || String(e))); }
       status.remove();
       Module.callMain(C.argv);
       // main() loads the model on this thread; report once a few frames are drawn

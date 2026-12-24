@@ -1,6 +1,8 @@
 /* app_load.c -- background loading (.frd / .inp / .fbd / .dat / .sta), the skin
    job after group changes, taking a finished job into G, and the open dialog. */
 #include "app_int.h"
+#include "app_remote.h"
+#include "frdblob.h"
 #include "gpu.h"
 #include "calc.h"
 #include "web.h"
@@ -136,6 +138,8 @@ static void worker_load(void* p) {
     } else if (frd_path[0]) {
         if (!cv_map_open(&j->map, frd_path)) {
             snprintf(j->err, sizeof j->err, "cannot open %s", frd_path);
+        } else if (cv_frdblob_is(j->map.data, j->map.size)) {
+            j->ok = app_remote_load(&j->frd_out, j->map.data, j->map.size, j->err, sizeof j->err);
         } else if (!cv_frd_parse(&j->frd_out, j->map.data, j->map.size)) {
             snprintf(j->err, sizeof j->err, "out of memory reading %s", frd_path);
         } else {
@@ -148,6 +152,10 @@ static void worker_load(void* p) {
         j->ok = true;
     } else if (j->has_fbd) {                   /* geometry only, no mesh */
         j->ok = true;
+    }
+    if (j->ok && frd_path[0] && j->map.size && cv_frdblob_is(j->map.data, j->map.size)) {
+        j->src_bytes = cv_frdblob_src_bytes(j->map.data, j->map.size);
+        cv_map_close(&j->map);                 /* everything is copied out: free it */
     }
     if (j->ok && (!cv_groups_build(&j->groups, &j->frd_out) || !cv_skin_build_opt(&j->skin, &j->frd_out, NULL, j->crease, j->mid))) {
         snprintf(j->err, sizeof j->err, "out of memory building the surface");
@@ -183,6 +191,7 @@ static bool job_start(int kind, void (*fn)(void*)) {
     j->kind = kind;
     j->done = false;
     j->err[0] = 0;
+    j->src_bytes = 0;
     j->started = cv_now();
     if (!cv_thread_start(&j->thread, fn, j)) {
         j->kind = JOB_NONE;
@@ -365,7 +374,8 @@ static void apply_load(cv_job* j) {
     G.loaded = true; G.orbit_pivot_on = false;
     G.stl_model = j->stl_model;
     G.stl_binary = j->stl_binary;
-    G.file_bytes = G.map.size ? G.map.size : cv_file_size(G.path);
+    G.file_bytes = j->src_bytes ? j->src_bytes : G.map.size ? G.map.size : cv_file_size(G.path);
+    j->src_bytes = 0;
     G.field_src = 0;
     free(G.vis); G.vis = NULL;
     G.eye_hide_on = false;
@@ -860,7 +870,7 @@ void app_open(const char* path) {
 }
 
 void app_reload(void) {
-    if (!G.loaded || app_busy()) return;
+    if (!G.loaded || app_busy() || app_remote_refuse("reload")) return;
     G.reload_keep = true;
     G.keep_step = G.step;
     G.keep_comp = G.comp;

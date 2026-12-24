@@ -110,6 +110,7 @@ typedef struct {
     bool      ok;
     char      err[256];
     cv_map    map;
+    uint64_t  src_bytes;          /* a served model: the .frd's size */
     cv_frd    frd_out;
     cv_groups groups;
     cv_skin   skin;

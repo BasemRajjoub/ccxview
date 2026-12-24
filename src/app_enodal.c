@@ -5,6 +5,7 @@
    CV_AUX_ELEMTRI, a shell's in two sets (the face its normal leaves and the reverse), each
    drawn with the faces on that side only, a hair in front of any solid face under it. */
 #include "app_int.h"
+#include "app_remote.h"
 #include "elemnodal.h"
 #include "eclass.h"
 #include <math.h>
@@ -117,7 +118,9 @@ static bool decode(int fi, int idx) {
     size_t ns = cv_frd_slots(&G.frd);
     float* v = malloc(CV_MAX(ns, 1) * (size_t)d->ncomp * sizeof *v);
     if (!v) { cv_msg_add(&G.msgs, 0, false, "out of memory decoding a field"); return false; }
+    app_remote_miss_clear();
     cv_frd_read_elnod(&G.frd, d, v, &G.msgs);
+    if (app_remote() && app_remote_missed()) { free(v); return false; }
     units_apply(d->name, d->ncomp, v, ns);
     E.raw[idx] = v;
     return true;

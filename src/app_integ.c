@@ -6,6 +6,7 @@
    region is found, each step's field decoded (as the history does) and the rows
    kept for the Integrals window and its CSV. */
 #include "app_int.h"
+#include "app_remote.h"
 #include "integ.h"
 #include "calc.h"
 #include "export.h"     /* cv_fprintf */
@@ -256,6 +257,7 @@ void refresh_integ(void) {
     float* P = nv ? malloc(N * nv * sizeof *P) : NULL;
     float* r = cyl ? malloc(N * ncomp * sizeof *r) : NULL;
     if (!GI.step || !GI.t || !GI.size || !GI.val || (nv && !P) || (cyl && !r)) { free(P); free(r); rows_free(); return; }
+    if (app_remote_refuse("integrals over the increments")) { free(P); free(r); rows_free(); return; }
     step_scratch scr = { NULL, 0 };
     uint32_t skipped = 0, missing = 0;
     /* the values come in the units shown (units_apply), the mesh in the model's: the

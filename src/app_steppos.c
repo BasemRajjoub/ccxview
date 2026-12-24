@@ -1,6 +1,7 @@
 /* app_steppos.c -- the step bar's positions with the optional t = 0 (steppos.h):
    the UI, keys, play and the step export move by position, the rest by increment. */
 #include "app_int.h"
+#include "app_remote.h"
 #include "steppos.h"
 
 /* static runs only: a mode shape or a steady-state response has no unloaded "before" */
@@ -24,6 +25,7 @@ void app_set_pos(int pos) {
 
 /* between two increments (smooth steps) "back" goes to the one just before, not the one before that */
 void app_play_toggle(void) {
+    if (!G.playing && app_remote_refuse("play")) return;
     G.playing = !G.playing;
     G.last_tick = 0;
     if (G.playing && G.play_mode == 2 && app_step_count() > 1 && app_step_pos() == app_step_count() - 1) app_set_pos(0);

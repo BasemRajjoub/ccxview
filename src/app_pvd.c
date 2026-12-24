@@ -2,6 +2,7 @@
    a few within a frame's time budget) per frame, so the window keeps drawing, shows a
    progress box and can cancel. The writer is export_vtu.c's cv_pvd_*; no threads. */
 #include "app_int.h"
+#include "app_remote.h"
 #include "export_vtu.h"
 #include "web.h"
 
@@ -62,6 +63,7 @@ void app_pvd_finish_now(void) {
 /* <model>_paraview/ and <model>_paraview.pvd beside the model: all nodal fields of each
    increment, visible elements only */
 bool app_export_pvd(void) {
+    if (app_remote_refuse("PVD export")) return false;
     if (!G.loaded || g_run) return false;
     char dir[1024], name[256];
     snprintf(dir, sizeof dir, "%s", G.path);

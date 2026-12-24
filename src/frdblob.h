@@ -12,6 +12,7 @@ typedef void (*cv_blob_vals_fn)(void* user, uint32_t id, const float* vals, size
 
 bool cv_frdblob_write(const cv_frd* f, uint64_t src_bytes, FILE* o);
 bool cv_frdblob_is(const char* data, size_t size);
+uint64_t cv_frdblob_src_bytes(const char* data, size_t size);   /* the .frd's size, 0: no blob */
 /* f as cv_frd_parse leaves it, but with no data: each field's data_off is its id, and the
    caller sets f->gen. false: err says why, f is empty. */
 bool cv_frdblob_load(cv_frd* f, const char* data, size_t size, cv_blob_vals_fn vals, void* user, char* err, size_t errn);

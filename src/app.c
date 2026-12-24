@@ -14,6 +14,7 @@
 #include "export.h"
 #include "export_vtu.h"
 #include "serve.h"
+#include "app_remote.h"
 #include "video.h"
 #include "gif.h"
 #include "webpenc.h"
@@ -493,6 +494,7 @@ static void frame(void) {
     if (cv_prof_on) prof_nav_events();
     bool was_busy = app_busy(), was_dlg = G.dlg_running;
     poll_job();
+    app_remote_poll();
     poll_dialog();
     if ((was_busy && !app_busy()) || (was_dlg && !G.dlg_running)) app_wake();     /* a load or dialog finished */
     poll_watch();
@@ -901,6 +903,7 @@ static const char* step_tag(char* b, size_t n) {
 /* the Export section's animation export: what to loop through, and whether
    the frames become PNGs, an MP4 or a GIF */
 void app_export_animation(void) {
+    if (app_remote_refuse("animation export")) return;
     if (!G.loaded || G.video || G.seq_left > 0) return;
     int fps = CV_MAX(G.exp_fps, 1);
     if (G.exp_kind == 1) {                        /* every step once, held as long as play shows it */
@@ -949,6 +952,7 @@ void app_export_cancel(void) {
 
 
 bool app_export_data(bool vtk) {
+    if (vtk && app_remote_refuse("VTK export")) return false;
     if (!G.loaded) return false;
     char base[1024], path[1100], tag[24];
     snprintf(base, sizeof base, "%s", G.path);

@@ -1,5 +1,5 @@
 // Drives the extension in a real VS Code, with its own HOME and profile:
-//   DISPLAY=:77 node scripts/vscode-e2e.mjs WORKDIR MODEL [--settings JSON] [--shot OUT.png] [-- ccxview args]
+//   DISPLAY=:77 node scripts/vscode-e2e.mjs WORKDIR MODEL [--settings JSON] [--shot OUT.png] [--wait S] [-- ccxview args]
 // prints the view's log; exit 0 when the view loaded the model.
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -9,11 +9,11 @@ const argv = process.argv.slice(2);
 const dash = argv.indexOf('--');
 const viewArgs = dash < 0 ? [] : argv.splice(dash).slice(1);
 const opt = name => { const i = argv.indexOf(name); return i < 0 ? null : argv.splice(i, 2)[1]; };
-const settings = opt('--settings'), shot = opt('--shot');
+const settings = opt('--settings'), shot = opt('--shot'), wait = +(opt('--wait') ?? 4);
 const [work, model] = argv.map(a => path.resolve(a));
 const root = path.resolve(import.meta.dirname, '..');
 const home = path.join(work, 'home'), data = path.join(work, 'data');
-fs.rmSync(work, { recursive: true, force: true });
+fs.rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
 for (const d of [home, path.join(data, 'User'), path.join(work, 'ext')]) fs.mkdirSync(d, { recursive: true });
 fs.writeFileSync(path.join(data, 'User', 'settings.json'), JSON.stringify({
   'security.workspace.trust.enabled': false, 'workbench.startupEditor': 'none', 'update.mode': 'none',
@@ -47,7 +47,7 @@ try {
   const t0 = Date.now();
   const r = await post('/show', { file: model, args: viewArgs });
   console.log(`ready=${r.ready} after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
-  await sleep(4000);
+  await sleep(wait * 1000);
   console.log((await post('/logs', { file: model })).log?.join('\n') ?? r);
   if (shot) {
     const s = await post('/screenshot', { file: model });
