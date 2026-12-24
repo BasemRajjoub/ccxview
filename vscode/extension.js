@@ -67,6 +67,15 @@ function modelFiles(file) {
   return out;
 }
 
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const sizeText = n => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(n / 1e6)) + ' MB';
+
+// A native window can open where this extension runs: not over SSH without a display.
+function canOpenNative(ctx) {
+  if (!executable(ctx)) return false;
+  return !vscode.env.remoteName || !!(process.env.DISPLAY || process.env.WAYLAND_DISPLAY);
+}
+
 class View {
   constructor(ctx, file, panel, args) {
     Object.assign(this, { ctx, file, panel, args, log: [], waiters: [], shots: new Map(), ready: false });
@@ -89,6 +98,13 @@ class View {
       for (const [rel, p] of modelFiles(abs)) { files.set(sub + '/' + rel, p); roots.add(path.dirname(p)); }
       return '/ccx/' + sub + '/' + path.basename(abs);
     });
+    this.ready = false;
+    this.failed = false;
+    this.log = [];
+    let bytes = 0;
+    for (const p of files.values()) bytes += fs.statSync(p).size;
+    const limit = vscode.workspace.getConfiguration('ccxview').get('maxTabFileMB') * 1e6;
+    if (bytes > limit) return this.refuse(bytes, limit);
     web.options = {
       enableScripts: true,
       localResourceRoots: [media, ...[...roots].map(r => vscode.Uri.file(r))],
@@ -100,8 +116,6 @@ class View {
       argv: ['/ccx/' + path.basename(this.file), '--verbose', ...argv],
       nonce,
     };
-    this.ready = false;
-    this.log = [];
     web.html = `<!doctype html>
 <html><head>
 <meta charset="utf-8">
@@ -120,13 +134,43 @@ class View {
 </body></html>`;
   }
 
+  // The model is too large for the tab (it is read into the page's memory): say so instead of failing.
+  refuse(bytes, limit) {
+    const web = this.panel.webview;
+    const native = canOpenNative(this.ctx);
+    const nonce = crypto.randomBytes(16).toString('hex');
+    const why = `${path.basename(this.file)} needs ${sizeText(bytes)}; the tab takes up to ${sizeText(limit)} (setting ccxview.maxTabFileMB).`;
+    const how = native ? 'The native ccxview reads it directly from disk.'
+      : 'The file is on the remote machine: copy it to your computer and open it with ccxview there.';
+    web.options = { enableScripts: true, localResourceRoots: [] };
+    web.html = `<!doctype html>
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline';">
+<style>body { font: 14px system-ui, sans-serif; padding: 3em; } button { padding: 6px 14px; cursor: pointer; }</style>
+</head><body>
+<h3>Too large for the VS Code tab</h3>
+<p>${esc(why)}</p><p>${esc(how)}</p>
+${native ? '<button id="open">Open in ccxview</button>' : ''}
+<script nonce="${nonce}">const api = acquireVsCodeApi(); const b = document.getElementById('open');
+if (b) b.onclick = () => api.postMessage({ type: 'openNative' });</script>
+</body></html>`;
+    this.fail(why + ' ' + how + ' For an AI agent: ccxview_image and ccxview_values read it without the tab.');
+  }
+
+  fail(text) {
+    this.failed = true;
+    this.log.push(text);
+    for (const w of this.waiters.splice(0)) w();
+  }
+
   onMessage(m) {
     if (m.type === 'log') { this.log.push(m.text); if (this.log.length > 1000) this.log.splice(0, 500); }
-    else if (m.type === 'ready' || m.type === 'failed') {
-      this.ready = m.type === 'ready';
-      if (m.text) this.log.push(m.text);
+    else if (m.type === 'failed') { this.ready = false; this.fail(m.text || 'failed'); }
+    else if (m.type === 'ready') {
+      this.ready = true;
       for (const w of this.waiters.splice(0)) w();
-    } else if (m.type === 'shot') {
+    } else if (m.type === 'openNative') vscode.commands.executeCommand('ccxview.openNative', vscode.Uri.file(this.file));
+    else if (m.type === 'shot') {
       const done = this.shots.get(m.id);
       this.shots.delete(m.id);
       if (done) done(m);
@@ -137,7 +181,7 @@ class View {
   }
 
   waitReady(ms = 90000) {
-    if (this.ready) return Promise.resolve();
+    if (this.ready || this.failed) return Promise.resolve();
     return new Promise(res => { this.waiters.push(res); setTimeout(res, ms); });
   }
 

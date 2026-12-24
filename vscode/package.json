@@ -129,6 +129,11 @@
           "default": "",
           "description": "Path to a native ccxview executable, used for the native window and the agents' headless tools. Empty: the one bundled with the extension (Windows x64, Linux x64, macOS Apple Silicon)."
         },
+        "ccxview.maxTabFileMB": {
+          "type": "number",
+          "default": 1500,
+          "description": "Largest model (MB, with the files beside it) that is read whole into the tab."
+        },
         "ccxview.reloadOnChange": {
           "type": "boolean",
           "default": true,
