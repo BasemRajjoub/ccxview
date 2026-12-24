@@ -13,6 +13,7 @@
 #include "log.h"
 #include "export.h"
 #include "export_vtu.h"
+#include "serve.h"
 #include "video.h"
 #include "gif.h"
 #include "webpenc.h"
@@ -1491,6 +1492,7 @@ sapp_desc sokol_main(int argc, char* argv[]) {
     cv_gpu_remember_args(argc, argv);
     bool software = cv_gpu_is_software_run();
     const char* check = NULL;
+    const char* serve = NULL, * serve_dir = NULL;
     bool size_set = false, crash_test = false;
     { char lp[2048]; const char* l = cv_getenv("CCXVIEW_LOG", lp, sizeof lp); if (l) cv_log_open(l); }
     for (int i = 1; i < argc; i++) {
@@ -1614,6 +1616,8 @@ sapp_desc sokol_main(int argc, char* argv[]) {
         else if (!strcmp(argv[i], "--log") && i + 1 < argc) cv_log_open(argv[++i]);
         else if (!strcmp(argv[i], "--verbose")) cv_log_set_verbose(true);
         else if (!strcmp(argv[i], "--check") && i + 1 < argc) check = argv[++i];
+        else if (!strcmp(argv[i], "--serve") && i + 1 < argc) serve = argv[++i];
+        else if (!strcmp(argv[i], "--serve-dir") && i + 1 < argc) serve_dir = argv[++i];
         else if (!strcmp(argv[i], "--ui-test") && i + 1 < argc) O.ui_test = argv[++i];
         else if (!strcmp(argv[i], "--toolbar") && i + 1 < argc && O.nopts < 32) {      /* the bar's ids for this run: "id,id,|,id" */
             static char tb_opt[1100];
@@ -1745,6 +1749,10 @@ sapp_desc sokol_main(int argc, char* argv[]) {
         else O.argv_path = argv[i];
     }
     if (check) exit(app_check(check));      /* headless: parse, print the messages, no window */
+    if (serve) {
+        if (!serve_dir) { fprintf(stderr, "--serve FILE needs --serve-dir DIR\n"); exit(2); }
+        exit(cv_serve(serve, serve_dir));
+    }
     if (O.integ_csv) {                       /* headless: the integrals' CSV, no window */
         if (!O.integ || !O.argv_path) { fprintf(stderr, "--integrate-csv OUT needs a model and --integrate KIND:TARGET\n"); exit(1); }
         exit(app_integ_headless(O.argv_path, O.integ, O.field, O.integ_csv));

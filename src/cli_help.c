@@ -16,6 +16,8 @@ static const char help[] =
 "  -v, --version              the version, then quit\n"
 "  --about                    who made it, its licence, the libraries it uses\n"
 "  --check FILE               parse headless, print the messages, then quit\n"
+"  --serve FILE               feed a large .frd to the VS Code tab (no window)\n"
+"  --serve-dir DIR            with --serve: where its blocks are written\n"
 "  --check-cmds               check the feature table, then quit\n"
 "  --opt KEY=VALUE            any ccxview.ini setting for this run (repeatable)\n"
 "  --no-sidecar               neither read nor write the model's .ccxview\n"

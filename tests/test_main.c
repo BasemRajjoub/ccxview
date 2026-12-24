@@ -25,6 +25,7 @@ static int g_fail = 0, g_checks = 0;
     __FILE__, __LINE__, #a, #b, _a, _b); } } while (0)
 
 #include "t_cfg.h"
+#include "t_frdblob.h"
 #include "t_os.h"
 #include "t_idlist.h"
 #include "t_export.h"
@@ -1750,6 +1751,9 @@ static void test_localsys_requests(void) {
 int main(void) {
     test_gpu_env();
     test_calc();
+    t_frdblob_file("samples/elements/elements.frd");
+    t_frdblob_file("samples/shellplate/shellplate.frd");
+    t_frdblob_file("samples/gears/gears.frd");
     test_units();
     test_acce();
     test_numfmt();

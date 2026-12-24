@@ -1054,7 +1054,9 @@ void cv_frd_read_elnod(const cv_frd* f, const cv_field_desc* d, float* out, cv_m
     const int nc = d->ncomp;
     const size_t slots = cv_frd_slots(f), total = slots * (size_t)nc;
     for (size_t i = 0; i < total; i++) out[i] = NAN;
-    if (!d->elnod || d->data_off >= f->size) return;
+    if (!d->elnod) return;
+    if (f->gen) { f->gen(f->gen_user, d, out); return; }
+    if (d->data_off >= f->size) return;
     size_t unknown = 0, badpos = 0;
     char buf[120];
 
