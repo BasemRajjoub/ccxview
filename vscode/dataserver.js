@@ -26,13 +26,16 @@ function serve(exe, frd, dir, env) {
       try { m = JSON.parse(line); } catch { return; }
       if (m.ready) {
         opened = true;
+        let tag = 0x80000000;
+        const ask = (id, command) => new Promise((res, rej) => {
+          if (gone) return rej(gone);
+          if (!pending.has(id)) { pending.set(id, []); child.stdin.write(command + '\n'); }
+          pending.get(id).push({ resolve: res, reject: rej });
+        });
         resolve({
           index: { path: path.join(dir, m.file), bytes: m.bytes, nodes: m.nodes, elems: m.elems, steps: m.steps },
-          get: id => new Promise((res, rej) => {
-            if (gone) return rej(gone);
-            if (!pending.has(id)) { pending.set(id, []); child.stdin.write(`get ${id >>> 0}\n`); }
-            pending.get(id).push({ resolve: res, reject: rej });
-          }),
+          get: id => ask(id >>> 0, `get ${id >>> 0}`),
+          series: (name, nodes) => { const t = ++tag; return ask(t, `series ${t} ${name} ${nodes.join(' ')}`); },
           dispose: () => { lost('closed'); child.stdin.end(); child.kill(); },
         });
       } else if (m.id !== undefined) {

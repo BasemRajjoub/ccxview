@@ -7,7 +7,6 @@
    put back as it was and the report written. Markdown links the pictures, saved
    beside it (<report>_iso.png ...); a PDF places them and they are removed. */
 #include "app_int.h"
-#include "app_remote.h"
 #include "report.h"
 #include "web.h"
 #include "sokol_app.h"
@@ -109,7 +108,6 @@ static bool write_report(const char* path, bool pdf, unsigned skip, const cv_rep
 }
 
 bool app_export_report(const char* path, bool pdf) {
-    if (app_remote_refuse("report")) return false;
     if (!G.loaded) return false;
     char def[1100];
     default_path(def, sizeof def, pdf);

@@ -962,6 +962,7 @@ int app_field_comps(uint32_t node, char names[][12], float* vals, int max);
 void app_goto_node(uint32_t node);       /* centre the camera on a node, probe it */
 bool app_find(uint32_t id, bool element);/* by file id: probe + centre; false if absent */
 void app_reload(void);                   /* open the same file again, keeping camera, step and field */
+void app_reload_now(void);                    /* app_reload without asking the page's host */
 void app_path_start(uint32_t node);      /* first node of the path; the next pick ends it */
 void app_path_end(uint32_t node);
 void app_path_ray(uint32_t node, int dir);  /* from node along dir (1 inward normal, 2..4 X, Y, Z) to the far face */

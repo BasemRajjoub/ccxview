@@ -27,15 +27,13 @@ and set `ccxview.executable` to it.
 ## Large results
 
 Above `ccxview.maxTabFileMB` (1500 MB) the tab does not read the `.frd` itself: the bundled
-native ccxview reads it on disk and sends the tab the mesh once, then each field as it is
-shown. A 14 GB result with many increments opens this way. The mesh still has to fit in the
-tab: 10 million hex elements did in a test.
+native ccxview reads it on disk, and the tab gets the mesh once and then each field as it is
+needed. Everything works as for a small model; a 14 GB result with many increments opens in
+seconds. Changing increment moves the field into the tab each time (0.6 s at 1 million
+nodes), so Play is slower than in the native program.
 
-Not in the tab for such a model (use the native ccxview): history plots, play, compare,
-reload from inside the view, integrals over the increments, VTK, PVD, animation and report
-export. The agents' tools run natively and are not affected.
-
-`ccxview.largeFiles: off` offers the native window instead.
+The mesh still has to fit in the tab: 10 million hex elements did in a test.
+`ccxview.largeFiles: off` offers the native window instead, as does VS Code in a browser.
 
 ## Ask your agent
 

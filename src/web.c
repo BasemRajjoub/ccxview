@@ -32,6 +32,7 @@ EM_JS(void, web_download, (const char* path), {
    .inp / .sta siblings. kind (CV_DLG_*): 0 a model (an .stl too), 1 an STL to
    import, 2 the .frd to compare with. Module.cvPick: 1 running, 2 done, 0 cancelled. */
 EM_JS(void, web_pick_start, (int kind), {
+    if (Module.cvPickHost && kind != 1) { Module.cvPick = 1; Module.cvPickHost(kind); return; }
     var inp = document.getElementById('cv_open');
     if (!inp) {
         inp = document.createElement('input');
@@ -71,10 +72,56 @@ EM_JS(int, web_pick_path, (char* out, int n), {
 
 void cv_web_init(void) { web_settings_forget(); }
 
-EM_JS(void, web_want, (int id), { if (Module.cvWant) Module.cvWant(id >>> 0); });
-void cv_web_want(uint32_t id) { web_want((int)id); }
-EMSCRIPTEN_KEEPALIVE void cv_web_field(uint32_t id, float* vals, size_t nfloats) { app_remote_arrived(id, vals, nfloats); }
-EMSCRIPTEN_KEEPALIVE void cv_web_field_failed(uint32_t id, const char* why) { app_remote_failed(id, why); }
+/* A blocking read from the extension's server (vscode/fieldhttp.js): nothing else runs
+   meanwhile, so the heap does not move under `out`. */
+EM_JS(int, web_read, (const char* what, double from, char* out, double nbytes, char* err, int errn), {
+    out >>>= 0;
+    var why = 'this page has no server to read fields from';
+    if (Module.cvFields) try {
+        var t0 = performance.now();
+        for (var at = 0; at < nbytes; ) {
+            var x = new XMLHttpRequest();
+            x.open('GET', Module.cvFields.url + UTF8ToString(what) + '/' + (from + at) + '/' + (nbytes - at), false);
+            x.overrideMimeType('text/plain; charset=x-user-defined');
+            x.send();
+            var s = x.responseText;
+            if (s.charAt(0) !== 'K') { why = s.substring(1) || 'the field server refused'; break; }
+            var n = s.length - 1;
+            if (!n || at + n > nbytes) { why = 'a field of the wrong size'; break; }
+            for (var i = 0, h = HEAPU8, p = out + at; i < n; i++) h[p + i] = s.charCodeAt(i + 1) & 255;
+            at += n;
+        }
+        if (at >= nbytes) {
+            if (Module.print && nbytes > 1e6) Module.print('read ' + UTF8ToString(what) + ': ' + (nbytes / 1e6).toFixed(1) + ' MB in ' + Math.round(performance.now() - t0) + ' ms');
+            return 1;
+        }
+    } catch (e) { why = 'cannot reach the field server: ' + e.message; }
+    stringToUTF8(why, err, errn);
+    return 0;
+});
+bool cv_web_read(const char* what, size_t from, float* out, size_t nbytes, char* err, size_t errn) {
+    return web_read(what, (double)from, (char*)out, (double)nbytes, err, (int)errn) != 0;
+}
+
+/* a host of the page (the VS Code extension) reloads the model and takes files written
+   beside it; without one these say no */
+EM_JS(int, web_ask_reload, (void), { if (!Module.cvReload) return 0; Module.cvReload(); return 1; });
+bool cv_web_ask_reload(void) { return web_ask_reload() != 0; }
+EMSCRIPTEN_KEEPALIVE void cv_web_reload(void) { app_reload_now(); }
+EM_JS(int, web_beside, (const char* path), {
+    if (!Module.cvBeside) return 0;
+    var p = UTF8ToString(path);
+    var send = function(f) {
+        Module.cvBeside(f.indexOf("/ccx/") == 0 ? f.substring(5) : f, FS.readFile(f));
+        FS.unlink(f);
+    };
+    try {
+        if (FS.isDir(FS.stat(p).mode)) FS.readdir(p).forEach(function(n) { if (n != "." && n != "..") send(p + "/" + n); });
+        else send(p);
+    } catch (e) { console.warn("export: " + p + ": " + (e.message || e.errno || e)); }
+    return 1;
+});
+bool cv_web_beside(const char* path) { return web_beside(path) != 0; }
 
 /* from the page's script, before main: a file it read into the heap itself */
 EMSCRIPTEN_KEEPALIVE void cv_web_file(const char* path, char* data, size_t size, int once) {

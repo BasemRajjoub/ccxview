@@ -1,5 +1,5 @@
 // Drives the extension in a real VS Code, with its own HOME and profile:
-//   DISPLAY=:77 node scripts/vscode-e2e.mjs WORKDIR MODEL [--settings JSON] [--shot OUT.png] [--wait S] [-- ccxview args]
+//   DISPLAY=:77 node scripts/vscode-e2e.mjs WORKDIR MODEL [--settings JSON] [--shot OUT.png] [--wait S] [--replace NEW.frd] [-- ccxview args]
 // prints the view's log; exit 0 when the view loaded the model.
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ const argv = process.argv.slice(2);
 const dash = argv.indexOf('--');
 const viewArgs = dash < 0 ? [] : argv.splice(dash).slice(1);
 const opt = name => { const i = argv.indexOf(name); return i < 0 ? null : argv.splice(i, 2)[1]; };
-const settings = opt('--settings'), shot = opt('--shot'), wait = +(opt('--wait') ?? 4);
+const replace = opt('--replace'), settings = opt('--settings'), shot = opt('--shot'), wait = +(opt('--wait') ?? 4);
 const [work, model] = argv.map(a => path.resolve(a));
 const root = path.resolve(import.meta.dirname, '..');
 const home = path.join(work, 'home'), data = path.join(work, 'data');
@@ -48,6 +48,10 @@ try {
   const r = await post('/show', { file: model, args: viewArgs });
   console.log(`ready=${r.ready} after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   await sleep(wait * 1000);
+  if (replace) {          // the solver wrote the file again: the view reloads by itself
+    fs.copyFileSync(replace, model);
+    await sleep(wait * 1000);
+  }
   console.log((await post('/logs', { file: model })).log?.join('\n') ?? r);
   if (shot) {
     const s = await post('/screenshot', { file: model });

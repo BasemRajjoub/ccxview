@@ -5,6 +5,7 @@
    linearization). */
 #include "app_int.h"
 #include "app_remote.h"
+#include "frdblob.h"
 #include "eclass.h"
 #include "prof.h"
 #include "symnodes.h"
@@ -63,7 +64,7 @@ const float* cache_get(int step, int field) {
     double pt = cv_pnow();
     app_remote_miss_clear();
     field_read(step, d, v, &G.msgs);
-    if (app_remote() && app_remote_missed()) { free(v); return NULL; }   /* asked for: not cached blank */
+    if (app_remote_missed()) { free(v); return NULL; }   /* could not be read: not cached blank */
     deck_localize(step, d, v);
     units_apply(d->name, d->ncomp, v, G.frd.n_nodes);
     cv_padd(CV_PF_DECODE, cv_pnow() - pt);
@@ -503,11 +504,16 @@ void app_compare_close(void) {
 }
 
 bool app_compare_open(const char* path) {
-    if (app_remote_refuse("compare")) return false;
     app_compare_close();
     if (!G.loaded) return false;
     if (!cv_map_open(&G.cmp_map, path)) { cv_msg_add(&G.msgs, 0, false, "compare: cannot open the file"); return false; }
-    if (!cv_frd_parse(&G.cmp, G.cmp_map.data, G.cmp_map.size)) { cv_map_close(&G.cmp_map); cv_msg_add(&G.msgs, 0, false, "compare: out of memory"); return false; }
+    char err[160] = "compare: out of memory";
+    const bool blob = cv_frdblob_is(G.cmp_map.data, G.cmp_map.size);   /* a large model's, from the server */
+    if (blob ? !app_remote_load(&G.cmp, 1, G.cmp_map.data, G.cmp_map.size, err, sizeof err)
+             : !cv_frd_parse(&G.cmp, G.cmp_map.data, G.cmp_map.size)) {
+        cv_map_close(&G.cmp_map); cv_msg_add(&G.msgs, 0, false, err); return false;
+    }
+    if (blob) { cv_map_close(&G.cmp_map); memset(&G.cmp_map, 0, sizeof G.cmp_map); }
     bool same = G.cmp.n_nodes == G.frd.n_nodes &&
                 memcmp(G.cmp.node_id, G.frd.node_id, (size_t)G.frd.n_nodes * sizeof(uint32_t)) == 0;
     if (!same) {
@@ -935,27 +941,12 @@ static void refresh_disp(void) {
 }
 
 
-/* a served model: the increment is entered once its shape and shown field are here */
-static bool step_ready(int s) {
-    if (!app_remote()) return true;
-    if (s != G.step) app_remote_step_changed();
-    const char* name[2] = { "DISP", G.field_src == 0 ? G.field_name : "" };
-    bool ready = true;
-    for (int k = 0; k < 2; k++) {
-        const int fi = name[k][0] ? find_field(s, name[k]) : -1;
-        if (fi < 0 || cache_has(s, fi)) continue;
-        const cv_field_desc* d = &G.frd.steps[s].fields[fi];
-        if (!shell_field(d) && !(d->elnod && s == G.step)) ready &= app_remote_want((uint32_t)d->data_off);
-    }
-    return ready;
-}
-
 /* t_zero: show the unloaded state of increment s's run (zero displacement, zero field) */
 void app_set_step_t0(int s, bool t_zero) {
     if (!G.loaded || G.frd.n_steps == 0) return;
     if (s < 0) s = 0;
     if (s >= G.frd.n_steps) s = G.frd.n_steps - 1;
-    if (!step_ready(s)) { app_remote_defer(s, t_zero); return; }
+    if (s != G.step) app_remote_step_changed();
     G.step = s;
     G.step_t = 0.f;                       /* a real position; app_interp_set puts the fraction back */
     G.at_t0 = t_zero && app_t0_ok();

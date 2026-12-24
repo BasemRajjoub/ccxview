@@ -401,6 +401,10 @@ void uii_plot_steps(struct nk_context* ctx, float s, struct nk_rect area, int n,
     bool inside = nk_input_is_mouse_hovering_rect(&ctx->input, nk_rect(x0, y0, w, h));
     float px = 0, py = 0;
     bool have = false;
+    /* thousands of increments: two points per pixel column (its lowest and highest), no dots;
+       a shape per point is more than the UI's 16-bit vertex indices can take */
+    const bool dense = n > w / 3;
+    float col = -1e30f, ymin = 0, ymax = 0;
     for (int i = 0; i < n; i++) {
         float xv = by_step ? (float)(step[i] + 1) : t[i];
         float x = x0 + w * (xv - xa) / (xb - xa);
@@ -409,10 +413,19 @@ void uii_plot_steps(struct nk_context* ctx, float s, struct nk_rect area, int n,
         float v = val[i];
         if (v != v) { have = false; continue; }
         float y = y0 + h * (1 - (v - lo) / (hi - lo));
-        if (have) nk_stroke_line(cv, px, py, x, y, 2.f, nk_rgb(255, 140, 30));
-        nk_fill_circle(cv, nk_rect(x - 2 * s, y - 2 * s, 4 * s, 4 * s), nk_rgb(255, 200, 120));
+        if (dense) {
+            if (have && floorf(x) == col) { ymin = CV_MIN(ymin, y); ymax = CV_MAX(ymax, y); }
+            else {
+                if (have) { nk_stroke_line(cv, col, ymin, col, ymax, 2.f, nk_rgb(255, 140, 30)); nk_stroke_line(cv, col, py, floorf(x), y, 2.f, nk_rgb(255, 140, 30)); }
+                col = floorf(x); ymin = ymax = y;
+            }
+        } else {
+            if (have) nk_stroke_line(cv, px, py, x, y, 2.f, nk_rgb(255, 140, 30));
+            nk_fill_circle(cv, nk_rect(x - 2 * s, y - 2 * s, 4 * s, 4 * s), nk_rgb(255, 200, 120));
+        }
         px = x; py = y; have = true;
     }
+    if (dense && have) nk_stroke_line(cv, col, ymin, col, ymax, 2.f, nk_rgb(255, 140, 30));
     if (inside && near >= 0) {                   /* hover: the point's values; click: go to that increment */
         char num[32];
         fmt_num(num, sizeof num, val[near]);

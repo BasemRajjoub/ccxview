@@ -16,6 +16,25 @@ static void say_error(long long id, const char* what) {
     fflush(stdout);
 }
 
+/* the rows of `nodes` in every nodal field called name, field by field: a history in one go */
+static bool series(const cv_frd* f, const char* name, const uint32_t* nodes, int nn, FILE* o) {
+    float* v = NULL;
+    size_t cap = 0;
+    bool ok = true;
+    for (int s = 0; ok && s < f->n_steps; s++)
+        for (int i = 0; ok && i < f->steps[s].nfields; i++) {
+            const cv_field_desc* d = &f->steps[s].fields[i];
+            if (d->elnod || strcmp(d->name, name)) continue;
+            const size_t need = (size_t)f->n_nodes * (size_t)d->ncomp;
+            if (need > cap) { float* nv = realloc(v, need * sizeof *v); if (!nv) { ok = false; break; } v = nv; cap = need; }
+            cv_frd_read_field(f, d, v, NULL);
+            for (int k = 0; ok && k < nn; k++)
+                ok = fwrite(v + (size_t)nodes[k] * d->ncomp, sizeof *v, (size_t)d->ncomp, o) == (size_t)d->ncomp;
+        }
+    free(v);
+    return ok;
+}
+
 int cv_serve(const char* frd, const char* dir) {
     cv_map m;
     cv_frd f;
@@ -35,17 +54,26 @@ int cv_serve(const char* frd, const char* dir) {
            (unsigned long long)cv_file_size(path), f.n_nodes, f.n_elems, f.n_steps);
     fflush(stdout);
 
-    char line[64];
+    char line[2048];
     while (fgets(line, sizeof line, stdin)) {
         unsigned id;
-        if (sscanf(line, "get %u", &id) != 1) continue;
+        char name[16];
+        uint32_t nodes[64];
+        int nn = 0, at = 0;
+        if (sscanf(line, "series %u %15s%n", &id, name, &at) == 2) {   /* series TAG NAME NODE... */
+            unsigned node;
+            int used;
+            for (const char* p = line + at; nn < 64 && sscanf(p, "%u%n", &node, &used) == 1 && node < f.n_nodes; p += used)
+                nodes[nn++] = node;
+            if (!nn) { say_error(id, "no such node"); continue; }
+        } else if (sscanf(line, "get %u", &id) != 1) continue;
         /* a solver writing on: the mapping no longer matches what was indexed */
         if (cv_file_mtime(frd) != mtime || cv_file_size(frd) != m.size) { say_error(id, "the file changed: reload"); continue; }
-        if (!cv_frdblob_field(&f, id)) { say_error(id, "no such field"); continue; }
+        if (!nn && !cv_frdblob_field(&f, id)) { say_error(id, "no such field"); continue; }
         snprintf(path, sizeof path, "%s/f%u.bin", dir, id);
         snprintf(tmp, sizeof tmp, "%s.tmp", path);
         o = cv_fopen(tmp, "wb");
-        if (!o || !finish(o, cv_frdblob_write_field(&f, id, o, NULL), tmp, path)) { say_error(id, "cannot decode the field"); continue; }
+        if (!o || !finish(o, nn ? series(&f, name, nodes, nn, o) : cv_frdblob_write_field(&f, id, o, NULL), tmp, path)) { say_error(id, "cannot decode the field"); continue; }
         printf("{\"id\":%u,\"file\":\"f%u.bin\",\"bytes\":%llu}\n", id, id, (unsigned long long)cv_file_size(path));
         fflush(stdout);
     }

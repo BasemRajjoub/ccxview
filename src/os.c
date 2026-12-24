@@ -468,9 +468,11 @@ bool cv_open_file(const char* path) { return path[0] && path[0] != '-' && launch
 
 /* Files the web page put straight into the heap: cv_map_open hands those bytes out, so a
    large .frd is in memory once, not in the page's file system and again in the mapping. */
-static struct { char path[512]; const char* data; size_t size; bool once; } held[8];
+static struct { char path[512]; const char* data; size_t size; bool once; } held[16];
 
 void cv_map_hold(const char* path, char* data, size_t size, bool once) {
+    for (size_t i = 0; i < CV_COUNT(held); i++)
+        if (held[i].data && !strcmp(held[i].path, path)) { held[i].path[0] = 0; held[i].once = true; }
     for (size_t i = 0; i < CV_COUNT(held); i++)
         if (!held[i].data) {
             snprintf(held[i].path, sizeof held[i].path, "%s", path);

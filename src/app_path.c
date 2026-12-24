@@ -448,7 +448,6 @@ const float* step_field_get(void* ud, int s, int fi) {
 
 void refresh_hist(void) {
     if (!G.hist_open || !G.loaded) return;
-    if (app_remote_refuse("history plot")) { G.hist_open = false; return; }
     char key[480];
     snprintf(key, sizeof key, "%s|%d|%d|%g|%g|%g|%u|%u|%d|%d|%d|%s", G.field_name, G.comp, G.csys, G.csys_o[0], G.csys_o[1],
              G.csys_o[2], G.hist_node, G.hist_elem, G.elem_mode, G.field_src, G.frd.n_steps, G.field_src == 2 ? G.calc_expr : "");
@@ -482,6 +481,7 @@ void refresh_hist(void) {
         return;
     }
     float* buf = NULL; size_t cap = 0;
+    if (G.field_src == 0) app_remote_rows(nodes, nn);   /* a large model: not whole fields for one curve */
     for (int s = 0; s < ns; s++) {
         int fi = find_field(s, G.field_name);
         if (fi < 0) continue;
@@ -512,6 +512,7 @@ void refresh_hist(void) {
         G.hist_step[G.hist_n++] = s;
     }
     free(buf);
+    app_remote_rows(NULL, 0);
 }
 
 void app_hist_open(uint32_t node, uint32_t elem) {

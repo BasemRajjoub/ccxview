@@ -903,7 +903,6 @@ static const char* step_tag(char* b, size_t n) {
 /* the Export section's animation export: what to loop through, and whether
    the frames become PNGs, an MP4 or a GIF */
 void app_export_animation(void) {
-    if (app_remote_refuse("animation export")) return;
     if (!G.loaded || G.video || G.seq_left > 0) return;
     int fps = CV_MAX(G.exp_fps, 1);
     if (G.exp_kind == 1) {                        /* every step once, held as long as play shows it */
@@ -952,7 +951,6 @@ void app_export_cancel(void) {
 
 
 bool app_export_data(bool vtk) {
-    if (vtk && app_remote_refuse("VTK export")) return false;
     if (!G.loaded) return false;
     char base[1024], path[1100], tag[24];
     snprintf(base, sizeof base, "%s", G.path);

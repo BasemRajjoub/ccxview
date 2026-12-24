@@ -139,7 +139,7 @@ static void worker_load(void* p) {
         if (!cv_map_open(&j->map, frd_path)) {
             snprintf(j->err, sizeof j->err, "cannot open %s", frd_path);
         } else if (cv_frdblob_is(j->map.data, j->map.size)) {
-            j->ok = app_remote_load(&j->frd_out, j->map.data, j->map.size, j->err, sizeof j->err);
+            j->ok = app_remote_load(&j->frd_out, 0, j->map.data, j->map.size, j->err, sizeof j->err);
         } else if (!cv_frd_parse(&j->frd_out, j->map.data, j->map.size)) {
             snprintf(j->err, sizeof j->err, "out of memory reading %s", frd_path);
         } else {
@@ -870,7 +870,15 @@ void app_open(const char* path) {
 }
 
 void app_reload(void) {
-    if (!G.loaded || app_busy() || app_remote_refuse("reload")) return;
+    if (!G.loaded || app_busy()) return;
+#if CV_OS_WEB
+    if (!G.sample_spec[0] && cv_web_ask_reload()) return;   /* the host reads it again first */
+#endif
+    app_reload_now();
+}
+
+void app_reload_now(void) {
+    if (!G.loaded || app_busy()) return;
     G.reload_keep = true;
     G.keep_step = G.step;
     G.keep_comp = G.comp;

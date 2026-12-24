@@ -2,7 +2,6 @@
    a few within a frame's time budget) per frame, so the window keeps drawing, shows a
    progress box and can cancel. The writer is export_vtu.c's cv_pvd_*; no threads. */
 #include "app_int.h"
-#include "app_remote.h"
 #include "export_vtu.h"
 #include "web.h"
 
@@ -25,6 +24,13 @@ bool app_pvd_progress(int* done, int* total, const char** file) {
     return true;
 }
 
+/* the browser build hands each increment's files on at once: they would fill its memory */
+static void parts(void) {
+    char dir[sizeof g_full];
+    snprintf(dir, sizeof dir, "%.*s", (int)strlen(g_full) - 4, g_full);   /* <name>.pvd: the folder <name> */
+    CV_EXPORT_PART(dir);
+}
+
 static void finish(void) {
     uint64_t bytes = g_pvd.bytes;
     int n = cv_pvd_finish(&g_pvd);
@@ -32,7 +38,7 @@ static void finish(void) {
     if (n >= 0) snprintf(G.note, sizeof G.note, "saved %s (%d increments, %.1f MB)", g_full, n, (double)bytes / 1048576.0);
     else snprintf(G.note, sizeof G.note, "could not write %s", g_full);
     say();
-    if (n >= 0) CV_EXPORTED(g_full);
+    if (n >= 0) CV_EXPORTED_BESIDE(g_full);
 }
 
 /* each frame: write increments until about 30 ms are used */
@@ -41,6 +47,7 @@ void app_pvd_tick(void) {
     double t0 = cv_now();
     do {
         if (g_pvd.done >= g_pvd.total || !cv_pvd_step(&g_pvd, &G.frd, G.vis)) { finish(); return; }
+        parts();
     } while (cv_now() - t0 < 0.03);
     app_wake();
 }
@@ -57,13 +64,13 @@ void app_pvd_cancel(void) {
 void app_pvd_finish_now(void) {
     while (g_run) {
         if (g_pvd.done >= g_pvd.total || !cv_pvd_step(&g_pvd, &G.frd, G.vis)) finish();
+        else parts();
     }
 }
 
 /* <model>_paraview/ and <model>_paraview.pvd beside the model: all nodal fields of each
    increment, visible elements only */
 bool app_export_pvd(void) {
-    if (app_remote_refuse("PVD export")) return false;
     if (!G.loaded || g_run) return false;
     char dir[1024], name[256];
     snprintf(dir, sizeof dir, "%s", G.path);

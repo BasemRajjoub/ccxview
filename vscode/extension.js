@@ -9,6 +9,7 @@ const crypto = require('crypto');
 const { spawn, execFileSync } = require('child_process');
 const agents = require('./agents');
 const { serve } = require('./dataserver');
+const { fields } = require('./fieldhttp');
 
 const HOME = path.join(os.homedir(), '.ccxview-vscode');
 const BRIDGES = path.join(HOME, 'bridges');
@@ -89,66 +90,83 @@ function canOpenNative(ctx) {
 
 class View {
   constructor(ctx, file, panel, args) {
-    Object.assign(this, { ctx, file, panel, args, log: [], waiters: [], shots: new Map(), ready: false });
+    Object.assign(this, { ctx, file, panel, args, log: [], waiters: [], shots: new Map(), ready: false,
+                          servers: new Map(), http: null, gen: 0, saving: new Map(),
+                          dir: path.join(ctx.globalStorageUri.fsPath, 'serve', process.pid + '-' + (++serveDirs)) });
     panel.webview.onDidReceiveMessage(m => this.onMessage(m));
     this.render();
+  }
+
+  uri(p) { return this.panel.webview.asWebviewUri(vscode.Uri.file(p)).toString(); }
+  entry(name, p) { return { name, url: this.uri(p), size: fs.statSync(p).size }; }
+  get limit() { return vscode.workspace.getConfiguration('ccxview').get('maxTabFileMB') * 1e6; }
+
+  // the native ccxview that can feed this tab a large model, or null
+  feeder() {
+    if (vscode.env.uiKind === vscode.UIKind.Web) return null;
+    if (vscode.workspace.getConfiguration('ccxview').get('largeFiles') !== 'auto') return null;
+    return executable(this.ctx);
+  }
+
+  // what the page is to read: files whole, .frd files through a server, or neither (refuse)
+  plan() {
+    const files = modelFiles(this.file);
+    const roots = new Set([path.dirname(this.file), this.dir]);
+    const dir = path.dirname(this.file);
+    const compared = [];
+    let extra = 0;
+    // a flag value that names a file (--compare run1.frd, --stl pin.stl) is mounted too
+    const argv = this.args.map((a, i) => {
+      const abs = path.resolve(dir, a);
+      if (a.startsWith('-') || !fs.existsSync(abs) || !fs.statSync(abs).isFile()) return a;
+      const sub = 'arg' + (extra++);
+      for (const [rel, p] of modelFiles(abs)) { files.set(sub + '/' + rel, p); roots.add(path.dirname(p)); }
+      if (this.args[i - 1] === '--compare' && /\.frd$/i.test(abs)) compared.push(sub + '/' + path.basename(abs));
+      return '/ccx/' + sub + '/' + path.basename(abs);
+    });
+    const size = p => fs.statSync(p).size;
+    let bytes = 0;
+    for (const p of files.values()) bytes += size(p);
+    const served = [];
+    if (bytes > this.limit) {
+      const stem = path.basename(this.file, path.extname(this.file)).toLowerCase();
+      const main = [...files.keys()].find(n => n.toLowerCase() === stem + '.frd');
+      const rest = [...files].filter(([n]) => !/\.frd$/i.test(n)).reduce((s, [, p]) => s + size(p), 0);
+      if (!main || rest > this.limit || !this.feeder()) return { refuse: bytes };
+      served.push({ model: 0, name: main, frd: files.get(main) });
+      for (const n of compared.slice(-1)) served.push({ model: 1, name: n, frd: files.get(n) });
+      for (const n of [...files.keys()]) if (/\.frd$/i.test(n)) files.delete(n);
+    }
+    return { files: [...files].map(([n, p]) => this.entry(n, p)), roots, argv, served };
   }
 
   render() {
     const web = this.panel.webview;
     const media = vscode.Uri.file(path.join(this.ctx.extensionPath, 'media'));
-    const files = modelFiles(this.file);
-    const roots = new Set([path.dirname(this.file)]);
-    const dir = path.dirname(this.file);
-    let extra = 0;
-    // a flag value that names a file (--compare run1.frd, --stl pin.stl) is mounted too
-    const argv = this.args.map(a => {
-      const abs = path.resolve(dir, a);
-      if (a.startsWith('-') || !fs.existsSync(abs) || !fs.statSync(abs).isFile()) return a;
-      const sub = 'arg' + (extra++);
-      for (const [rel, p] of modelFiles(abs)) { files.set(sub + '/' + rel, p); roots.add(path.dirname(p)); }
-      return '/ccx/' + sub + '/' + path.basename(abs);
-    });
     this.ready = false;
     this.failed = false;
     this.log = [];
-    this.stopServer();
-    const size = p => fs.statSync(p).size;
-    let bytes = 0;
-    for (const p of files.values()) bytes += size(p);
-    const config0 = vscode.workspace.getConfiguration('ccxview');
-    const limit = config0.get('maxTabFileMB') * 1e6;
-    if (bytes > limit) {
-      // too large to read into the page: the .frd stays with a native ccxview
-      const stem = path.basename(this.file, path.extname(this.file)).toLowerCase();
-      const main = [...files].find(([n]) => n.toLowerCase() === stem + '.frd');
-      const rest = [...files].filter(([n]) => !/\.frd$/i.test(n));
-      const fits = rest.reduce((s, [, p]) => s + size(p), 0) <= limit;
-      const exe = executable(this.ctx);
-      if (!main || !fits || !exe || this.args.includes('--compare') || config0.get('largeFiles') !== 'auto')
-        return this.refuse(bytes, limit);
-      this.served = { exe, frd: main[1], name: main[0] };
-      for (const n of [...files.keys()]) if (/^[^/]*\.frd$/i.test(n)) files.delete(n);
-      this.served.dir = path.join(this.ctx.globalStorageUri.fsPath, 'serve', process.pid + '-' + (++serveDirs));
-      fs.mkdirSync(this.served.dir, { recursive: true });
-      roots.add(this.served.dir);
-    }
+    this.stopServers();
+    const plan = this.plan();
+    if (plan.refuse) return this.refuse(plan.refuse, this.limit);
+    this.served = plan.served;
+    fs.mkdirSync(this.dir, { recursive: true });
     web.options = {
       enableScripts: true,
-      localResourceRoots: [media, ...[...roots].map(r => vscode.Uri.file(r))],
+      localResourceRoots: [media, ...[...plan.roots].map(r => vscode.Uri.file(r))],
     };
     const nonce = crypto.randomBytes(16).toString('hex');
     const config = {
       script: web.asWebviewUri(vscode.Uri.joinPath(media, 'ccxview.js')).toString(),
-      files: [...files].map(([name, p]) => ({ name, url: web.asWebviewUri(vscode.Uri.file(p)).toString(), size: fs.statSync(p).size })),
-      argv: ['/ccx/' + path.basename(this.file), '--verbose', ...argv],
-      served: this.served?.name,
+      files: plan.files,
+      argv: ['/ccx/' + path.basename(this.file), '--verbose', ...plan.argv],
+      served: plan.served.map(s => s.name),
       nonce,
     };
     web.html = `<!doctype html>
 <html><head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}' ${web.cspSource} 'wasm-unsafe-eval'; style-src 'unsafe-inline'; connect-src ${web.cspSource} data: blob:; img-src ${web.cspSource} data: blob:; font-src ${web.cspSource} data:; worker-src blob:;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}' ${web.cspSource} 'wasm-unsafe-eval'; style-src 'unsafe-inline'; connect-src ${web.cspSource} data: blob: http://ccxview.localhost:*; img-src ${web.cspSource} data: blob:; font-src ${web.cspSource} data:; worker-src blob:;">
 <style>
   html, body { margin: 0; padding: 0; height: 100%; background: #333; overflow: hidden; }
   #canvas { display: block; width: 100vw; height: 100vh; outline: none; }
@@ -163,40 +181,111 @@ class View {
 </body></html>`;
   }
 
-  stopServer() {
-    const s = this.served;
-    this.served = null;
-    if (!s) return;
-    s.server?.dispose();
-    fs.rmSync(s.dir, { recursive: true, force: true });
+  // the model again into the page as it stands, so view, step and field stay
+  reload() {
+    if (!this.ready) return this.render();
+    const plan = this.plan();
+    if (plan.refuse) return this.render();
+    this.stopServers();
+    this.served = plan.served;
+    fs.mkdirSync(this.dir, { recursive: true });
+    this.ready = false;
+    this.panel.webview.postMessage({ type: 'reload', files: plan.files, served: plan.served.map(s => s.name) });
   }
 
-  async startServer() {
-    const s = this.served, web = this.panel.webview;
-    const block = f => ({ url: web.asWebviewUri(vscode.Uri.file(f.path)).toString(), size: f.bytes });
-    const post = m => { if (this.served === s) web.postMessage(m); };
-    try {
-      makeRunnable(s.exe);
-      const server = await serve(s.exe, s.frd, s.dir, process.env);
-      if (this.served !== s) return server.dispose();
-      s.server = server;
-      const ix = server.index;
-      this.log.push(`served: ${ix.nodes} nodes, ${ix.elems} elements, ${ix.steps} steps, index ${sizeText(ix.bytes)}`);
-      if (ix.bytes > MAX_INDEX) throw new Error('the mesh alone is too large for the tab: use the native ccxview');
-      post({ type: 'index', name: s.name, ...block(ix) });
-    } catch (e) { post({ type: 'index', error: e.message }); }
+  stopServers() {
+    this.gen++;
+    for (const s of this.servers.values()) s.dispose();
+    this.servers.clear();
+    this.http?.close();
+    this.http = null;
+    this.served = [];
+    fs.rmSync(this.dir, { recursive: true, force: true });
   }
 
-  async sendField(id) {
-    const s = this.served;
-    if (!s?.server) return;
-    let m;
+  // A native ccxview for frd; resolves to what the page needs to load its index.
+  async feed(model, name, frd) {
+    const gen = this.gen, exe = this.feeder();
+    const stale = () => { if (gen !== this.gen) throw new Error('closed'); };
+    this.servers.get(model)?.dispose();
+    this.servers.delete(model);
+    this.http?.forget();
+    const dir = path.join(this.dir, model + '-' + (++serveDirs));
+    fs.mkdirSync(dir, { recursive: true });
+    makeRunnable(exe);
+    const server = await serve(exe, frd, dir, process.env);
+    if (gen !== this.gen) { server.dispose(); stale(); }
+    this.servers.set(model, server);
+    const ix = server.index;
+    this.log.push(`served: ${name}: ${ix.nodes} nodes, ${ix.elems} elements, ${ix.steps} steps, index ${sizeText(ix.bytes)}`);
+    if (ix.bytes > MAX_INDEX) throw new Error('the mesh alone is too large for the tab: use the native ccxview');
+    if (!this.http) {
+      const http = await fields(m => this.servers.get(m), t => this.log.push(t));
+      if (gen !== this.gen || this.http) http.close(); else this.http = http;
+      stale();
+    }
+    // loopback as *.localhost: VS Code's service worker takes over 127.0.0.1 and localhost,
+    // and asks the page, which is then blocked waiting for this very answer
+    const local = await vscode.env.asExternalUri(vscode.Uri.parse(`http://127.0.0.1:${this.http.port}/`));
+    const url = `http://ccxview.localhost:${local.authority.split(':')[1] || this.http.port}/${this.http.token}/`;
+    return { model, name, fields: url, url: this.uri(ix.path), size: ix.bytes };
+  }
+
+  async startServers() {
+    const gen = this.gen;
+    for (const s of this.served) {
+      let m;
+      try { m = await this.feed(s.model, s.name, s.frd); }
+      catch (e) { m = { model: s.model, name: s.name, error: e.message }; }
+      if (gen !== this.gen) return;
+      this.panel.webview.postMessage({ type: 'index', ...m });
+    }
+  }
+
+  // The page's Open and Compare: VS Code's picker, which reaches files of any size.
+  async pick(kind) {
+    const post = m => this.panel.webview.postMessage({ type: 'picked', ...m });
+    const uris = await vscode.window.showOpenDialog({
+      defaultUri: vscode.Uri.file(path.dirname(this.file)),
+      filters: kind === 2 ? { 'CalculiX results': ['frd'] } : { 'CalculiX models': ['frd', 'inp', 'dat', 'fbd', 'stl'] },
+    });
+    if (!uris?.length) return post({});
+    const file = uris[0].fsPath;
+    if (kind !== 2) { await show(file, null, false); return post({}); }
     try {
-      const f = await s.server.get(id);
-      s.sent = (s.sent || new Map()).set(id, f.path);
-      m = { type: 'field', id, name: 'field ' + id, url: this.panel.webview.asWebviewUri(vscode.Uri.file(f.path)).toString(), size: f.bytes };
-    } catch (e) { m = { type: 'field', id, error: e.message }; }
-    if (this.served === s) this.panel.webview.postMessage(m);
+      const name = path.basename(file), to = '/open/' + name;
+      if (fs.statSync(file).size > this.limit) {
+        if (!this.feeder()) throw new Error(name + ' is too large for the tab');
+        return post({ path: to, index: await this.feed(1, name, file) });
+      }
+      const copy = path.join(this.dir, 'picked.frd');
+      fs.copyFileSync(file, copy);
+      post({ path: to, file: this.entry(name, copy) });
+    } catch (e) { vscode.window.showErrorMessage('ccxview: ' + e.message); post({}); }
+  }
+
+  // an export, piece by piece; then the Save dialog (CCXVIEW_SAVE_DIR: there, for the tests)
+  async download(m) {
+    const part = path.join(this.ctx.globalStorageUri.fsPath, `export-${process.pid}-${m.id}`);
+    fs.mkdirSync(path.dirname(part), { recursive: true });
+    if (!this.saving.has(m.id)) fs.writeFileSync(part, '');
+    this.saving.set(m.id, part);
+    fs.appendFileSync(part, m.data);
+    if (!m.done) return;
+    this.saving.delete(m.id);
+    const name = path.basename(m.name), dir = process.env.CCXVIEW_SAVE_DIR;
+    const to = dir ? path.join(dir, name)
+      : (await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(path.join(path.dirname(this.file), name)) }))?.fsPath;
+    if (to) fs.copyFileSync(part, to);
+    fs.rmSync(part, { force: true });
+  }
+
+  // the ParaView series, written beside the model as the native program does
+  beside(m) {
+    if (!/^[^/\\]+_paraview(\.pvd|\/[^/\\]+)$/.test(m.name) || m.name.includes('..')) return;
+    const to = path.join(path.dirname(this.file), m.name);
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.writeFileSync(to, m.data);
   }
 
   // The model is too large for the tab (it is read into the page's memory): say so instead of failing.
@@ -234,19 +323,16 @@ if (b) b.onclick = () => api.postMessage({ type: 'openNative' });</script>
     else if (m.type === 'ready') {
       this.ready = true;
       for (const w of this.waiters.splice(0)) w();
-    } else if (m.type === 'boot') this.startServer();
-    else if (m.type === 'want') this.sendField(m.id);
-    else if (m.type === 'got') {
-      const f = this.served?.sent?.get(m.id);
-      if (f) fs.rm(f, () => {});
-    } else if (m.type === 'openNative') vscode.commands.executeCommand('ccxview.openNative', vscode.Uri.file(this.file));
+    } else if (m.type === 'boot') this.startServers();
+    else if (m.type === 'reload') this.reload();
+    else if (m.type === 'pick') this.pick(m.kind);
+    else if (m.type === 'beside') this.beside(m);
+    else if (m.type === 'download') this.download(m).catch(e => vscode.window.showErrorMessage('ccxview: ' + e.message));
+    else if (m.type === 'openNative') vscode.commands.executeCommand('ccxview.openNative', vscode.Uri.file(this.file));
     else if (m.type === 'shot') {
       const done = this.shots.get(m.id);
       this.shots.delete(m.id);
       if (done) done(m);
-    } else if (m.type === 'download') {
-      vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(path.join(path.dirname(this.file), path.basename(m.name))) })
-        .then(uri => uri && vscode.workspace.fs.writeFile(uri, Buffer.from(m.data, 'base64')));
     }
   }
 
@@ -282,14 +368,14 @@ function provider(ctx) {
         const n = path.basename(uri.fsPath).toLowerCase();
         if (!n.startsWith(stem + '.') || !/\.(frd|inp|dat)$/.test(n)) return;
         clearTimeout(timer);   // a solver writes in bursts: wait until it is quiet
-        timer = setTimeout(() => { if (fs.existsSync(file)) view.render(); }, 1500);
+        timer = setTimeout(() => { if (fs.existsSync(file)) view.reload(); }, 1500);
       };
       watcher.onDidChange(changed);
       watcher.onDidCreate(changed);
       panel.onDidDispose(() => {
         clearTimeout(timer);
         watcher.dispose();
-        view.stopServer();
+        view.stopServers();
         if (views.get(k) === view) views.delete(k);
       });
     },
@@ -312,7 +398,7 @@ async function show(file, args, beside) {
     for (let i = 0; i < 100 && !(view = views.get(k)); i++) await new Promise(r => setTimeout(r, 100));
     if (!view) throw new Error('the view did not open');
   }
-  await view.waitReady(view.served ? 600000 : 90000);
+  await view.waitReady(view.served?.length ? 600000 : 90000);
   return { file, ready: view.ready, log: view.log.slice(-40) };
 }
 

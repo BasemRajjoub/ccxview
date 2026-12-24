@@ -120,7 +120,7 @@ static bool decode(int fi, int idx) {
     if (!v) { cv_msg_add(&G.msgs, 0, false, "out of memory decoding a field"); return false; }
     app_remote_miss_clear();
     cv_frd_read_elnod(&G.frd, d, v, &G.msgs);
-    if (app_remote() && app_remote_missed()) { free(v); return false; }
+    if (app_remote_missed()) { free(v); return false; }
     units_apply(d->name, d->ncomp, v, ns);
     E.raw[idx] = v;
     return true;
