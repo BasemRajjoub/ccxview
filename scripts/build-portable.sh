@@ -10,11 +10,22 @@ cd "$(dirname "$0")/.."
 IMG=quay.io/pypa/manylinux_2_28_x86_64:2026.12.11-1
 RUN=${CONTAINER:-$(command -v docker || command -v podman)} || { echo "podman or docker needed" >&2; exit 1; }
 mkdir -p dist
-$RUN run --rm -v "$PWD:/src:ro" -v "$PWD/dist:/out" "$IMG" bash -euo pipefail -c '
-    yum install -y -q libX11-devel libXi-devel libXcursor-devel mesa-libGL-devel >/dev/null
+# Built once and kept: the image with the headers and ccache, and the compiled objects
+# (ccache, in $CACHE). A rebuild compiles only what changed; the link (LTO) is redone.
+CACHE=${CCXVIEW_CACHE:-$HOME/.cache/ccxview-portable}
+mkdir -p "$CACHE"
+# ccache is unpacked without owners: its rpm wants a group of its own, which a rootless
+# podman without /etc/subuid cannot give.
+$RUN build -t "ccxview-build:${IMG##*:}" - <<EOF
+FROM $IMG
+RUN yum install -y -q libX11-devel libXi-devel libXcursor-devel mesa-libGL-devel cpio >/dev/null \\
+    && cd /tmp && yum download -q ccache && rpm2cpio ccache-*.rpm | (cd / && cpio -idm --quiet --no-preserve-owner) \\
+    && rm ccache-*.rpm && ccache --version >/dev/null
+EOF
+$RUN run --rm -v "$PWD:/src:ro" -v "$PWD/dist:/out" -v "$CACHE:/ccache" -e CCACHE_DIR=/ccache "ccxview-build:${IMG##*:}" bash -euo pipefail -c '
     mkdir /w && cd /w
     tar -C /src --exclude=./build --exclude=./dist --exclude=./.git --exclude=./.claude -cf - . | tar -xf -
-    make -j"$(nproc)" RELEASE=1 all build/bench
+    make -j"$(nproc)" CC="ccache cc" RELEASE=1 all build/bench
 
     # the program as built: every sample file is read, and a crash report names the
     # culprit (the function; LTO leaves no line numbers here)
