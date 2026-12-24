@@ -24,6 +24,11 @@ or on a private X server if Xvfb is installed. On a machine without a desktop, i
 **Other systems** (Linux on Arm, Intel Macs): the tab works; for the rest build ccxview
 and set `ccxview.executable` to it.
 
+## Panels
+
+The tab opens with the side panels closed, so the model has the room. `[` opens the Scene
+panel, `]` the Inspector (the icon rail does too); `ccxview.sidePanels` opens both every time.
+
 ## Large results
 
 Above `ccxview.maxTabFileMB` (1500 MB) the tab does not read the `.frd` itself: the bundled

@@ -159,7 +159,10 @@ class View {
     const config = {
       script: web.asWebviewUri(vscode.Uri.joinPath(media, 'ccxview.js')).toString(),
       files: plan.files,
-      argv: ['/ccx/' + path.basename(this.file), '--verbose', ...plan.argv],
+      // the tab is narrow: the view first; the panels come back with [ and ] or the icon rail
+      argv: ['/ccx/' + path.basename(this.file), '--verbose',
+        ...(vscode.workspace.getConfiguration('ccxview').get('sidePanels') ? [] : ['--opt', 'scene_on=0', '--opt', 'insp_on=0']),
+        ...plan.argv],
       served: plan.served.map(s => s.name),
       nonce,
     };

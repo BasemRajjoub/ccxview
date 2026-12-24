@@ -134,6 +134,11 @@
           "default": 1500,
           "description": "Largest model (MB, with the files beside it) that is read whole into the tab."
         },
+        "ccxview.sidePanels": {
+          "type": "boolean",
+          "default": false,
+          "description": "Open the tab with the side panels (Scene on the left, Inspector on the right). Off: they are closed; [ and ] or the icon rail open them."
+        },
         "ccxview.largeFiles": {
           "type": "string",
           "enum": ["auto", "off"],
