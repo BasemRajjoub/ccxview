@@ -1708,7 +1708,7 @@ void cv_render_draw(const cv_draw* d) {
         static const float pick_rgb[3] = { 1.0f, 0.84f, 0.0f };
         draw_layer(R.pip_line_ni, A[CV_AUX_PICKLN].v, NO_IB, (int)A[CV_AUX_PICKLN].n, CV_COLOR_SOLID, pick_rgb, false, d, 1, false, PULL, 0);
         draw_layer(R.pip_pt_ni, A[CV_AUX_PICKDOT].v, NO_IB, (int)A[CV_AUX_PICKDOT].n, CV_COLOR_SOLID, pick_rgb, false, d, d->marker_size * 0.3f, false, PULL, 0);
-        draw_layer(R.pip_pt_ni, A[CV_AUX_PICKLN].v, NO_IB, (int)A[CV_AUX_PICKLN].n, CV_COLOR_SOLID, pick_rgb, false, d, d->marker_size * 0.6f, false, PULL, 0);   /* its nodes */
+        if (d->pick_nodes) draw_layer(R.pip_pt_ni, A[CV_AUX_PICKLN].v, NO_IB, (int)A[CV_AUX_PICKLN].n, CV_COLOR_SOLID, pick_rgb, false, d, d->marker_size * 0.6f, false, PULL, 0);   /* its nodes */
     }
     if (A[CV_AUX_CLIPMK].n) {                /* the centre of the circle the clip plane runs through, on top */
         static const float mk_rgb[3] = { 1.0f, 0.25f, 0.2f };

@@ -2484,9 +2484,9 @@ static const step script[] = {
     CASE("inspect: the pick modes: face, edge, element, back to node"),
     DO(close_all), DO(fit_view), WAIT(2), AT_TIP("Inspector", "Inspect a face"), CLICK, WAIT(2), AT_MODEL, CLICK, WAIT(3),
     EXPECT(face_picked, "a face: its nodes, the status bar"),
-    AT_TIP("Inspector", "Inspect an element's edge"), CLICK, WAIT(3), EXPECT(edge_picked, "the edge of the same click"),
-    AT_TIP("Inspector", "Inspect an element ("), CLICK, WAIT(3), EXPECT(elem_picked, "the element alone"),
-    AT_TIP("Inspector", "Inspect a node"), CLICK, WAIT(3), EXPECT(node_kind, "back to the node"),
+    AT_TIP("Inspector", "Inspect an element's edge"), CLICK, WAIT(2), AT_MODEL, CLICK, WAIT(3), EXPECT(edge_picked, "the edge"),
+    AT_TIP("Inspector", "Inspect an element ("), CLICK, WAIT(2), AT_MODEL, CLICK, WAIT(3), EXPECT(elem_picked, "the element alone"),
+    AT_TIP("Inspector", "Inspect a node"), CLICK, WAIT(2), AT_MODEL, CLICK, WAIT(3), EXPECT(node_kind, "back to the node"),
     DO(probe_close), WAIT(2), PANELS_ANSWER,
 
     CASE("inspect: the probe's tag in the view, off and on by its box, dragged without turning the view, a group put on it"),

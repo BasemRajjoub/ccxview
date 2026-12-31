@@ -139,9 +139,11 @@ typedef struct {
     uint32_t edge[3];
     int      pick_kinds;
     int      tag_groups;
+    uint32_t tag_fields;     /* bitmask of extra step fields (0..31) shown on this tag */
     bool     avg;
     bool     id_only;
     bool     show_avg_nodes;
+    bool     node_val_color; /* color node dots/IDs by each node's colormap value (else distinct palette) */
     float    off[2];
     float    size[2];        /* custom box size at scale 1 (0 = auto-fit) */
 } cv_pin;
@@ -452,10 +454,17 @@ typedef struct {
     bool      pins_del_confirm;      /* centered confirmation dialog for deleting all pinned tags */
     bool      probe_avg;             /* inspect averaged value on node / element */
     bool      probe_id_only;         /* show only node number when inspecting node, element number when inspecting element */
-    bool      probe_show_avg_nodes;  /* draw distinct-color indicators on the nodes being averaged */
+    bool      probe_show_avg_nodes;  /* draw colored node dots on the inspected entity & tag */
+    bool      probe_node_val_color;  /* color node dots/IDs by each node's colormap value (else distinct palette) */
+    bool      probe_hover_preview;   /* highlight the node/element/face/edge under the cursor before clicking */
     bool      probe_tag_pin_icon;    /* show the pin icon on tags in the view (turn off for clean report screenshots) */
     bool      probe_tag_val_color;   /* color numerical values on tags using the active colormap */
+    uint32_t  tag_fields;            /* bitmask of extra step fields (0..31) shown on the probe tag */
     int       tag_groups;            /* 1 << CV_TAG_*: the Inspect groups whose lines the tag shows below its head */
+    bool      hover_on;              /* live hover-preview entity under cursor */
+    cv_pick   hover;
+    uint32_t  hover_face;
+    uint32_t  hover_edge[3];
     /* max in a box: the field's extremes among the shown nodes (elements) inside a dragged box */
     bool      box_arm;               /* the next left drag in the view draws that box */
     bool      box_pick;              /* the box being drawn is one (not a box zoom) */
@@ -936,8 +945,11 @@ void  app_pin_select(int i);                      /* select pin i: restores its 
 void  app_pin_sync(void);                         /* write current Inspector tag options back to the selected pin */
 void  app_pin_clear(void);
 float app_pin_value(int i);                       /* the field's value at the pin (averaged when pin.avg is on), NaN none */
-bool  app_pin_anchor(int i, float p[3]);          /* where it is drawn */
-bool app_pick_anchor(float p[3]);                 /* where the probed item is drawn: the node, the centre of the element, face or edge */
+bool  app_pin_anchor(int i, float p[3]);          /* where it is drawn (deformed) */
+bool  app_pin_anchor_undeformed(int i, float p[3]); /* undeformed anchor: keeps tag box fixed during animation */
+bool  app_extra_field_val(int fi, uint32_t node, uint32_t elem, uint32_t face, const uint32_t edge[3], int head, bool avg, char* name_out, size_t name_n, float* val_out);
+bool app_pick_anchor(float p[3]);                 /* where the probed item is drawn (deformed): the node, the centre of the element, face or edge */
+bool app_pick_anchor_undeformed(float p[3]);      /* undeformed anchor: keeps tag box fixed during animation */
 const char* app_version(void);                 /* "0.1.5", "dev" for a local build */
 /* app_label.c: labels on the model */
 const char* app_label_name(int kind);          /* "node id", ... for the panel */

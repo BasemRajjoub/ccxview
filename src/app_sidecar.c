@@ -812,10 +812,10 @@ static void pins_put(cv_cfg* c) {
         uint32_t e0 = p->edge[0] < G.frd.n_nodes ? G.frd.node_id[p->edge[0]] : 0;
         uint32_t e1 = p->edge[1] < G.frd.n_nodes ? G.frd.node_id[p->edge[1]] : 0;
         uint32_t e2 = p->edge[2] < G.frd.n_nodes ? G.frd.node_id[p->edge[2]] : 0;
-        snprintf(val, sizeof val, "%u %u %u %d %u %u %u %d %d %d %d %d %g %g %g %g",
+        snprintf(val, sizeof val, "%u %u %u %d %u %u %u %d %d %d %d %d %g %g %g %g %u %d",
                  nid, eid, feid, fside, e0, e1, e2, p->pick_kinds, p->tag_groups,
                  p->avg ? 1 : 0, p->id_only ? 1 : 0, p->show_avg_nodes ? 1 : 0,
-                 p->off[0], p->off[1], p->size[0], p->size[1]);
+                 p->off[0], p->off[1], p->size[0], p->size[1], p->tag_fields, p->node_val_color ? 1 : 0);
         cv_cfg_set(c, key, val);
     }
 }
@@ -828,12 +828,13 @@ static void pins_get(const cv_cfg* c) {
         snprintf(key, sizeof key, "pin_%d", i);
         const char* v = cv_cfg_get(c, key, "");
         if (!v || !v[0]) continue;
-        unsigned nid, eid, feid, e0, e1, e2;
-        int fside, pk, tg, avg, id_only, show_avg;
+        unsigned nid, eid, feid, e0, e1, e2, tf = 0;
+        int fside, pk, tg, avg, id_only, show_avg, nvc = 0;
         float ox, oy, sx, sy;
-        if (sscanf(v, "%u %u %u %d %u %u %u %d %d %d %d %d %f %f %f %f",
-                   &nid, &eid, &feid, &fside, &e0, &e1, &e2, &pk, &tg, &avg, &id_only, &show_avg,
-                   &ox, &oy, &sx, &sy) != 16) continue;
+        int got = sscanf(v, "%u %u %u %d %u %u %u %d %d %d %d %d %f %f %f %f %u %d",
+                         &nid, &eid, &feid, &fside, &e0, &e1, &e2, &pk, &tg, &avg, &id_only, &show_avg,
+                         &ox, &oy, &sx, &sy, &tf, &nvc);
+        if (got < 16) continue;
         uint32_t ni = find_node_idx(nid), ei = find_elem_idx(eid);
         if (ni == UINT32_MAX || ei == UINT32_MAX) continue;
         cv_pin p = {0};
@@ -843,7 +844,9 @@ static void pins_get(const cv_cfg* c) {
         p.edge[0] = find_node_idx(e0); p.edge[1] = find_node_idx(e1); p.edge[2] = find_node_idx(e2);
         p.pick_kinds = pk > 0 ? pk : (1 << CV_PK_NODE);
         p.tag_groups = tg >= 0 ? tg : CV_TAG_DEFAULT;
+        p.tag_fields = got >= 17 ? tf : 0u;
         p.avg = avg != 0; p.id_only = id_only != 0; p.show_avg_nodes = show_avg != 0;
+        p.node_val_color = got >= 18 ? (nvc != 0) : false;
         p.off[0] = isfinite(ox) ? ox : 0.f; p.off[1] = isfinite(oy) ? oy : 0.f;
         p.size[0] = isfinite(sx) && sx >= 0.f ? sx : 0.f; p.size[1] = isfinite(sy) && sy >= 0.f ? sy : 0.f;
         G.pins[G.n_pins++] = p;

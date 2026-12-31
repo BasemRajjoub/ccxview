@@ -96,7 +96,7 @@ void uii_probe_value_text(char* out, size_t n) {
     if (G.has_field && (app_pick_nodes(nd) || G.probe_avg)) {
         int h = app_pick_head();
         fmt_num(num, sizeof num, app_avg_value(G.probe.node, G.probe.elem, G.probe_face, G.probe_edge, h));
-        snprintf(out, n, "%s average %s", G.field_label, num);
+        snprintf(out, n, "%s (averaged) = %s", G.field_label, num);
         return;
     }
     float tp, bt;
@@ -166,9 +166,13 @@ static void kind_row(struct nk_context* ctx, float s, float row) {
         tip(ctx, tips[k]);
         if (active) nk_style_push_color(ctx, &ctx->style.button.text_normal, P.accent_text);
         if (nk_button_label(ctx, word[k])) {
-            G.pick_kinds = 1 << k;
-            app_pin_sync();
-            app_pick_sync();
+            int nw = 1 << k;
+            if (G.pick_kinds != nw) {
+                G.pick_kinds = nw;
+                if (G.pin_sel >= 0) app_pin_sync();
+                else G.probe_on = false;            /* separate modes: pick a fresh entity for the new mode */
+                app_pick_sync();
+            }
         }
         if (active) nk_style_pop_color(ctx);
     }
@@ -271,10 +275,15 @@ static void probe_rows(struct nk_context* ctx, float s, float row) {
             nk_spacing(ctx, 1);
         }
         uik_cols(ctx, 2);
-        tip(ctx, "Color numerical values and node IDs using the active colormap");
+        tip(ctx, "Color numerical field values on tags using the active colormap");
         nk_checkbox_label(ctx, "Color values", &G.probe_tag_val_color);
-        tip(ctx, "Draw colored circles on the element/face/edge/averaged nodes matching their colors in the tag");
+        tip(ctx, "Draw colored circles on the element/face/edge/averaged nodes (and highlight nodes on selected element)");
         if (nk_checkbox_label(ctx, "Node dots", &G.probe_show_avg_nodes)) chg = true;
+        uik_cols(ctx, 2);
+        tip(ctx, "Color each node dot & ID by its own colormap value (unchecked: distinct palette so close values stay distinguishable)");
+        if (nk_checkbox_label(ctx, "Nodes by val", &G.probe_node_val_color)) chg = true;
+        tip(ctx, "Highlight the node, element, face, or edge under the mouse before clicking");
+        nk_checkbox_label(ctx, "Hover preview", &G.probe_hover_preview);
         uik_cols(ctx, 2);
         tip(ctx, "Show the tiny pin icon on tags in the view (auto-hidden in exported pictures)");
         nk_checkbox_label(ctx, "Pin icon", &G.probe_tag_pin_icon);
@@ -290,6 +299,23 @@ static void probe_rows(struct nk_context* ctx, float s, float row) {
             if (nk_checkbox_label(ctx, g_lab[g], &on)) {
                 G.tag_groups = on ? (G.tag_groups | (1 << g)) : (G.tag_groups & ~(1 << g));
                 chg = true;
+            }
+        }
+        /* Extra fields: show values from any other step fields on this tag even when not plotted */
+        if (G.frd.n_steps > 0 && G.step >= 0 && G.step < G.frd.n_steps && G.frd.steps[G.step].nfields > 1) {
+            static enum nk_collapse_states f_tree = NK_MINIMIZED;
+            const cv_step* st = &G.frd.steps[G.step];
+            if (nk_tree_state_push(ctx, NK_TREE_NODE, "Extra fields", &f_tree)) {
+                uik_cols(ctx, 2);
+                for (int fi = 0; fi < st->nfields && fi < 32; fi++) {
+                    if (st->fields[fi].elnod) continue;
+                    nk_bool on = (G.tag_fields & (1u << fi)) != 0;
+                    if (nk_checkbox_label(ctx, st->fields[fi].name, &on)) {
+                        G.tag_fields = on ? (G.tag_fields | (1u << fi)) : (G.tag_fields & ~(1u << fi));
+                        chg = true;
+                    }
+                }
+                nk_tree_state_pop(ctx);
             }
         }
         if (chg) app_pin_sync();

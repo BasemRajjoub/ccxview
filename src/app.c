@@ -193,8 +193,8 @@ static void init(void) {
     G.hl_size = 8.f;
     G.scene_on = G.insp_on = true; G.scene_w = 310.f; G.insp_w = 340.f;
     G.tips = true;
-    G.probe_tag = true; G.probe_tag_pin_icon = true; G.probe_show_avg_nodes = true; G.probe_tag_val_color = true; G.pin_sel = -1; G.tag_groups = CV_TAG_DEFAULT;
-    G.probe_face = G.probe_edge[0] = UINT32_MAX;
+    G.probe_tag = true; G.probe_tag_pin_icon = true; G.probe_show_avg_nodes = true; G.probe_tag_val_color = true; G.probe_hover_preview = true; G.pin_sel = -1; G.tag_groups = CV_TAG_DEFAULT;
+    G.probe_face = G.probe_edge[0] = G.hover_face = G.hover_edge[0] = UINT32_MAX;
     G.model_alpha = 1.f;
     G.cel_show = G.cel_master = G.cel_front = G.contact_key = true;
     G.cel_draw = CV_CDRAW_LAYER; G.cel_by = CV_CBY_GAP; G.cel_closed = G.cel_open = true;
@@ -658,7 +658,7 @@ static void frame(void) {
         d.glyph_signed = cv_glyph_signed(G.tensor_style);
         d.traj = G.show_traj;
         d.ghost = G.show_ghost && G.deform && G.disp;
-        d.markers = G.show_markers; d.marker_size = 12.f * ui_scale();
+        d.markers = G.show_markers; d.marker_size = 12.f * ui_scale(); d.pick_nodes = G.probe_show_avg_nodes;
         d.path = G.path_n > 0;
         bool eye_clip = G.flight && G.fly_clip == CV_EYE_CUT, eye_hide = G.flight && G.fly_clip == CV_EYE_HIDE;
         if (eye_hide) {
@@ -1285,6 +1285,21 @@ static void event(const sapp_event* ev) {
             g_mx = ev->mouse_x; g_my = ev->mouse_y;
             app_clip_hover(g_mx, g_my, !over_ui && !drag.down && in_view(g_mx, g_my));
             app_label_hover(g_mx, g_my, !over_ui && !drag.down && in_view(g_mx, g_my));
+            if (G.loaded && G.probe_hover_preview && !over_ui && !drag.down && in_view(g_mx, g_my) &&
+                app_label_hovered_tag() == -2 && !G.flight && !G.playing && !app_busy()) {
+                static double last_hov;
+                double now = cv_now();
+                if (now - last_hov >= 0.03) {
+                    last_hov = now;
+                    float o[3], rd[3];
+                    cv_pick hp;
+                    if (app_pick(g_mx, g_my, &hp, o, rd)) {
+                        G.hover = hp; G.hover_on = true;
+                        G.hover_face = G.hover_edge[0] = G.hover_edge[1] = G.hover_edge[2] = UINT32_MAX;
+                        app_pick_face_edge(&hp, o, rd, &G.hover_face, G.hover_edge);
+                    } else G.hover_on = false;
+                }
+            } else G.hover_on = false;
             if (drag.down) {
                 float dx = ev->mouse_x - drag.x, dy = ev->mouse_y - drag.y;
                 drag.x = ev->mouse_x; drag.y = ev->mouse_y;

@@ -70,6 +70,7 @@ typedef struct {
     bool  clip;                /* discard what lies beyond the plane n . x > d */
     float clip_n[3], clip_d;
     float marker_size;
+    bool  pick_nodes;        /* draw node dots on the probed element/face/edge highlight */
     bool  labels;              /* the label layer (cv_render_labels) */
     bool  labels_on_top;       /* through the faces: names at centres inside the model */
     float label_rgb[3], label_box_rgba[4];

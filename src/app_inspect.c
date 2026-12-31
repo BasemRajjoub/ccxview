@@ -99,6 +99,25 @@ float app_pick_average_of(int kind) {
 
 float app_pick_average(void) { return app_pick_average_of(app_pick_head()); }
 
+bool app_pick_anchor_undeformed(float p[3]) {
+    if (!G.loaded || !G.probe_on || G.probe.elem >= G.frd.n_elems || G.probe.node >= G.frd.n_nodes) return false;
+    uint32_t r[32];
+    int h = app_pick_head(), n = app_pick_nodes(r);
+    if (!n && (h == CV_PK_FACE || h == CV_PK_EDGE)) return false;
+    if (!n && h == CV_PK_ELEM) {
+        uint32_t a = G.frd.eoff[G.probe.elem];
+        n = (int)CV_MIN(G.frd.eoff[G.probe.elem + 1] - a, 32u);
+        for (int i = 0; i < n; i++) r[i] = G.frd.conn[a + i];
+    }
+    if (!n) { r[0] = G.probe.node; n = 1; }
+    p[0] = p[1] = p[2] = 0;
+    for (int i = 0; i < n; i++) {
+        const float* q = G.frd.xyz + 3 * r[i];
+        for (int k = 0; k < 3; k++) p[k] += q[k] / (float)n;
+    }
+    return true;
+}
+
 bool app_pick_anchor(float p[3]) {
     if (!G.loaded || !G.probe_on || G.probe.elem >= G.frd.n_elems || G.probe.node >= G.frd.n_nodes) return false;
     uint32_t r[32];
@@ -304,9 +323,11 @@ static void pin_fill_from_live(cv_pin* p) {
     memcpy(p->edge, G.probe_edge, sizeof p->edge);
     p->pick_kinds = G.pick_kinds;
     p->tag_groups = G.tag_groups;
+    p->tag_fields = G.tag_fields;
     p->avg = G.probe_avg;
     p->id_only = G.probe_id_only;
     p->show_avg_nodes = G.probe_show_avg_nodes;
+    p->node_val_color = G.probe_node_val_color;
     p->off[0] = G.probe_tag_off[0];
     p->off[1] = G.probe_tag_off[1];
     p->size[0] = G.probe_tag_size[0];
@@ -345,9 +366,11 @@ void app_pin_select(int i) {
     memcpy(G.probe_edge, p->edge, sizeof G.probe_edge);
     G.pick_kinds = p->pick_kinds ? p->pick_kinds : (1 << CV_PK_NODE);
     G.tag_groups = p->tag_groups;
+    G.tag_fields = p->tag_fields;
     G.probe_avg = p->avg;
     G.probe_id_only = p->id_only;
     G.probe_show_avg_nodes = p->show_avg_nodes;
+    G.probe_node_val_color = p->node_val_color;
     G.probe_tag_off[0] = p->off[0];
     G.probe_tag_off[1] = p->off[1];
     G.probe_tag_size[0] = p->size[0];
@@ -363,9 +386,11 @@ void app_pin_sync(void) {
         cv_pin* p = &G.pins[G.pin_sel];
         p->pick_kinds = G.pick_kinds;
         p->tag_groups = G.tag_groups;
+        p->tag_fields = G.tag_fields;
         p->avg = G.probe_avg;
         p->id_only = G.probe_id_only;
         p->show_avg_nodes = G.probe_show_avg_nodes;
+        p->node_val_color = G.probe_node_val_color;
         p->off[0] = G.probe_tag_off[0];
         p->off[1] = G.probe_tag_off[1];
         p->size[0] = G.probe_tag_size[0];
@@ -404,5 +429,61 @@ bool app_pin_anchor(int i, float out[3]) {
     }
     out[0] = out[1] = out[2] = 0;
     for (int k = 0; k < n; k++) { float q[3]; shown_at(r[k], q); for (int c = 0; c < 3; c++) out[c] += q[c] / (float)n; }
+    return true;
+}
+
+bool app_pin_anchor_undeformed(int i, float out[3]) {
+    if (i < 0 || i >= G.n_pins || !G.loaded) return false;
+    const cv_pin* p = &G.pins[i];
+    int h = app_pick_head_of(p->pick_kinds, p->face, p->edge[0]);
+    uint32_t r[32];
+    int n = 0;
+    if (h == CV_PK_FACE || h == CV_PK_EDGE || h == CV_PK_ELEM)
+        n = app_avg_nodes(p->probe.node, p->probe.elem, p->face, p->edge, h, r, 32);
+    if (!n) {
+        if (p->probe.node >= G.frd.n_nodes) return false;
+        r[0] = p->probe.node; n = 1;
+    }
+    out[0] = out[1] = out[2] = 0;
+    for (int k = 0; k < n; k++) {
+        const float* q = G.frd.xyz + 3 * r[k];
+        for (int c = 0; c < 3; c++) out[c] += q[c] / (float)n;
+    }
+    return true;
+}
+
+/* evaluate any step field fi at the probed entity (even when not currently plotted) */
+bool app_extra_field_val(int fi, uint32_t node, uint32_t elem, uint32_t face, const uint32_t edge[3], int head, bool avg,
+                         char* name_out, size_t name_n, float* val_out) {
+    if (!G.loaded || G.frd.n_steps <= 0 || G.step < 0 || G.step >= G.frd.n_steps) return false;
+    const cv_step* st = &G.frd.steps[G.step];
+    if (fi < 0 || fi >= st->nfields) return false;
+    const cv_field_desc* d = &st->fields[fi];
+    if (d->elnod) return false;
+    cv_scalar_opt opts[40];
+    int nopt = cv_field_options(d, opts, 40);
+    int comp = nopt > 0 ? opts[0].comp : 0;
+    const char* clab = nopt > 0 ? opts[0].label : "";
+    bool is_avg = avg || head == CV_PK_FACE || head == CV_PK_EDGE || head == CV_PK_ELEM;
+    if (clab[0] && strcmp(clab, d->name) != 0)
+        snprintf(name_out, name_n, is_avg ? "%s %s (averaged)" : "%s %s", d->name, clab);
+    else
+        snprintf(name_out, name_n, is_avg ? "%s (averaged)" : "%s", d->name);
+    if (G.at_t0) { *val_out = 0.f; return true; }
+    const float* raw = cache_get(G.step, fi);
+    if (!raw) return false;
+    uint32_t nd[64];
+    int n = 0;
+    if (is_avg) n = app_avg_nodes(node, elem, face, edge, head, nd, 64);
+    else if (node < G.frd.n_nodes) { nd[0] = node; n = 1; }
+    if (!n) return false;
+    double sum = 0; int cnt = 0;
+    for (int i = 0; i < n; i++) {
+        if (nd[i] >= G.frd.n_nodes) continue;
+        float sc = NAN;
+        cv_field_scalar(raw + (size_t)nd[i] * d->ncomp, d->ncomp, 1, comp, &sc);
+        if (sc == sc) { sum += sc; cnt++; }
+    }
+    *val_out = cnt ? (float)(sum / cnt) : NAN;
     return true;
 }
