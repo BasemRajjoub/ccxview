@@ -1,8 +1,8 @@
-/* ui_probetag.c -- the probe's tag in the view: a small box beside what is probed
-   (the node, the element, face or edge), what it is and the field's value there,
-   below them the lines of the Inspect groups ticked "on tag" (G.tag_groups), a
-   leader line to it. Read live, as the Inspect tab is; inside the view, in the
-   pictures; dragged by hand (app_labelpos.c), the leader follows. G.probe_tag, T. */
+/* ui_probetag.c -- the probe's tag and pinned tags in the view: 2-column left-aligned
+   table layout with a vertical column separator, thin row/section dividers, word/token
+   line wrapping, colormap value coloring with swatch & contrast guard, optional pin
+   icon, distinct-color averaged-node indicators, mouse dragging and top-left-anchored
+   resizing. Pin icon & resize grip auto-hide during picture export. */
 #include "app.h"
 #include "ui.h"
 #include "sokol_app.h"
@@ -12,51 +12,317 @@
 #include "ui_int.h"
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
-/* "node 123, element 65", "element 65, node 123", "face S2 of element 76", "edge 484 - 531" */
-static void what_text(char* out, size_t n) {
+enum { TAG_MAX = 128, TAG_W = 200, WRAP_MAX = 16 };
+
+/* "node 123, element 65" (or "node 123" / "element 65" when id_only), "face S2 of element 76", "edge 484 - 531" */
+static void what_text_for(const cv_pick* pr, uint32_t face, const uint32_t edge[3], int kinds, bool id_only, char* out, size_t n) {
     const cv_frd* f = &G.frd;
-    uint32_t nd[8];
-    int k = app_pick_nodes(nd), h = app_pick_head();
-    if (k && h == CV_PK_FACE) snprintf(out, n, "face S%u of element %u", (G.probe_face & 7) + 1, f->elem_id[G.probe_face >> 3]);
-    else if (k) snprintf(out, n, "edge %u - %u", f->node_id[nd[0]], f->node_id[nd[k - 1]]);
-    else if (h == CV_PK_ELEM) snprintf(out, n, "element %u, node %u", f->elem_id[G.probe.elem], f->node_id[G.probe.node]);
-    else snprintf(out, n, "node %u, element %u", f->node_id[G.probe.node], f->elem_id[G.probe.elem]);
+    int h = app_pick_head_of(kinds, face, edge ? edge[0] : UINT32_MAX);
+    if (h == CV_PK_FACE && face != UINT32_MAX && (face >> 3) < f->n_elems)
+        snprintf(out, n, "face S%u of element %u", (face & 7) + 1, f->elem_id[face >> 3]);
+    else if (h == CV_PK_EDGE && edge && edge[0] < f->n_nodes && edge[1] < f->n_nodes)
+        snprintf(out, n, "edge %u - %u", f->node_id[edge[0]], f->node_id[edge[1]]);
+    else if (h == CV_PK_ELEM) {
+        if (id_only) snprintf(out, n, "element %u", f->elem_id[pr->elem]);
+        else snprintf(out, n, "element %u, node %u", f->elem_id[pr->elem], f->node_id[pr->node]);
+    } else {
+        if (id_only) snprintf(out, n, "node %u", f->node_id[pr->node]);
+        else snprintf(out, n, "node %u, element %u", f->node_id[pr->node], f->elem_id[pr->elem]);
+    }
 }
 
-enum { TAG_MAX = 12, TAG_W = 64 };              /* lines, characters a line */
+/* colormap color for value v; also returns a contrast-safe text color against bg */
+static bool value_cmap_colors(float v, struct nk_color bg, struct nk_color* swatch, struct nk_color* text_out) {
+    if (!G.probe_tag_val_color || !G.has_field || v != v) return false;
+    float span = G.rmax - G.rmin;
+    float t = span > 0.f ? (v - G.rmin) / span : 0.5f;
+    t = CV_MIN(CV_MAX(t, 0.f), 1.f);
+    if (G.bands > 0) t = cv_band_center(t, G.bands);
+    float c[3];
+    app_cmap_rgb(t, c);
+    *swatch = nk_rgb((int)(c[0] * 255.f + 0.5f), (int)(c[1] * 255.f + 0.5f), (int)(c[2] * 255.f + 0.5f));
+    /* nudge text brightness slightly away from bg so dark-on-dark or bright-on-light stays readable */
+    float bg_lum = (0.299f * bg.r + 0.587f * bg.g + 0.114f * bg.b) / 255.f;
+    float c_lum = 0.299f * c[0] + 0.587f * c[1] + 0.114f * c[2];
+    float r = c[0], g = c[1], b = c[2];
+    if (bg_lum < 0.5f && c_lum < 0.42f) {
+        float mix = (0.42f - c_lum) / 0.42f * 0.65f;
+        r += (1.f - r) * mix; g += (1.f - g) * mix; b += (1.f - b) * mix;
+    } else if (bg_lum >= 0.5f && c_lum > 0.62f) {
+        float mix = (c_lum - 0.62f) / 0.38f * 0.55f;
+        r *= (1.f - mix); g *= (1.f - mix); b *= (1.f - mix);
+    }
+    *text_out = nk_rgb((int)(r * 255.f + 0.5f), (int)(g * 255.f + 0.5f), (int)(b * 255.f + 0.5f));
+    return true;
+}
+
+/* distinct-color indicators (cyan dots with dark outline) on every node included in an averaged value */
+static void draw_avg_nodes(struct nk_command_buffer* cv, float s, uint32_t node, uint32_t elem, uint32_t face, const uint32_t edge[3], int head) {
+    uint32_t nd[64];
+    int n = app_avg_nodes(node, elem, face, edge, head, nd, 64);
+    struct nk_color cyan = nk_rgba(0, 220, 255, 240), rim = nk_rgba(0, 0, 0, 190);
+    float r = 3.2f * s, ro = 4.4f * s;
+    for (int i = 0; i < n; i++) {
+        float p[3], sx, sy;
+        if (!app_node_shown_pos(nd[i], p) || !app_project(v3_make(p[0], p[1], p[2]), &sx, &sy)) continue;
+        nk_fill_circle(cv, nk_rect(sx - ro, sy - ro, 2 * ro, 2 * ro), rim);
+        nk_fill_circle(cv, nk_rect(sx - r, sy - r, 2 * r, 2 * r), cyan);
+    }
+}
+
+/* a tiny pushpin icon inside rect (x, y, w, h): gold when pinned, dim when not */
+static void draw_pin_icon(struct nk_command_buffer* cv, const float b[4], float s, bool pinned) {
+    struct nk_color gold = nk_rgba(255, 214, 0, 255);
+    struct nk_color c = pinned ? gold : P.dim;
+    if (pinned) nk_fill_rect(cv, nk_rect(b[0], b[1], b[2], b[3]), 2 * s, nk_rgba(255, 214, 0, 42));
+    float cx = b[0] + b[2] * 0.62f, cy = b[1] + b[3] * 0.36f, r = 2.6f * s;
+    nk_stroke_line(cv, cx - 1.2f * s, cy + 1.2f * s, b[0] + b[2] * 0.22f, b[1] + b[3] * 0.80f, 1.3f * s, c);
+    if (pinned) nk_fill_circle(cv, nk_rect(cx - r, cy - r, 2 * r, 2 * r), c);
+    else nk_stroke_circle(cv, nk_rect(cx - r, cy - r, 2 * r, 2 * r), 1.2f * s, c);
+}
+
+/* split a row into a 2-column table (key, value) when it has ": ", " = ", or " average " */
+static bool split_kv(const char* line, const char** k, int* kl, const char** v, int* vl) {
+    const char* p = strstr(line, ": ");
+    int sep = 2;
+    if (!p) { p = strstr(line, " = "); sep = 3; }
+    if (!p) { p = strstr(line, " average "); sep = 9; }
+    if (!p || p == line) return false;
+    if (sep == 3 && strstr(p + sep, " = ")) return false;
+    *k = line;
+    *kl = (int)(p - line);
+    *v = p + sep;
+    *vl = (int)strlen(*v);
+    return *vl > 0;
+}
+
+typedef struct { const char* s; int n; } wrap_slice;
+
+/* word/token wrap text[0..len) into slices fitting within max_w (first line may use first_w) */
+static int wrap_text(const struct nk_user_font* f, const char* text, int len, float first_w, float max_w,
+                     wrap_slice* out, int cap) {
+    if (len <= 0 || cap <= 0) return 0;
+    first_w = CV_MAX(first_w, 16.f);
+    max_w = CV_MAX(max_w, 16.f);
+    int n = 0, pos = 0;
+    while (pos < len && n < cap) {
+        while (pos < len && text[pos] == ' ') pos++;
+        if (pos >= len) break;
+        float lim = n == 0 ? first_w : max_w;
+        int end = pos, last_brk = -1;
+        while (end < len) {
+            int next = end + 1;
+            /* advance over UTF-8 continuation bytes */
+            while (next < len && ((unsigned char)text[next] & 0xC0) == 0x80) next++;
+            float w = f->width(f->userdata, f->height, text + pos, next - pos);
+            if (w > lim && end > pos) break;
+            if (text[end] == ' ' || text[end] == ',') last_brk = end + (text[end] == ',' ? 1 : 0);
+            end = next;
+        }
+        int take = end;
+        if (end < len && last_brk > pos) take = last_brk;
+        /* trim trailing spaces */
+        int trim = take;
+        while (trim > pos && text[trim - 1] == ' ') trim--;
+        if (trim == pos) trim = take;
+        out[n].s = text + pos;
+        out[n].n = trim - pos;
+        n++;
+        pos = take;
+    }
+    return n;
+}
+
+/* draw a tag box in a 2-column left-aligned table layout with vertical column separator,
+   thin row/section dividers, word wrapping, optional colormap swatch + colored value,
+   optional pin icon, and bottom-right resize grip */
+static void draw_tag_box(struct nk_command_buffer* cv, const struct nk_user_font* f, float s,
+                         struct nk_color bg, struct nk_color text_col,
+                         float ax, float ay, float* off, const float size[2],
+                         const char* const* line, const bool* hd, int nl,
+                         bool has_val_row, float field_val,
+                         bool show_pin, bool show_grip, bool pinned,
+                         float out_box[4], float out_btn[4]) {
+    float pad = 6 * s, line_h = f->height + 2.f * s, row_pad = 3.f * s;
+    float col_pad = 7 * s;                          /* padding on each side of the vertical column separator */
+    float btn_s = show_pin ? 14 * s : 0, btn_gap = show_pin ? 5 * s : 0;
+    struct nk_color sw_col = text_col, val_tc = text_col;
+    bool has_swatch = has_val_row && value_cmap_colors(field_val, bg, &sw_col, &val_tc);
+    float sw_w = has_swatch ? (8 * s + 5 * s) : 0.f;
+
+    /* measure natural column widths */
+    float max_k = 0, max_v = 0, max_full = 0;
+    bool has_kv = false;
+    for (int i = 0; i < nl; i++) {
+        const char *k, *v; int kl, vl;
+        if (i > 0 && !hd[i] && split_kv(line[i], &k, &kl, &v, &vl)) {
+            has_kv = true;
+            max_k = CV_MAX(max_k, f->width(f->userdata, f->height, k, kl));
+            float vw = f->width(f->userdata, f->height, v, vl) + ((has_val_row && i == 1) ? sw_w : 0.f);
+            max_v = CV_MAX(max_v, vw);
+        } else {
+            float lw = f->width(f->userdata, f->height, line[i], (int)strlen(line[i]));
+            if (i == 0) lw += btn_s + btn_gap;
+            max_full = CV_MAX(max_full, lw);
+        }
+    }
+    /* cap auto-width cleanly at 360*s so long node lists wrap neatly into a readable table */
+    float max_auto_w = CV_MIN(360 * s, G.vp_w - 8 * s);
+    float nat_w = CV_MAX(max_full, has_kv ? max_k + 2 * col_pad + max_v : 0.f) + 2 * pad;
+    float w = size && size[0] > 0.f ? CV_MAX(size[0] * s, 100 * s) : CV_MIN(nat_w, max_auto_w);
+    w = CV_MIN(w, G.vp_w - 8 * s);
+
+    float inner_w = CV_MAX(w - 2 * pad, 40 * s);
+    float col1_w = has_kv ? CV_MIN(max_k, inner_w * 0.44f) : inner_w;
+    float col2_x_off = col1_w + 2 * col_pad;
+    float col2_w = has_kv ? CV_MAX(inner_w - col2_x_off, 24 * s) : inner_w;
+
+    /* measure wrapped height for every row */
+    float row_h[TAG_MAX];
+    float auto_h = 2 * pad;
+    for (int i = 0; i < nl; i++) {
+        wrap_slice ws[WRAP_MAX];
+        const char *k, *v; int kl, vl;
+        int nlines = 1;
+        if (i > 0 && !hd[i] && split_kv(line[i], &k, &kl, &v, &vl)) {
+            int nk = wrap_text(f, k, kl, col1_w, col1_w, ws, WRAP_MAX);
+            float v_first = (has_val_row && i == 1) ? CV_MAX(col2_w - sw_w, 16 * s) : col2_w;
+            int nv = wrap_text(f, v, vl, v_first, col2_w, ws, WRAP_MAX);
+            nlines = CV_MAX(1, CV_MAX(nk, nv));
+        } else {
+            float fw = i == 0 ? CV_MAX(inner_w - btn_s - btn_gap, 24 * s) : inner_w;
+            nlines = CV_MAX(1, wrap_text(f, line[i], (int)strlen(line[i]), fw, inner_w, ws, WRAP_MAX));
+        }
+        row_h[i] = nlines * line_h + row_pad;
+        auto_h += row_h[i];
+    }
+
+    float h = size && size[1] > 0.f ? CV_MAX(size[1] * s, 34 * s) : auto_h;
+    h = CV_MIN(h, G.vp_h - 8 * s);
+
+    float x = ax + (24 + off[0]) * s, y = ay - h - (24 - off[1]) * s;
+    float x0 = G.vp_x + 4 * s, y0 = G.vp_y + 4 * s, x1 = G.vp_x + G.vp_w - 4 * s - w, y1 = G.vp_y + G.vp_h - 4 * s - h;
+    float cx = CV_MIN(CV_MAX(x, x0), CV_MAX(x1, x0)), cy = CV_MIN(CV_MAX(y, y0), CV_MAX(y1, y0));
+    if (app_label_dragging() && (cx != x || cy != y)) {
+        off[0] += (cx - x) / s; off[1] += (cy - y) / s;
+    }
+    x = cx; y = cy;
+    out_box[0] = x; out_box[1] = y; out_box[2] = w; out_box[3] = h;
+    out_btn[0] = x + w - pad - btn_s; out_btn[1] = y + pad + (f->height - btn_s) * 0.5f;
+    out_btn[2] = btn_s; out_btn[3] = btn_s;
+
+    struct nk_color gold = nk_rgba(255, 214, 0, 255), shade = nk_rgba(0, 0, 0, 150);
+    struct nk_color sep = nk_rgba(255, 255, 255, 40), sep_soft = nk_rgba(255, 255, 255, 18);
+    float lx = CV_MIN(CV_MAX(ax, x), x + w), ly = CV_MIN(CV_MAX(ay, y), y + h);
+    if (fabsf(lx - ax) + fabsf(ly - ay) > 2 * s) {
+        nk_stroke_line(cv, ax, ay, lx, ly, 3.f * s, shade);
+        nk_stroke_line(cv, ax, ay, lx, ly, 1.2f * s, gold);
+    }
+    nk_fill_circle(cv, nk_rect(ax - 2.5f * s, ay - 2.5f * s, 5 * s, 5 * s), gold);
+
+    bg.a = 238;
+    nk_fill_rect(cv, nk_rect(x, y, w, h), 3 * s, bg);
+    nk_stroke_rect(cv, nk_rect(x, y, w, h), 3 * s, 1.f * s, gold);
+
+    float ry = y + pad;
+    float max_y = y + h - pad;
+    float vsep_x = x + pad + col1_w + col_pad;
+    for (int i = 0; i < nl; i++) {
+        if (ry + f->height * 0.5f > max_y) break;
+        float row_top = ry - row_pad * 0.5f;
+        float row_bot = CV_MIN(ry + row_h[i] - row_pad * 0.5f, max_y);
+        /* horizontal dividers */
+        if (i == 1 || (i > 1 && (hd[i] || (has_val_row && i == 2))))
+            nk_stroke_line(cv, x + pad, row_top, x + w - pad, row_top, 1.f * s, sep);
+        else if (i > 1)
+            nk_stroke_line(cv, x + pad, row_top, x + w - pad, row_top, 0.8f * s, sep_soft);
+
+        wrap_slice wk[WRAP_MAX], wv[WRAP_MAX];
+        const char *k, *v; int kl, vl;
+        if (i > 0 && !hd[i] && split_kv(line[i], &k, &kl, &v, &vl)) {
+            /* visible vertical column separator between col 1 and col 2 */
+            nk_stroke_line(cv, vsep_x, row_top, vsep_x, row_bot, 1.f * s, sep);
+            int nk = wrap_text(f, k, kl, col1_w, col1_w, wk, WRAP_MAX);
+            for (int r = 0; r < nk; r++) {
+                float ly0 = ry + r * line_h;
+                if (ly0 + f->height * 0.5f > max_y) break;
+                nk_draw_text(cv, nk_rect(x + pad, ly0, col1_w, f->height), wk[r].s, wk[r].n, f, bg, P.dim);
+            }
+            bool is_val = has_val_row && i == 1;
+            struct nk_color vc = (is_val && has_swatch) ? val_tc : text_col;
+            float col2_x = x + pad + col2_x_off;
+            float v_first = is_val ? CV_MAX(col2_w - sw_w, 16 * s) : col2_w;
+            int nv = wrap_text(f, v, vl, v_first, col2_w, wv, WRAP_MAX);
+            if (is_val && has_swatch) {
+                float sw_sz = 8 * s;
+                float sy0 = ry + (f->height - sw_sz) * 0.5f;
+                nk_fill_rect(cv, nk_rect(col2_x, sy0, sw_sz, sw_sz), 1.5f * s, sw_col);
+                nk_stroke_rect(cv, nk_rect(col2_x, sy0, sw_sz, sw_sz), 1.5f * s, 0.8f * s, nk_rgba(255, 255, 255, 90));
+            }
+            for (int r = 0; r < nv; r++) {
+                float ly0 = ry + r * line_h;
+                if (ly0 + f->height * 0.5f > max_y) break;
+                float tx = col2_x + (is_val && r == 0 ? sw_w : 0.f);
+                float tw = (r == 0 ? v_first : col2_w);
+                nk_draw_text(cv, nk_rect(tx, ly0, tw, f->height), wv[r].s, wv[r].n, f, bg, vc);
+            }
+        } else {
+            float fw = i == 0 ? CV_MAX(inner_w - btn_s - btn_gap, 24 * s) : inner_w;
+            int nr = wrap_text(f, line[i], (int)strlen(line[i]), fw, inner_w, wk, WRAP_MAX);
+            struct nk_color tc = (!i || hd[i]) ? P.accent : (has_val_row && i == 1 && has_swatch) ? val_tc : text_col;
+            for (int r = 0; r < nr; r++) {
+                float ly0 = ry + r * line_h;
+                if (ly0 + f->height * 0.5f > max_y) break;
+                float tw = (i == 0 && r == 0) ? fw : inner_w;
+                nk_draw_text(cv, nk_rect(x + pad, ly0, tw, f->height), wk[r].s, wk[r].n, f, bg, tc);
+            }
+        }
+        ry += row_h[i];
+    }
+    if (show_pin) draw_pin_icon(cv, out_btn, s, pinned);
+
+    if (show_grip) {
+        struct nk_color grip = nk_rgba(255, 255, 255, 75);
+        for (int g = 0; g < 3; g++) {
+            float d = (3.5f + g * 3.f) * s;
+            nk_stroke_line(cv, x + w - d, y + h - 2 * s, x + w - 2 * s, y + h - d, 1.f * s, grip);
+        }
+    }
+}
+
+/* numeric value for the live probe (used for colormap coloring) */
+static float live_probe_scalar(void) {
+    if (!G.has_field) return NAN;
+    int h = app_pick_head();
+    if (G.probe_avg || h == CV_PK_FACE || h == CV_PK_EDGE)
+        return app_avg_value(G.probe.node, G.probe.elem, G.probe_face, G.probe_edge, h);
+    if (app_nrec_active()) return nrec_value(G.probe.elem, G.probe.node);
+    if (app_en_active()) return app_en_probe(G.probe.elem, G.probe.node);
+    if (G.probe_ip) return G.probe_value;
+    if ((G.elem_mode || G.field_src == 1) && G.elem_val) return G.elem_val[G.probe.elem];
+    return G.scalar ? G.scalar[G.probe.node] : NAN;
+}
 
 void uii_window_probe_tag(struct nk_context* ctx, float s) {
     float p[3], ax, ay;
-    if (!G.probe_tag || !app_pick_anchor(p) || !app_project(v3_make(p[0], p[1], p[2]), &ax, &ay)) { app_probe_tag_box(NULL); return; }
-    char l1[96], l2[160], more[TAG_MAX][TAG_W + 4];
+    if (!G.probe_tag || !app_pick_anchor(p) || !app_project(v3_make(p[0], p[1], p[2]), &ax, &ay)) { app_probe_tag_box(NULL, NULL); return; }
+    static char more[TAG_MAX][TAG_W];
+    char l1[128], l2[200];
     const char* line[TAG_MAX] = { l1, l2 };
     bool hd[TAG_MAX] = { 0 };
-    what_text(l1, sizeof l1);
+    what_text_for(&G.probe, G.probe_face, G.probe_edge, G.pick_kinds, G.probe_id_only, l1, sizeof l1);
     uii_probe_value_text(l2, sizeof l2);
     int nl = G.has_field ? 2 : 1;
-    int nm = uii_details_tag(line + nl, hd + nl, TAG_MAX - nl);   /* the groups ticked "on tag", read live */
-    for (int i = nl; i < nl + nm; i++) {            /* a long line cut short */
-        size_t len = strlen(line[i]);
-        snprintf(more[i], sizeof more[i], len > TAG_W ? "%.*s..." : "%.*s", TAG_W - (len > TAG_W ? 3 : 0), line[i]);
+    int nm = uii_details_tag(line + nl, hd + nl, TAG_MAX - nl);
+    for (int i = nl; i < nl + nm; i++) {
+        snprintf(more[i], sizeof more[i], "%s", line[i]);
         line[i] = more[i];
     }
     nl += nm;
-    const struct nk_user_font* f = ctx->style.font;
-    float pad = 5 * s, lh = f->height + 3 * s, w = 0;
-    for (int i = 0; i < nl; i++) w = CV_MAX(w, f->width(f->userdata, f->height, line[i], (int)strlen(line[i])));
-    w = CV_MIN(w + 2 * pad, G.vp_w - 8 * s);
-    float h = nl * lh + 2 * pad - 3 * s;
-    /* up and right of the item, as dragged; inside the view */
-    float x = ax + (24 + G.probe_tag_off[0]) * s, y = ay - h - (24 - G.probe_tag_off[1]) * s;
-    float x0 = G.vp_x + 4 * s, y0 = G.vp_y + 4 * s, x1 = G.vp_x + G.vp_w - 4 * s - w, y1 = G.vp_y + G.vp_h - 4 * s - h;
-    float cx = CV_MIN(CV_MAX(x, x0), CV_MAX(x1, x0)), cy = CV_MIN(CV_MAX(y, y0), CV_MAX(y1, y0));
-    if (app_label_dragging() && (cx != x || cy != y)) {   /* a drag stops at the edge, not past it */
-        G.probe_tag_off[0] += (cx - x) / s; G.probe_tag_off[1] += (cy - y) / s;
-    }
-    x = cx; y = cy;
-    float box[4] = { x, y, w, h };
-    app_probe_tag_box(box);
+    bool pic = app_picture_busy();
+    bool show_pin = G.probe_tag_pin_icon && !pic;
 
     struct nk_rect wr = nk_rect(G.vp_x, G.vp_y, G.vp_w, G.vp_h);
     nk_style_push_style_item(ctx, &ctx->style.window.fixed_background, nk_style_item_color(nk_rgba(0, 0, 0, 0)));
@@ -64,23 +330,94 @@ void uii_window_probe_tag(struct nk_context* ctx, float s) {
     if (nk_begin(ctx, "probetag", wr, NK_WINDOW_NO_SCROLLBAR | NK_WINDOW_NO_INPUT | NK_WINDOW_BACKGROUND)) {
         nk_window_set_bounds(ctx, "probetag", wr);
         struct nk_command_buffer* cv = nk_window_get_canvas(ctx);
-        const struct nk_style_window* st = &ctx->style.window;
-        struct nk_color gold = nk_rgba(255, 214, 0, 255), shade = nk_rgba(0, 0, 0, 150);
-        float lx = CV_MIN(CV_MAX(ax, x), x + w), ly = CV_MIN(CV_MAX(ay, y), y + h);   /* the box's point nearest the item */
-        if (fabsf(lx - ax) + fabsf(ly - ay) > 2 * s) {
-            nk_stroke_line(cv, ax, ay, lx, ly, 3.f * s, shade);
-            nk_stroke_line(cv, ax, ay, lx, ly, 1.2f * s, gold);
-        }
-        nk_fill_circle(cv, nk_rect(ax - 2.5f * s, ay - 2.5f * s, 5 * s, 5 * s), gold);
-        struct nk_color bg = st->background;
-        bg.a = 235;
-        nk_fill_rect(cv, nk_rect(x, y, w, h), 3 * s, bg);
-        nk_stroke_rect(cv, nk_rect(x, y, w, h), 3 * s, 1.f * s, gold);
-        for (int i = 0; i < nl; i++)
-            nk_draw_text(cv, nk_rect(x + pad, y + pad + i * lh, w - 2 * pad, f->height), line[i], (int)strlen(line[i]), f, bg,
-                         !i ? P.accent : hd[i] ? P.dim : ctx->style.text.color);
+        int head = app_pick_head();
+        if (G.probe_show_avg_nodes && (G.probe_avg || head == CV_PK_FACE || head == CV_PK_EDGE))
+            draw_avg_nodes(cv, s, G.probe.node, G.probe.elem, G.probe_face, G.probe_edge, head);
+        float box[4], btn[4];
+        draw_tag_box(cv, ctx->style.font, s, ctx->style.window.background, ctx->style.text.color,
+                     ax, ay, G.probe_tag_off, G.probe_tag_size, line, hd, nl,
+                     G.has_field, live_probe_scalar(),
+                     show_pin, !pic, app_pin_find_probe() >= 0, box, btn);
+        app_probe_tag_box(box, show_pin ? btn : NULL);
     }
     nk_end(ctx);
     nk_style_pop_float(ctx);
     nk_style_pop_style_item(ctx);
+}
+
+/* the pinned probes: each renders its own kind, average, id_only, size and detail groups */
+void uii_window_pin_tags(struct nk_context* ctx, float s) {
+    app_pin_tag_clear();
+    if (!G.probe_tag || !G.loaded || G.n_pins <= 0) return;
+    int live = app_pin_find_probe();
+    bool pic = app_picture_busy();
+    bool show_pin = G.probe_tag_pin_icon && !pic;
+    struct nk_rect wr = nk_rect(G.vp_x, G.vp_y, G.vp_w, G.vp_h);
+    nk_style_push_style_item(ctx, &ctx->style.window.fixed_background, nk_style_item_color(nk_rgba(0, 0, 0, 0)));
+    nk_style_push_float(ctx, &ctx->style.window.border, 0);
+    if (nk_begin(ctx, "pintags", wr, NK_WINDOW_NO_SCROLLBAR | NK_WINDOW_NO_INPUT | NK_WINDOW_BACKGROUND)) {
+        nk_window_set_bounds(ctx, "pintags", wr);
+        struct nk_command_buffer* cv = nk_window_get_canvas(ctx);
+        for (int i = 0; i < G.n_pins; i++) {
+            if (i == live) continue;                /* already shown by the live probe tag with its pin lit */
+            cv_pin* pin = &G.pins[i];
+            float p[3], ax, ay;
+            if (!app_pin_anchor(i, p) || !app_project(v3_make(p[0], p[1], p[2]), &ax, &ay)) continue;
+            int head = app_pick_head_of(pin->pick_kinds, pin->face, pin->edge[0]);
+            static char more[TAG_MAX][TAG_W];
+            char l1[128], l2[200], num[32];
+            const char* line[TAG_MAX] = { l1, l2 };
+            bool hd[TAG_MAX] = { 0 };
+            what_text_for(&pin->probe, pin->face, pin->edge, pin->pick_kinds, pin->id_only, l1, sizeof l1);
+            float v = app_pin_value(i);
+            fmt_num(num, sizeof num, v);
+            if (G.has_field && app_field_category(v)) snprintf(num, sizeof num, "%s", app_field_category(v));
+            bool is_avg = pin->avg || head == CV_PK_FACE || head == CV_PK_EDGE;
+            if (G.has_field) snprintf(l2, sizeof l2, is_avg ? "%s average %s" : "%s = %s", G.field_label, num);
+            else snprintf(l2, sizeof l2, "no field");
+            int nl = G.has_field ? 2 : 1;
+            if (pin->tag_groups) {
+                cv_pick sp = G.probe; uint32_t sf = G.probe_face, se[3]; memcpy(se, G.probe_edge, sizeof se);
+                int sk = G.pick_kinds, sg = G.tag_groups; bool son = G.probe_on;
+                G.probe = pin->probe; G.probe_face = pin->face; memcpy(G.probe_edge, pin->edge, sizeof G.probe_edge);
+                G.pick_kinds = pin->pick_kinds; G.tag_groups = pin->tag_groups; G.probe_on = true;
+                int nm = uii_details_tag(line + nl, hd + nl, TAG_MAX - nl);
+                for (int k = nl; k < nl + nm; k++) {
+                    snprintf(more[k], sizeof more[k], "%s", line[k]);
+                    line[k] = more[k];
+                }
+                nl += nm;
+                G.probe = sp; G.probe_face = sf; memcpy(G.probe_edge, se, sizeof G.probe_edge);
+                G.pick_kinds = sk; G.tag_groups = sg; G.probe_on = son;
+            }
+            if (pin->show_avg_nodes && is_avg)
+                draw_avg_nodes(cv, s, pin->probe.node, pin->probe.elem, pin->face, pin->edge, head);
+            float box[4], btn[4];
+            draw_tag_box(cv, ctx->style.font, s, ctx->style.window.background, ctx->style.text.color,
+                         ax, ay, pin->off, pin->size, line, hd, nl,
+                         G.has_field, v, show_pin, !pic, true, box, btn);
+            app_pin_tag_box(i, box, show_pin ? btn : NULL);
+        }
+    }
+    nk_end(ctx);
+    nk_style_pop_float(ctx);
+    nk_style_pop_style_item(ctx);
+}
+
+/* centered confirmation dialog for Delete all pinned tags */
+void uii_window_pins_confirm(struct nk_context* ctx, float s, float row, float W, float H) {
+    if (!G.pins_del_confirm || G.n_pins <= 0) { G.pins_del_confirm = false; return; }
+    float w = 280 * s, h = 104 * s;
+    struct nk_rect r = nk_rect((W - w) * 0.5f, (H - h) * 0.5f, w, h);
+    if (nk_begin(ctx, "Delete all pinned tags?", r, NK_WINDOW_BORDER | NK_WINDOW_TITLE | NK_WINDOW_NO_SCROLLBAR)) {
+        nk_window_set_bounds(ctx, "Delete all pinned tags?", r);
+        char msg[64];
+        snprintf(msg, sizeof msg, "Delete all %d pinned tag%s?", G.n_pins, G.n_pins == 1 ? "" : "s");
+        nk_layout_row_dynamic(ctx, row, 1);
+        nk_label(ctx, msg, NK_TEXT_CENTERED);
+        nk_layout_row_dynamic(ctx, row, 2);
+        if (nk_button_label(ctx, "Delete all")) { app_pin_clear(); G.pins_del_confirm = false; }
+        if (nk_button_label(ctx, "Cancel")) G.pins_del_confirm = false;
+    }
+    nk_end(ctx);
 }

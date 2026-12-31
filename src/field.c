@@ -175,6 +175,10 @@ int cv_field_options(const cv_field_desc* d, cv_scalar_opt* out, int max) {
         out[n++].comp = CV_COMP_MISES;
     }
     int order = tensor_order(d);
+    if (order && d->ncomp == 6 && !is_stress(d->name) && toupper((unsigned char)d->comp[0][0]) == 'E' && n < max) {
+        snprintf(out[n].label, sizeof out[n].label, "Equivalent strain");
+        out[n++].comp = CV_COMP_EQV;
+    }
     if (order) {
         /* S1..S3 for stresses, E1..E3 for strains, from the component names */
         char p = (char)toupper((unsigned char)d->comp[0][0]);
@@ -217,6 +221,13 @@ bool cv_comp_match(const char* label, const char* given) {
     const char* w = par + 2;
     size_t wl = strcspn(w, " )");
     return strlen(given) == k + 1 + wl && !strncasecmp(label, given, k) && given[k] == ' ' && !strncasecmp(w, given + k + 1, wl);
+}
+
+float cv_equiv_strain(const float e[6]) {
+    double m = ((double)e[0] + e[1] + e[2]) / 3.0;
+    double a = e[0] - m, b = e[1] - m, c = e[2] - m;
+    double sh = (double)e[3] * e[3] + (double)e[4] * e[4] + (double)e[5] * e[5];
+    return (float)sqrt(2.0 / 3.0 * (a * a + b * b + c * c + 2.0 * sh));
 }
 
 float cv_von_mises(const float s[6]) {
@@ -345,6 +356,8 @@ void cv_field_scalar(const float* v, int nc, uint32_t n, int comp, float* out) {
             out[i] = (float)sqrt(s);                 /* NaN propagates */
         } else if (comp == CV_COMP_MISES && nc >= 6) {
             out[i] = cv_von_mises(r);
+        } else if (comp == CV_COMP_EQV && nc >= 6) {
+            out[i] = cv_equiv_strain(r);
         } else if (comp <= CV_COMP_P1 && comp >= CV_COMP_P3_XZ && nc >= 6) {
             float e[3];
             bool xz = comp <= CV_COMP_P1_XZ;

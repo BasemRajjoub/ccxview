@@ -133,7 +133,7 @@ bool ui_mouse_captured(struct nk_context* ctx, bool wheel) {
             return true;
         struct nk_rect b = w->bounds;
         if (!(mx >= b.x && my >= b.y && mx < b.x + b.w && my < b.y + b.h)) continue;
-        if ((w->flags & NK_WINDOW_NO_INPUT) && (!strcmp(w->name_string, "hint") || !strcmp(w->name_string, "overlay") || !strcmp(w->name_string, "navmark") || !strcmp(w->name_string, "probetag"))) continue;
+        if ((w->flags & NK_WINDOW_NO_INPUT) && (!strcmp(w->name_string, "hint") || !strcmp(w->name_string, "overlay") || !strcmp(w->name_string, "navmark") || !strcmp(w->name_string, "probetag") || !strcmp(w->name_string, "pintags"))) continue;
         if (wheel && (!strcmp(w->name_string, "axes") || !strcmp(w->name_string, "Legend"))) continue;
         return true;
     }
@@ -404,12 +404,14 @@ void ui_frame(struct nk_context* ctx, int fw, int fh) {
     window_tbar_edit(ctx, s, row);
     window_settings(ctx, s, row, fw, fh);
     uii_window_probe_tag(ctx, s);
+    uii_window_pin_tags(ctx, s);
     window_nav(ctx, s);
     window_find(ctx, s, row);
     window_path(ctx, s, row, fw, fh);
     window_history(ctx, s, row, fw, fh);
     uii_window_integrals(ctx, s, row, fw, fh);
     window_browser(ctx, s, row, fw, fh);
+    uii_window_pins_confirm(ctx, s, row, W, H);
     uii_window_palette(ctx, s, row, fw, fh);   /* last: over every window */
     tip_draw(ctx, s, W, H);
 }

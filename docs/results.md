@@ -25,8 +25,10 @@ A FEMaster stress block written `xx yy zz yz zx xy` is put in the usual order.
 Calculated fields (Fields > Formula) take any block by name: `NAME_MAG` of a
 2- or 3-component block, `NAME_MISES` and `NAME_P1..P3` of any tensor (strains
 too), and the shorthands `MISES`, `S1..S3` (of `STRESS`) and `E1..E3` (of
-`TOSTRAIN`). Tresca, maximum shear, triaxiality and an equivalent strain are
-not built in: write them as a formula (`S1 - S3`, ...).
+`TOSTRAIN`). The equivalent strain of a strain tensor (`sqrt(2/3 e_dev:e_dev)` on the tensor shears,
+like PrePoMax's total equivalent strain) is offered as "Equivalent strain", as
+`NAME_EQV` and as the shorthand `EEQ` (of `TOSTRAIN`). Tresca, maximum shear and
+triaxiality are not built in: write them as a formula (`S1 - S3`, ...).
 
 ## By name
 

@@ -49,6 +49,11 @@ static void test_calc(void) {
     CHECK_NEAR(calc_at(&f, "DISP", 0, 5), calc_at(&f, "DISP_MAG", 0, 5), 1e-6);
     float s5[6] = { 50, -51, 52, -53, 54, -55 }, p[3];
     cv_principal(s5, false, p);
+    {   /* uniaxial e, nu = 0.5 style: dev = (2/3 e, -1/3 e, -1/3 e) -> eq = e ; pure shear g (tensor) -> 2/sqrt(3) g */
+        float u[6] = { 0.01f, -0.005f, -0.005f, 0, 0, 0 }, g[6] = { 0, 0, 0, 0.01f, 0, 0 };
+        CHECK_NEAR(cv_equiv_strain(u), 0.01, 1e-7);
+        CHECK_NEAR(cv_equiv_strain(g), 0.01 * 2 / sqrt(3.0), 1e-7);
+    }
     CHECK_NEAR(calc_at(&f, "MISES", 0, 5), cv_von_mises(s5), 1e-3);
     CHECK_NEAR(calc_at(&f, "STRESS_MISES", 0, 5), cv_von_mises(s5), 1e-3);
     CHECK_NEAR(calc_at(&f, "S1", 0, 5), p[0], 1e-3);

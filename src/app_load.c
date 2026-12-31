@@ -243,6 +243,8 @@ void unload(void) {
     G.stl_model = false;
     G.has_field = false;
     G.probe_on = false;
+    G.n_pins = 0;
+    G.pin_sel = -1;
     app_sel_clear();
     G.playing = false;
     G.skin_dirty = false;

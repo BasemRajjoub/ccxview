@@ -187,3 +187,222 @@ void app_pick_sync(void) {
     memcpy(last, k, sizeof k);
     refresh();
 }
+
+/* ---- pinned probes and averaging ------------------------------------------------------- */
+
+bool app_node_shown_pos(uint32_t node, float p[3]) {
+    if (!G.loaded || node >= G.frd.n_nodes) return false;
+    shown_at(node, p);
+    return true;
+}
+
+int app_pick_head_of(int kinds, uint32_t face, uint32_t edge0) {
+    if ((kinds >> CV_PK_FACE & 1) && face != UINT32_MAX) return CV_PK_FACE;
+    if ((kinds >> CV_PK_EDGE & 1) && edge0 != UINT32_MAX) return CV_PK_EDGE;
+    if (kinds >> CV_PK_NODE & 1) return CV_PK_NODE;
+    if (kinds >> CV_PK_ELEM & 1) return CV_PK_ELEM;
+    return (kinds >> CV_PK_FACE & 1) ? CV_PK_FACE : CV_PK_EDGE;
+}
+
+/* nodes included in an averaged inspection: face ring, edge nodes, element's nodes,
+   or (for a node) the node plus its 1-ring neighbours from incident elements */
+int app_avg_nodes(uint32_t node, uint32_t elem, uint32_t face, const uint32_t edge[3], int head, uint32_t* out, int max) {
+    if (!G.loaded || max <= 0) return 0;
+    if (head == CV_PK_FACE && face != UINT32_MAX && (face >> 3) < G.frd.n_elems) {
+        uint32_t r[8];
+        int n = cv_face_ring(&G.frd, face >> 3, (int)(face & 7), r);
+        n = CV_MIN(n, max);
+        for (int i = 0; i < n; i++) out[i] = r[i];
+        return n;
+    }
+    if (head == CV_PK_EDGE && edge && edge[0] < G.frd.n_nodes) {
+        int n = 0;
+        if (n < max) out[n++] = edge[0];
+        if (edge[2] != UINT32_MAX && edge[2] < G.frd.n_nodes && n < max) out[n++] = edge[2];
+        if (edge[1] < G.frd.n_nodes && n < max) out[n++] = edge[1];
+        return n;
+    }
+    if (head == CV_PK_ELEM && elem < G.frd.n_elems) {
+        uint32_t a = G.frd.eoff[elem], b = G.frd.eoff[elem + 1];
+        int n = 0;
+        for (uint32_t k = a; k < b && n < max; k++) out[n++] = G.frd.conn[k];
+        return n;
+    }
+    if (node >= G.frd.n_nodes) return 0;
+    /* node 1-ring cache: avoid rescanning all elements every frame for the same node */
+    static uint32_t c_node = UINT32_MAX, c_ne, c_nn, c_buf[64];
+    static int c_n;
+    if (c_node != node || c_ne != G.frd.n_elems || c_nn != G.frd.n_nodes) {
+        c_node = node; c_ne = G.frd.n_elems; c_nn = G.frd.n_nodes;
+        c_n = 0;
+        c_buf[c_n++] = node;
+        for (uint32_t e = 0; e < G.frd.n_elems && c_n < 64; e++) {
+            uint32_t a = G.frd.eoff[e], b = G.frd.eoff[e + 1];
+            bool has = false;
+            for (uint32_t k = a; k < b; k++) if (G.frd.conn[k] == node) { has = true; break; }
+            if (!has) continue;
+            for (uint32_t k = a; k < b && c_n < 64; k++) {
+                uint32_t u = G.frd.conn[k];
+                bool dup = false;
+                for (int j = 0; j < c_n; j++) if (c_buf[j] == u) { dup = true; break; }
+                if (!dup) c_buf[c_n++] = u;
+            }
+        }
+    }
+    int n = CV_MIN(c_n, max);
+    for (int i = 0; i < n; i++) out[i] = c_buf[i];
+    return n;
+}
+
+float app_avg_value(uint32_t node, uint32_t elem, uint32_t face, const uint32_t edge[3], int head) {
+    if (!G.has_field) return NAN;
+    uint32_t nd[64];
+    int n = app_avg_nodes(node, elem, face, edge, head, nd, 64);
+    if (!n) return NAN;
+    if (head != CV_PK_NODE && app_en_active()) {
+        double s = 0; int c = 0;
+        for (int i = 0; i < n; i++) { float v = app_en_probe(elem, nd[i]); if (v == v) { s += v; c++; } }
+        return c ? (float)(s / c) : NAN;
+    }
+    if ((G.elem_mode || G.field_src == 1) && G.elem_val) {
+        if (head != CV_PK_NODE) return elem < G.frd.n_elems ? G.elem_val[elem] : NAN;
+        double s = 0; int c = 0;
+        for (uint32_t e = 0; e < G.frd.n_elems; e++) {
+            uint32_t a = G.frd.eoff[e], b = G.frd.eoff[e + 1];
+            for (uint32_t k = a; k < b; k++) if (G.frd.conn[k] == node) {
+                float v = G.elem_val[e];
+                if (v == v) { s += v; c++; }
+                break;
+            }
+        }
+        return c ? (float)(s / c) : NAN;
+    }
+    if (!G.scalar) return NAN;
+    double s = 0; int c = 0;
+    for (int i = 0; i < n; i++) { float v = G.scalar[nd[i]]; if (v == v) { s += v; c++; } }
+    return c ? (float)(s / c) : NAN;
+}
+
+int app_pin_find_probe(void) {
+    if (!G.loaded || !G.probe_on || G.probe.elem >= G.frd.n_elems || G.probe.node >= G.frd.n_nodes) return -1;
+    if (G.pin_sel >= 0 && G.pin_sel < G.n_pins) return G.pin_sel;
+    int h = app_pick_head();
+    for (int i = 0; i < G.n_pins; i++) {
+        int ph = app_pick_head_of(G.pins[i].pick_kinds, G.pins[i].face, G.pins[i].edge[0]);
+        if (ph != h) continue;
+        if (h == CV_PK_ELEM && G.pins[i].probe.elem == G.probe.elem) return i;
+        if (h == CV_PK_NODE && G.pins[i].probe.node == G.probe.node) return i;
+        if (h == CV_PK_FACE && G.pins[i].face == G.probe_face) return i;
+        if (h == CV_PK_EDGE && G.pins[i].edge[0] == G.probe_edge[0] && G.pins[i].edge[1] == G.probe_edge[1]) return i;
+    }
+    return -1;
+}
+
+static void pin_fill_from_live(cv_pin* p) {
+    p->probe = G.probe;
+    p->face = G.probe_face;
+    memcpy(p->edge, G.probe_edge, sizeof p->edge);
+    p->pick_kinds = G.pick_kinds;
+    p->tag_groups = G.tag_groups;
+    p->avg = G.probe_avg;
+    p->id_only = G.probe_id_only;
+    p->show_avg_nodes = G.probe_show_avg_nodes;
+    p->off[0] = G.probe_tag_off[0];
+    p->off[1] = G.probe_tag_off[1];
+    p->size[0] = G.probe_tag_size[0];
+    p->size[1] = G.probe_tag_size[1];
+}
+
+bool app_pin_add(void) {
+    if (!G.loaded || !G.probe_on || G.probe.elem >= G.frd.n_elems || G.probe.node >= G.frd.n_nodes) return false;
+    int ex = app_pin_find_probe();
+    if (ex >= 0) { pin_fill_from_live(&G.pins[ex]); G.pin_sel = ex; return true; }
+    if (G.n_pins >= (int)CV_COUNT(G.pins)) return false;
+    pin_fill_from_live(&G.pins[G.n_pins]);
+    G.pin_sel = G.n_pins++;
+    return true;
+}
+
+bool app_pin_remove(int i) {
+    if (i < 0 || i >= G.n_pins) return false;
+    memmove(G.pins + i, G.pins + i + 1, (size_t)(G.n_pins - i - 1) * sizeof G.pins[0]);
+    G.n_pins--;
+    if (G.pin_sel == i) G.pin_sel = -1;
+    else if (G.pin_sel > i) G.pin_sel--;
+    return true;
+}
+
+bool app_pin_toggle(void) {
+    int i = app_pin_find_probe();
+    return i >= 0 ? app_pin_remove(i) : app_pin_add();
+}
+
+void app_pin_select(int i) {
+    if (i < 0 || i >= G.n_pins || !G.loaded) return;
+    const cv_pin* p = &G.pins[i];
+    G.probe = p->probe;
+    G.probe_face = p->face;
+    memcpy(G.probe_edge, p->edge, sizeof G.probe_edge);
+    G.pick_kinds = p->pick_kinds ? p->pick_kinds : (1 << CV_PK_NODE);
+    G.tag_groups = p->tag_groups;
+    G.probe_avg = p->avg;
+    G.probe_id_only = p->id_only;
+    G.probe_show_avg_nodes = p->show_avg_nodes;
+    G.probe_tag_off[0] = p->off[0];
+    G.probe_tag_off[1] = p->off[1];
+    G.probe_tag_size[0] = p->size[0];
+    G.probe_tag_size[1] = p->size[1];
+    G.probe_on = true;
+    G.probe_tag = true;
+    G.pin_sel = i;
+    app_pick_sync();
+}
+
+void app_pin_sync(void) {
+    if (G.pin_sel >= 0 && G.pin_sel < G.n_pins) {
+        cv_pin* p = &G.pins[G.pin_sel];
+        p->pick_kinds = G.pick_kinds;
+        p->tag_groups = G.tag_groups;
+        p->avg = G.probe_avg;
+        p->id_only = G.probe_id_only;
+        p->show_avg_nodes = G.probe_show_avg_nodes;
+        p->off[0] = G.probe_tag_off[0];
+        p->off[1] = G.probe_tag_off[1];
+        p->size[0] = G.probe_tag_size[0];
+        p->size[1] = G.probe_tag_size[1];
+    }
+}
+
+void app_pin_clear(void) { G.n_pins = 0; G.pin_sel = -1; }
+
+float app_pin_value(int i) {
+    if (i < 0 || i >= G.n_pins || !G.has_field) return NAN;
+    const cv_pin* p = &G.pins[i];
+    int h = app_pick_head_of(p->pick_kinds, p->face, p->edge[0]);
+    if (p->avg || h == CV_PK_FACE || h == CV_PK_EDGE)
+        return app_avg_value(p->probe.node, p->probe.elem, p->face, p->edge, h);
+    if (h == CV_PK_ELEM) {
+        if (p->probe.elem >= G.frd.n_elems) return NAN;
+        if ((G.elem_mode || G.field_src == 1) && G.elem_val) return G.elem_val[p->probe.elem];
+        return app_avg_value(p->probe.node, p->probe.elem, p->face, p->edge, CV_PK_ELEM);
+    }
+    if (app_en_active()) return app_en_probe(p->probe.elem, p->probe.node);
+    return p->probe.node < G.frd.n_nodes && G.scalar ? G.scalar[p->probe.node] : NAN;
+}
+
+bool app_pin_anchor(int i, float out[3]) {
+    if (i < 0 || i >= G.n_pins || !G.loaded) return false;
+    const cv_pin* p = &G.pins[i];
+    int h = app_pick_head_of(p->pick_kinds, p->face, p->edge[0]);
+    uint32_t r[32];
+    int n = 0;
+    if (h == CV_PK_FACE || h == CV_PK_EDGE || h == CV_PK_ELEM)
+        n = app_avg_nodes(p->probe.node, p->probe.elem, p->face, p->edge, h, r, 32);
+    if (!n) {
+        if (p->probe.node >= G.frd.n_nodes) return false;
+        r[0] = p->probe.node; n = 1;
+    }
+    out[0] = out[1] = out[2] = 0;
+    for (int k = 0; k < n; k++) { float q[3]; shown_at(r[k], q); for (int c = 0; c < 3; c++) out[c] += q[c] / (float)n; }
+    return true;
+}

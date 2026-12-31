@@ -11,7 +11,8 @@
 enum { CV_COMP_MAG = -1, CV_COMP_MISES = -2,
        CV_COMP_P1 = -3, CV_COMP_P2 = -4, CV_COMP_P3 = -5,               /* shears XY YZ ZX */
        CV_COMP_P1_XZ = -6, CV_COMP_P2_XZ = -7, CV_COMP_P3_XZ = -8,      /* shears xy xz yz */
-       CV_COMP_STATUS = -9 };   /* CONTACT: the contact status, worked out by the app (NaN here) */
+       CV_COMP_STATUS = -9,
+       CV_COMP_EQV = -10 };     /* the equivalent strain of a strain tensor: sqrt(2/3 e_dev:e_dev), tensor shears */   /* CONTACT: the contact status, worked out by the app (NaN here) */
 #define CV_MAX_OPTS (CV_MAX_COMP + 5)   /* components + magnitude, von Mises, 3 principal (or a status) */
 
 typedef struct {
@@ -27,6 +28,7 @@ int   cv_field_options(const cv_field_desc* d, cv_scalar_opt* out, int max);
 /* One scalar per node from decoded values (vals[node*ncomp + c]). NaN stays NaN. */
 void  cv_field_scalar(const float* vals, int ncomp, uint32_t n, int comp, float* out);
 
+float cv_equiv_strain(const float e[6]);   /* EXX EYY EZZ EXY EYZ EZX, tensor shears (as CalculiX writes them) */
 float cv_von_mises(const float s[6]);   /* SXX SYY SZZ SXY SYZ SZX */
 /* Principal values of a symmetric tensor, largest first. Shears XY YZ ZX, or
    xy xz yz with xz_order. Strains must hold tensor shears (CalculiX does). */

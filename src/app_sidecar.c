@@ -785,6 +785,71 @@ static void plain_get(const cv_cfg* c) {
     }
 }
 
+/* ---- pinned probe tags: saved by file node/elem ids, restored on reopen ----------- */
+
+static uint32_t find_node_idx(uint32_t fid) {
+    if (!fid) return UINT32_MAX;
+    for (uint32_t i = 0; i < G.frd.n_nodes; i++) if (G.frd.node_id[i] == fid) return i;
+    return UINT32_MAX;
+}
+
+static uint32_t find_elem_idx(uint32_t fid) {
+    if (!fid) return UINT32_MAX;
+    for (uint32_t i = 0; i < G.frd.n_elems; i++) if (G.frd.elem_id[i] == fid) return i;
+    return UINT32_MAX;
+}
+
+static void pins_put(cv_cfg* c) {
+    cv_cfg_set_int(c, "pin_count", G.n_pins);
+    for (int i = 0; i < G.n_pins; i++) {
+        const cv_pin* p = &G.pins[i];
+        char key[24], val[256];
+        snprintf(key, sizeof key, "pin_%d", i);
+        uint32_t nid = p->probe.node < G.frd.n_nodes ? G.frd.node_id[p->probe.node] : 0;
+        uint32_t eid = p->probe.elem < G.frd.n_elems ? G.frd.elem_id[p->probe.elem] : 0;
+        uint32_t feid = p->face != UINT32_MAX && (p->face >> 3) < G.frd.n_elems ? G.frd.elem_id[p->face >> 3] : 0;
+        int fside = p->face != UINT32_MAX ? (int)(p->face & 7) : -1;
+        uint32_t e0 = p->edge[0] < G.frd.n_nodes ? G.frd.node_id[p->edge[0]] : 0;
+        uint32_t e1 = p->edge[1] < G.frd.n_nodes ? G.frd.node_id[p->edge[1]] : 0;
+        uint32_t e2 = p->edge[2] < G.frd.n_nodes ? G.frd.node_id[p->edge[2]] : 0;
+        snprintf(val, sizeof val, "%u %u %u %d %u %u %u %d %d %d %d %d %g %g %g %g",
+                 nid, eid, feid, fside, e0, e1, e2, p->pick_kinds, p->tag_groups,
+                 p->avg ? 1 : 0, p->id_only ? 1 : 0, p->show_avg_nodes ? 1 : 0,
+                 p->off[0], p->off[1], p->size[0], p->size[1]);
+        cv_cfg_set(c, key, val);
+    }
+}
+
+static void pins_get(const cv_cfg* c) {
+    app_pin_clear();
+    int n = geti(c, "pin_count", 0, 0, (int)CV_COUNT(G.pins));
+    for (int i = 0; i < n && G.n_pins < (int)CV_COUNT(G.pins); i++) {
+        char key[24];
+        snprintf(key, sizeof key, "pin_%d", i);
+        const char* v = cv_cfg_get(c, key, "");
+        if (!v || !v[0]) continue;
+        unsigned nid, eid, feid, e0, e1, e2;
+        int fside, pk, tg, avg, id_only, show_avg;
+        float ox, oy, sx, sy;
+        if (sscanf(v, "%u %u %u %d %u %u %u %d %d %d %d %d %f %f %f %f",
+                   &nid, &eid, &feid, &fside, &e0, &e1, &e2, &pk, &tg, &avg, &id_only, &show_avg,
+                   &ox, &oy, &sx, &sy) != 16) continue;
+        uint32_t ni = find_node_idx(nid), ei = find_elem_idx(eid);
+        if (ni == UINT32_MAX || ei == UINT32_MAX) continue;
+        cv_pin p = {0};
+        p.probe.node = ni; p.probe.elem = ei;
+        uint32_t fei = find_elem_idx(feid);
+        p.face = (fei != UINT32_MAX && fside >= 0 && fside < 8) ? (fei << 3 | (uint32_t)fside) : UINT32_MAX;
+        p.edge[0] = find_node_idx(e0); p.edge[1] = find_node_idx(e1); p.edge[2] = find_node_idx(e2);
+        p.pick_kinds = pk > 0 ? pk : (1 << CV_PK_NODE);
+        p.tag_groups = tg >= 0 ? tg : CV_TAG_DEFAULT;
+        p.avg = avg != 0; p.id_only = id_only != 0; p.show_avg_nodes = show_avg != 0;
+        p.off[0] = isfinite(ox) ? ox : 0.f; p.off[1] = isfinite(oy) ? oy : 0.f;
+        p.size[0] = isfinite(sx) && sx >= 0.f ? sx : 0.f; p.size[1] = isfinite(sy) && sy >= 0.f ? sy : 0.f;
+        G.pins[G.n_pins++] = p;
+    }
+}
+
 /* ---- the parts, in the order they are restored ------------------------------------
    kept: a reload (Reload, Watch file) keeps it in G, so it is not read again then;
    the rest a reload starts afresh (sets, groups, paths ...) and is restored. Sets,
@@ -806,6 +871,7 @@ static const part PARTS[] = {
     { "measure", measure_put, measure_get, true  },
     { "clip planes", clipsave_put, clipsave_get, true },
     { "labels",  moved_put,   moved_get,   true  },
+    { "pins",    pins_put,    pins_get,    false },
     { "selections", nsel_put, nsel_get,    false },
 };
 
@@ -919,6 +985,7 @@ void app_sidecar_load(bool reload) {
         SC.said = false;
         app_scl_clear();
         app_label_moved_clear();
+        app_pin_clear();
         app_clip_saved_clear();
         memset(&G.home, 0, sizeof G.home);   /* the home view is the model's own */
     }
@@ -955,6 +1022,7 @@ void app_sidecar_forget(void) {
     app_clip_saved_clear();
     app_stl_clear();
     app_label_moved_clear();
+    app_pin_clear();
     snprintf(G.note, sizeof G.note, gone ? "forgot %s: the model opened afresh" : "nothing kept for this model (%s): opened afresh",
              have ? cv_basename(p) : "no file");
     G.note_t = cv_now();

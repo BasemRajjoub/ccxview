@@ -93,8 +93,9 @@ static float probe_value_now(void) {
 void uii_probe_value_text(char* out, size_t n) {
     char num[32];
     uint32_t nd[8];
-    if (G.has_field && app_pick_nodes(nd)) {
-        fmt_num(num, sizeof num, app_pick_average());
+    if (G.has_field && (app_pick_nodes(nd) || G.probe_avg)) {
+        int h = app_pick_head();
+        fmt_num(num, sizeof num, app_avg_value(G.probe.node, G.probe.elem, G.probe_face, G.probe_edge, h));
         snprintf(out, n, "%s average %s", G.field_label, num);
         return;
     }
@@ -123,8 +124,13 @@ void uii_probe_readout(char* out, size_t n) {
     if (k && h == CV_PK_FACE)
         snprintf(out, n, "face S%u of element %u  %s", (G.probe_face & 7) + 1, G.frd.elem_id[G.probe_face >> 3], v);
     else if (k) snprintf(out, n, "edge %u - %u  %s", id[nd[0]], id[nd[k - 1]], v);
-    else if (h == CV_PK_ELEM) snprintf(out, n, "element %u  node %u  %s", G.frd.elem_id[G.probe.elem], id[G.probe.node], v);
-    else snprintf(out, n, "node %u  element %u  %s", id[G.probe.node], G.frd.elem_id[G.probe.elem], v);
+    else if (h == CV_PK_ELEM) {
+        if (G.probe_id_only) snprintf(out, n, "element %u  %s", G.frd.elem_id[G.probe.elem], v);
+        else snprintf(out, n, "element %u  node %u  %s", G.frd.elem_id[G.probe.elem], id[G.probe.node], v);
+    } else {
+        if (G.probe_id_only) snprintf(out, n, "node %u  %s", id[G.probe.node], v);
+        else snprintf(out, n, "node %u  element %u  %s", id[G.probe.node], G.frd.elem_id[G.probe.elem], v);
+    }
 }
 
 /* what a click picks, a box for each kind (never none): node, element, face, edge;
@@ -138,6 +144,7 @@ void uii_kind_boxes(struct nk_context* ctx, const char* const tips[CV_PK_N]) {
         if (uim_on(ctx) ? uim_chip(ctx, name[k], &on) : nk_checkbox_label(ctx, name[k], &on)) G.pick_kinds = on ? G.pick_kinds | 1 << k : G.pick_kinds & ~(1 << k);
     }
     if (!G.pick_kinds) G.pick_kinds = was;            /* one stays ticked */
+    if (G.pick_kinds != was) app_pin_sync();
 }
 
 static void kind_row(struct nk_context* ctx, float s, float row) {
@@ -203,58 +210,171 @@ static void model_summary(struct nk_context* ctx, float s, float row) {
     else nk_label_colored_wrap(ctx, hint, P.dim);
 }
 
-/* the probed node and element: the value, what can be done from them, then all about them */
+/* the probed node and element: organized into clean collapsible tree categories */
 static void probe_rows(struct nk_context* ctx, float s, float row) {
     const cv_pick* p = &G.probe;
     char t[200];
     uii_probe_readout(t, sizeof t);
     uik_cols(ctx, 1);
-    tip(ctx, "What is probed and the field there (below: all about it, in groups that fold)");
+    tip(ctx, "What is probed and the field there (below: organized into collapsible categories)");
     nk_label_colored(ctx, t, NK_TEXT_LEFT, P.accent);
     uint32_t nd[8];
     if (app_pk(CV_PK_FACE) && !app_pick_nodes_of(CV_PK_FACE, nd))
         nk_label_colored(ctx, "no face picked: click one on the model", NK_TEXT_LEFT, P.dim);
     if (app_pk(CV_PK_EDGE) && !app_pick_nodes_of(CV_PK_EDGE, nd))
         nk_label_colored(ctx, "no edge picked: click near one", NK_TEXT_LEFT, P.dim);
+
+    /* quick actions bar: Pin / Copy / Clear */
+    int cur_pin = app_pin_find_probe();
     uik_cols(ctx, 3);
-    nk_bool lb = G.label_probe_only && G.label_kinds;
-    tip(ctx, "The ids of this element and its nodes in the view (Fields > Labels: the kind, size and colours)");
-    if (nk_checkbox_label(ctx, "labels", &lb)) {           /* on: this element only; off: no labels at all */
-        G.label_probe_only = lb;
-        if (lb) G.label_sel_only = false;            /* one place at a time (Fields > Labels) */
-        if (lb && !G.label_kinds) G.label_kinds = 1 << CV_LABEL_NODE;
-        if (!lb) G.label_kinds = 0;
-        app_label_changed();
+    tip(ctx, cur_pin >= 0 ? "Unpin this tag from the view" : "Pin this tag so it stays in the view while you probe other points (up to 16)");
+    if (nk_button_label(ctx, cur_pin >= 0 ? "Unpin" : G.n_pins ? "Pin more" : "Pin")) {
+        if (app_pin_toggle() && app_pin_find_probe() >= 0) G.probe_tag = true;
     }
-    tip(ctx, "The field at this node (element in per-element mode) against time, over every step");
-    if (nk_button_label(ctx, "history")) app_hist_open(p->node, p->elem);
-    tip(ctx, "Clear the probe (and a pending path or measurement, the selection)");
-    if (nk_button_label(ctx, "clear")) { G.probe_on = false; G.path_arm = false; app_measure_cancel(); app_sel_clear(); return; }
-    static int pick_dir;
-    uik_cols(ctx, 2);
-    tip(ctx, "Where the path from this node goes: to a node you click next, or straight into the\n"
-             "solid along the surface normal or an axis, up to the face where it comes out");
-    pick_dir = nk_combo(ctx, path_dirs, 5, pick_dir, (int)row, nk_vec2(130 * s, 5 * row + 20 * s));
-    tip(ctx, pick_dir ? "The field on the line and the stress linearized on it (ASME), through the wall"
-                      : G.path_arm ? "Now click the end node (Esc cancels)"
-                      : "The field along the line from this node to the next one you click, and the\n"
-                        "stress linearized on it (ASME): for that, pick the ends facing each other across the wall");
-    if (nk_button_label(ctx, pick_dir ? "path" : G.path_arm ? "path: to?" : "path from")) {
-        if (pick_dir) app_path_ray(p->node, pick_dir); else app_path_start(p->node);
-    }
-    int mk = ui_measure_row(ctx, s, row, "#probe measure");
-    if (mk >= 0) app_measure_arm(mk, p->node);
-    uik_cols(ctx, 3);
-    tip(ctx, "A tag in the view beside what is probed: what it is and the value there, in pictures too;\n"
-             "drag it where it reads best (T)");
-    nk_checkbox_label(ctx, "tag in view", &G.probe_tag);
     tip(ctx, "Element, node and value to the clipboard");
-    if (nk_button_label(ctx, "copy")) {
+    if (nk_button_label(ctx, "Copy")) {
         uii_probe_readout(t, sizeof t);
         sapp_set_clipboard_string(t);
     }
-    tip(ctx, "All of it below to the clipboard, a line each");
-    if (nk_button_label(ctx, "copy all")) uii_details_copy();
+    tip(ctx, "Clear the probe (and a pending path or measurement, the selection)");
+    if (nk_button_label(ctx, "Clear")) { G.probe_on = false; G.path_arm = false; app_measure_cancel(); app_sel_clear(); return; }
+
+    uii_hsep(ctx, s);
+
+    /* Category 1: Tag & Display options (collapsible checkbox tree) */
+    static int tag_tree = 0;
+    char tag_hdr[48];
+    if (cur_pin >= 0) snprintf(tag_hdr, sizeof tag_hdr, "Tag in view (pin #%d)", cur_pin + 1);
+    else snprintf(tag_hdr, sizeof tag_hdr, "Tag in view");
+    if (uii_node_check(ctx, tag_hdr, &tag_tree, &G.probe_tag, "show", "A tag in the view beside what is probed: what it is and the value there, in pictures too;\ndrag it where it reads best (T)")) {
+        bool chg = false;
+        uik_cols(ctx, 2);
+        tip(ctx, "Inspect averaged value on node (1-ring) or element (its nodes)");
+        if (nk_checkbox_label(ctx, "Averaged", &G.probe_avg)) {
+            if (G.probe_avg) G.probe_id_only = true;
+            chg = true;
+        }
+        tip(ctx, "Show only node number when inspecting node, only element number when inspecting element");
+        if (nk_checkbox_label(ctx, "ID only", &G.probe_id_only)) chg = true;
+        uik_cols(ctx, 2);
+        tip(ctx, "Color numerical values on tags using the active colormap");
+        nk_checkbox_label(ctx, "Color values", &G.probe_tag_val_color);
+        tip(ctx, "Draw cyan dots on the nodes included in the averaged value");
+        if (nk_checkbox_label(ctx, "Avg nodes", &G.probe_show_avg_nodes)) chg = true;
+        uik_cols(ctx, 2);
+        tip(ctx, "Show the tiny pin icon on tags in the view (uncheck for clean report screenshots)");
+        nk_checkbox_label(ctx, "Pin icon", &G.probe_tag_pin_icon);
+        tip(ctx, "Reset custom resized label box back to auto-fit");
+        if ((G.probe_tag_size[0] > 0 || G.probe_tag_size[1] > 0) && nk_button_label(ctx, "Auto size")) {
+            G.probe_tag_size[0] = G.probe_tag_size[1] = 0;
+            chg = true;
+        }
+        static const char* const g_lab[CV_TAG_N] = { "face", "edge", "comp", "node", "elem", "checks", "nodes", "sel", "ip" };
+        uik_cols(ctx, 3);
+        for (int g = 0; g < CV_TAG_N; g++) {
+            nk_bool on = (G.tag_groups >> g & 1) != 0;
+            if (nk_checkbox_label(ctx, g_lab[g], &on)) {
+                G.tag_groups = on ? (G.tag_groups | (1 << g)) : (G.tag_groups & ~(1 << g));
+                chg = true;
+            }
+        }
+        if (chg) app_pin_sync();
+        uii_node_pop(ctx);
+    }
+
+    /* Category 2: Pinned tags list */
+    if (G.n_pins > 0) {
+        static enum nk_collapse_states pins_tree = NK_MAXIMIZED;
+        char phdr[48];
+        snprintf(phdr, sizeof phdr, "Pinned tags (%d)", G.n_pins);
+        if (nk_tree_state_push(ctx, NK_TREE_NODE, phdr, &pins_tree)) {
+            for (int i = 0; i < G.n_pins; i++) {
+                const cv_pin* pn = &G.pins[i];
+                int h = app_pick_head_of(pn->pick_kinds, pn->face, pn->edge[0]);
+                char lab[64];
+                if (h == CV_PK_FACE && pn->face != UINT32_MAX) snprintf(lab, sizeof lab, "#%d face S%u el %u", i + 1, (pn->face & 7) + 1, G.frd.elem_id[pn->face >> 3]);
+                else if (h == CV_PK_EDGE && pn->edge[0] < G.frd.n_nodes) snprintf(lab, sizeof lab, "#%d edge %u-%u", i + 1, G.frd.node_id[pn->edge[0]], G.frd.node_id[pn->edge[1]]);
+                else if (h == CV_PK_ELEM) snprintf(lab, sizeof lab, "#%d elem %u%s", i + 1, G.frd.elem_id[pn->probe.elem], pn->avg ? " (avg)" : "");
+                else snprintf(lab, sizeof lab, "#%d node %u%s", i + 1, G.frd.node_id[pn->probe.node], pn->avg ? " (avg)" : "");
+                uik_wide_row(ctx, 26);
+                bool sel = i == cur_pin;
+                if (sel) nk_style_push_color(ctx, &ctx->style.button.text_normal, P.accent_text);
+                if (nk_button_label(ctx, lab)) app_pin_select(i);
+                if (sel) nk_style_pop_color(ctx);
+                if (nk_button_label(ctx, "x")) { app_pin_remove(i); break; }
+            }
+            uik_cols(ctx, 2);
+            tip(ctx, "Copy all pinned tags as a Markdown table for reports");
+            if (nk_button_label(ctx, "Copy table")) {
+                static char md[4096];
+                size_t o = 0;
+                o += (size_t)snprintf(md + o, sizeof md - o, "| # | Type | ID | Field | Value | Mode |\n|---|---|---|---|---|---|\n");
+                for (int i = 0; i < G.n_pins && o < sizeof md - 128; i++) {
+                    const cv_pin* pn = &G.pins[i];
+                    int h = app_pick_head_of(pn->pick_kinds, pn->face, pn->edge[0]);
+                    char idbuf[48], valbuf[32];
+                    const char* kind = "node";
+                    if (h == CV_PK_FACE && pn->face != UINT32_MAX) {
+                        kind = "face"; snprintf(idbuf, sizeof idbuf, "S%u el %u", (pn->face & 7) + 1, G.frd.elem_id[pn->face >> 3]);
+                    } else if (h == CV_PK_EDGE && pn->edge[0] < G.frd.n_nodes) {
+                        kind = "edge"; snprintf(idbuf, sizeof idbuf, "%u-%u", G.frd.node_id[pn->edge[0]], G.frd.node_id[pn->edge[1]]);
+                    } else if (h == CV_PK_ELEM) {
+                        kind = "element"; snprintf(idbuf, sizeof idbuf, "%u", G.frd.elem_id[pn->probe.elem]);
+                    } else {
+                        snprintf(idbuf, sizeof idbuf, "%u", G.frd.node_id[pn->probe.node]);
+                    }
+                    float v = app_pin_value(i);
+                    fmt_num(valbuf, sizeof valbuf, v);
+                    if (G.has_field && app_field_category(v)) snprintf(valbuf, sizeof valbuf, "%s", app_field_category(v));
+                    bool is_avg = pn->avg || h == CV_PK_FACE || h == CV_PK_EDGE;
+                    o += (size_t)snprintf(md + o, sizeof md - o, "| %d | %s | %s | %s | %s | %s |\n",
+                                          i + 1, kind, idbuf, G.has_field ? G.field_label : "-",
+                                          G.has_field ? valbuf : "-", is_avg ? "average" : "value");
+                }
+                sapp_set_clipboard_string(md);
+                snprintf(G.note, sizeof G.note, "copied %d pinned tag%s as a Markdown table", G.n_pins, G.n_pins == 1 ? "" : "s");
+                G.note_t = cv_now();
+            }
+            tip(ctx, "Remove every pinned tag (asks to confirm)");
+            if (nk_button_label(ctx, "Delete all")) G.pins_del_confirm = true;
+            nk_tree_state_pop(ctx);
+        }
+    }
+
+    /* Category 3: Tools (Path, Measure, History, Labels, Copy all) */
+    static enum nk_collapse_states tools_tree = NK_MAXIMIZED;
+    if (nk_tree_state_push(ctx, NK_TREE_NODE, "Tools", &tools_tree)) {
+        static int pick_dir;
+        uik_cols(ctx, 2);
+        tip(ctx, "Where the path from this node goes: to a node you click next, or straight into the\n"
+                 "solid along the surface normal or an axis, up to the face where it comes out");
+        pick_dir = nk_combo(ctx, path_dirs, 5, pick_dir, (int)row, nk_vec2(130 * s, 5 * row + 20 * s));
+        tip(ctx, pick_dir ? "The field on the line and the stress linearized on it (ASME), through the wall"
+                          : G.path_arm ? "Now click the end node (Esc cancels)"
+                          : "The field along the line from this node to the next one you click, and the\n"
+                            "stress linearized on it (ASME): for that, pick the ends facing each other across the wall");
+        if (nk_button_label(ctx, pick_dir ? "Path" : G.path_arm ? "Path: to?" : "Path from")) {
+            if (pick_dir) app_path_ray(p->node, pick_dir); else app_path_start(p->node);
+        }
+        int mk = ui_measure_row(ctx, s, row, "#probe measure");
+        if (mk >= 0) app_measure_arm(mk, p->node);
+        uik_cols(ctx, 3);
+        nk_bool lb = G.label_probe_only && G.label_kinds;
+        tip(ctx, "The ids of this element and its nodes in the view (Fields > Labels: the kind, size and colours)");
+        if (nk_checkbox_label(ctx, "Labels", &lb)) {
+            G.label_probe_only = lb;
+            if (lb) G.label_sel_only = false;
+            if (lb && !G.label_kinds) G.label_kinds = 1 << CV_LABEL_NODE;
+            if (!lb) G.label_kinds = 0;
+            app_label_changed();
+        }
+        tip(ctx, "The field at this node (element in per-element mode) against time, over every step");
+        if (nk_button_label(ctx, "History")) app_hist_open(p->node, p->elem);
+        tip(ctx, "All of it below to the clipboard, a line each");
+        if (nk_button_label(ctx, "Copy all")) uii_details_copy();
+        nk_tree_state_pop(ctx);
+    }
+
     uii_hsep(ctx, s);
     uii_details_body(ctx, s, row);
 }

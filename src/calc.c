@@ -89,6 +89,7 @@ static int derived(const cv_field_desc* d, const char* suf, size_t n) {
     if (d->ncomp >= 2 && d->ncomp <= 3 && ieq(suf, "MAG", n)) return CV_COMP_MAG;
     if (!cv_tensor_order(d)) return 0;
     if (ieq(suf, "MISES", n)) return CV_COMP_MISES;
+    if (ieq(suf, "EQV", n)) return CV_COMP_EQV;
     if (n == 2 && toupper((unsigned char)suf[0]) == 'P' && suf[1] >= '1' && suf[1] <= '3')
         return CV_COMP_P1 - (suf[1] - '1');
     return 0;
@@ -149,6 +150,7 @@ static bool resolve(const cv_frd* f, const char* id, size_t n, sym* out, char* e
     static const struct { const char* name; const char* field; int code; } kShort[] = {
         { "MISES", "STRESS", CV_COMP_MISES },
         { "S1", "STRESS", CV_COMP_P1 }, { "S2", "STRESS", CV_COMP_P2 }, { "S3", "STRESS", CV_COMP_P3 },
+        { "EEQ", "TOSTRAIN", CV_COMP_EQV },
         { "E1", "TOSTRAIN", CV_COMP_P1 }, { "E2", "TOSTRAIN", CV_COMP_P2 }, { "E3", "TOSTRAIN", CV_COMP_P3 },
     };
     for (size_t i = 0; i < CV_COUNT(kShort); i++) {
@@ -336,7 +338,7 @@ size_t cv_calc_names(const cv_frd* f, char* out, size_t cap) {
             PUT("%s%s:", o ? "\n" : "", d->name);
             for (int k = 0; k < d->ncomp; k++) PUT(" %s", d->comp[k]);
             if (d->ncomp >= 2 && d->ncomp <= 3) PUT(" MAG");
-            if (cv_tensor_order(d)) PUT(" MISES P1 P2 P3");
+            if (cv_tensor_order(d)) PUT(toupper((unsigned char)d->comp[0][0]) == 'E' ? " MISES EQV P1 P2 P3" : " MISES P1 P2 P3");
         }
     PUT("%sX Y Z TIME", o ? "\n" : "");
 #undef PUT

@@ -140,7 +140,7 @@ static const setting S[] = {
     SEC("What a click in the view probes and a pick selects, a bit each: 1 a node, 2 an element, 4 a face, 8 an edge; its tag in the view (what, the value); "
         "the Inspect groups on the tag, a bit each: 1 face, 2 edge, 4 components, 8 node, 16 element, 32 failure and mesh, "
         "64 element nodes, 128 selection"),
-    I(pick_kinds, 1, (1 << CV_PK_N) - 1), B(probe_tag), I(tag_groups, 0, (1 << CV_TAG_N) - 1),
+    I(pick_kinds, 1, (1 << CV_PK_N) - 1), B(probe_tag), B(probe_avg), B(probe_id_only), B(probe_show_avg_nodes), B(probe_tag_pin_icon), B(probe_tag_val_color), I(tag_groups, 0, (1 << CV_TAG_N) - 1),
     SEC("Panel sections: open (1) or closed (0)"),
     TREE("layers", CV_TREE_LAYERS), TREE("groups", CV_TREE_GROUPS), TREE("fields", CV_TREE_FIELDS),
     TREE("view", CV_TREE_VIEW), TREE("camera", CV_TREE_CAMERA), TREE("colours", CV_TREE_COLOURS),

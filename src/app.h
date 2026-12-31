@@ -132,6 +132,20 @@ typedef struct {
     double    seconds;
 } cv_job;
 
+/* a pinned probe tag: snapshots what was probed and keeps its own display options */
+typedef struct {
+    cv_pick  probe;
+    uint32_t face;
+    uint32_t edge[3];
+    int      pick_kinds;
+    int      tag_groups;
+    bool     avg;
+    bool     id_only;
+    bool     show_avg_nodes;
+    float    off[2];
+    float    size[2];        /* custom box size at scale 1 (0 = auto-fit) */
+} cv_pin;
+
 typedef struct {
     /* file */
     char      path[1024];
@@ -431,6 +445,16 @@ typedef struct {
     bool      tips;                  /* tooltips over the controls (the status bar's "tips") */
     bool      probe_tag;             /* the probe's tag in the view: what and its value, a leader to it (T) */
     float     probe_tag_off[2];      /* the tag dragged from its place beside the item, px at scale 1 */
+    float     probe_tag_size[2];     /* custom tag box size at scale 1 (0 = auto-fit) */
+    cv_pin    pins[16];              /* pinned probes: each keeps its own node/elem/face/edge and tag options */
+    int       n_pins;
+    int       pin_sel;               /* index of the currently selected pinned tag (-1 none) */
+    bool      pins_del_confirm;      /* centered confirmation dialog for deleting all pinned tags */
+    bool      probe_avg;             /* inspect averaged value on node / element */
+    bool      probe_id_only;         /* show only node number when inspecting node, element number when inspecting element */
+    bool      probe_show_avg_nodes;  /* draw distinct-color indicators on the nodes being averaged */
+    bool      probe_tag_pin_icon;    /* show the pin icon on tags in the view (turn off for clean report screenshots) */
+    bool      probe_tag_val_color;   /* color numerical values on tags using the active colormap */
     int       tag_groups;            /* 1 << CV_TAG_*: the Inspect groups whose lines the tag shows below its head */
     /* max in a box: the field's extremes among the shown nodes (elements) inside a dragged box */
     bool      box_arm;               /* the next left drag in the view draws that box */
@@ -899,6 +923,20 @@ int  app_pick_nodes_of(int kind, uint32_t out[8]);   /* CV_PK_FACE: the face's r
 int  app_pick_nodes(uint32_t out[8]);             /* those of the head kind (a face or edge); 0 none */
 float app_pick_average_of(int kind);              /* the field over them (the element's value per element) */
 float app_pick_average(void);                     /* ... of the head kind */
+/* pinned probes: snapshots what is probed with its own tag options, selectable and editable */
+int   app_pick_head_of(int kinds, uint32_t face, uint32_t edge0);
+bool  app_node_shown_pos(uint32_t node, float p[3]);
+int   app_avg_nodes(uint32_t node, uint32_t elem, uint32_t face, const uint32_t edge[3], int head, uint32_t* out, int max);
+float app_avg_value(uint32_t node, uint32_t elem, uint32_t face, const uint32_t edge[3], int head);
+bool  app_pin_add(void);
+bool  app_pin_remove(int i);
+int   app_pin_find_probe(void);                   /* index of the pin matching the current probe, else -1 */
+bool  app_pin_toggle(void);                       /* pin the current probe, or unpin it when already pinned */
+void  app_pin_select(int i);                      /* select pin i: restores its probe & options into the Inspector */
+void  app_pin_sync(void);                         /* write current Inspector tag options back to the selected pin */
+void  app_pin_clear(void);
+float app_pin_value(int i);                       /* the field's value at the pin (averaged when pin.avg is on), NaN none */
+bool  app_pin_anchor(int i, float p[3]);          /* where it is drawn */
 bool app_pick_anchor(float p[3]);                 /* where the probed item is drawn: the node, the centre of the element, face or edge */
 const char* app_version(void);                 /* "0.1.5", "dev" for a local build */
 /* app_label.c: labels on the model */
@@ -923,8 +961,13 @@ bool app_label_grab(float x, float y);         /* a press: true when on a label,
 void app_label_drag(float dx, float dy);       /* px the mouse moved */
 void app_label_release(void);
 bool app_label_dragging(void);
+int  app_label_grabbed_pin(void);               /* pin index currently grabbed, or -1 */
+void app_label_hover(float x, float y, bool active); /* hover cursor for tag resize grip & pin icon */
 bool app_probe_tag_shown(float r[4]);           /* the tag drawn last frame: its box */
-void app_probe_tag_box(const float r[4]);      /* the probe's tag drawn this frame (x, y, w, h px), NULL none: a press on it drags it */
+void app_probe_tag_box(const float r[4], const float btn[4]);   /* the probe's tag and its pin button drawn this frame (NULL none) */
+void app_pin_tag_clear(void);                   /* clear pinned tag boxes before drawing them */
+void app_pin_tag_box(int i, const float r[4], const float btn[4]);   /* pin i's box and its unpin button drawn this frame */
+bool app_pin_click(float x, float y);           /* click on a tag's pin button: toggles or unpins it */
 void app_label_menu_at(float x, float y);      /* the context menu opens here: a moved label under it? */
 bool app_label_menu_moved(void);
 void app_label_menu_reset(void);

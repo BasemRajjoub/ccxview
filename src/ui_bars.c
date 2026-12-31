@@ -83,16 +83,18 @@ void panel_timebar(struct nk_context* ctx, float s, float row, float width) {
     const char* rate = app_interp_on() ? "s/inc  00.00" : "fps  00.00";   /* the speed box fits its name and value */
     float rate_w = CV_MAX(96 * s, f0->width(f0->userdata, f0->height, rate, (int)strlen(rate)) + 58 * s);
     float sp = ctx->style.window.spacing.x;
-    float fixed = (32 + 32 + 32 + 32 + 32 + 48) * s + rate_w + info_w + 11 * sp;
-    /* a bar too narrow for all of it drops the text, then the speed box, then first / last
+    float fixed = (32 + 32 + 32 + 32 + 32 + 48 + 36) * s + rate_w + info_w + 12 * sp;
+    /* a bar too narrow for all of it drops the text, then the speed box, then t=0, then first / last
        (Home / End), so what stays is whole and the slider keeps some room */
     bool show_info = width >= fixed + 60 * s;
     if (!show_info) fixed -= info_w + sp;
     bool show_rate = width >= fixed + 60 * s;
     if (!show_rate) fixed -= rate_w + sp;
+    bool show_t0 = width >= fixed + 60 * s;
+    if (!show_t0) fixed -= 36 * s + sp;
     bool show_ends = width >= fixed + 60 * s;
     if (!show_ends) fixed -= 64 * s + 2 * sp;
-    nk_layout_row_begin(ctx, NK_STATIC, row, 5 + 2 * show_ends + show_rate + show_info);
+    nk_layout_row_begin(ctx, NK_STATIC, row, 5 + 2 * show_ends + show_t0 + show_rate + show_info);
     if (show_ends) nk_layout_row_push(ctx, 32 * s);
     if (show_ends) tip(ctx, "First increment (Home)");
     if (show_ends && nk_button_label(ctx, G.tidy_ui && !ui_get_pixel_font() ? IC_SKIP_BACK : "|<")) app_set_pos(0);
@@ -109,6 +111,14 @@ void panel_timebar(struct nk_context* ctx, float s, float row, float width) {
     nk_layout_row_push(ctx, 48 * s);
     tip(ctx, "Playback: loop, swing back and forth, or once");
     if (nk_button_label(ctx, (const char* const[]){ "loop", "swing", "once" }[G.play_mode % 3])) G.play_mode = (G.play_mode + 1) % 3;
+    if (show_t0) {
+        bool t0_on = G.t0_frame;
+        nk_layout_row_push(ctx, 36 * s);
+        tip(ctx, "Start at t = 0: include the unloaded state before increment 1 (static runs)");
+        if (t0_on) nk_style_push_color(ctx, &ctx->style.button.text_normal, P.accent_text);
+        if (nk_button_label(ctx, "t=0")) { G.t0_frame = !G.t0_frame; app_t0_changed(); }
+        if (t0_on) nk_style_pop_color(ctx);
+    }
     nk_layout_row_push(ctx, CV_MAX(width - fixed, 30 * s));
     struct nk_rect sb = nk_widget_bounds(ctx);
     int st = app_step_pos();

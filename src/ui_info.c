@@ -426,7 +426,8 @@ void uii_details_body(struct nk_context* ctx, float s, float row) {
         uii_test_mark_row(ctx, gr_mark[g]);
         bool on = G.tag_groups >> g & 1;
         bool open = uii_node_check(ctx, L[h], &gr_open[g], &on, "on tag", "Show this group's lines on the tag in the view");
-        G.tag_groups = on ? G.tag_groups | 1 << g : G.tag_groups & ~(1 << g);
+        int ng = on ? G.tag_groups | 1 << g : G.tag_groups & ~(1 << g);
+        if (ng != G.tag_groups) { G.tag_groups = ng; app_pin_sync(); }
         if (!open) continue;
         if (g == GR_ENODES) node_buttons(ctx, row);
         else if (g == GR_IP) ip_table(ctx, s, row);

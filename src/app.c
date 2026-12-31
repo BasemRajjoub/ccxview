@@ -193,7 +193,7 @@ static void init(void) {
     G.hl_size = 8.f;
     G.scene_on = G.insp_on = true; G.scene_w = 310.f; G.insp_w = 340.f;
     G.tips = true;
-    G.probe_tag = true; G.tag_groups = CV_TAG_DEFAULT;
+    G.probe_tag = true; G.probe_tag_pin_icon = true; G.probe_show_avg_nodes = true; G.probe_tag_val_color = true; G.pin_sel = -1; G.tag_groups = CV_TAG_DEFAULT;
     G.probe_face = G.probe_edge[0] = UINT32_MAX;
     G.model_alpha = 1.f;
     G.cel_show = G.cel_master = G.cel_front = G.contact_key = true;
@@ -211,6 +211,7 @@ static void init(void) {
     G.center_zero = true;
     G.deform = true;
     G.deform_auto = true;
+    G.t0_frame = true;                  /* static runs start at the unloaded state (Settings, Display) */
     G.deform_scale = 1;
     G.render_view = true;
     G.shading = true;                    /* lit faces, by default in the Studio look (app_look.c) */
@@ -339,6 +340,10 @@ static void update_title(void) {
     }
     snprintf(stats, sizeof stats, "%s FPS  |  CPU %s%%  |  %s  |  RAM %s", fpss, cpus, gpu, ram);
     snprintf(stats_short, sizeof stats_short, "%s FPS  |  CPU %s%%  |  %s  |  RAM %s", fpss, cpus, gpu_short, ram);
+    if (CV_OS_WEB) {                    /* the browser gives no process CPU or RAM: not shown rather than as 0 */
+        snprintf(stats, sizeof stats, "%s FPS  |  %s", fpss, gpu);
+        snprintf(stats_short, sizeof stats_short, "%s FPS  |  %s", fpss, gpu_short);
+    }
     /* sokol keeps at most 127 bytes of title, and on Windows shows nothing at
        all when that is full: drop the GPU name, then cut the file name */
     for (int pass = 0; pass < 2; pass++) {
@@ -1225,6 +1230,7 @@ static void event(const sapp_event* ev) {
                     drag.mode = CV_NAV_LASSO;
                     G.lasso[0] = drag.x0; G.lasso[1] = drag.y0; G.lasso_n = 1;
                 }
+                else if (drag.mode == CV_NAV_ROTATE && app_pin_click(ev->mouse_x, ev->mouse_y)) { drag.down = false; break; }
                 else if (drag.mode == CV_NAV_ROTATE && app_label_grab(ev->mouse_x, ev->mouse_y)) { drag.mode = NAV_LABEL; break; }
                 /* rotate about the part of the model that was grabbed; off the model, about the target */
                 bool on = false;
@@ -1242,8 +1248,13 @@ static void event(const sapp_event* ev) {
             break;
         case SAPP_EVENTTYPE_MOUSE_UP:
             if (drag.down && !drag.moved && drag.button == SAPP_MOUSEBUTTON_LEFT && drag.mode != CV_NAV_BOX) {
-                if (G.sel_tool == CV_ST_NONE || !G.show_select) do_pick(ev->mouse_x, ev->mouse_y);
-                else app_sel_click(ev->mouse_x, ev->mouse_y);   /* a selection tool is armed: the click is its */
+                if (drag.mode == NAV_LABEL) {
+                    int pi = app_label_grabbed_pin();
+                    if (pi >= 0) app_pin_select(pi);
+                } else if (G.sel_tool == CV_ST_NONE || !G.show_select) {
+                    G.pin_sel = -1;
+                    do_pick(ev->mouse_x, ev->mouse_y);
+                } else app_sel_click(ev->mouse_x, ev->mouse_y);   /* a selection tool is armed: the click is its */
             }
             if (drag.down && !drag.moved && drag.button == SAPP_MOUSEBUTTON_LEFT && drag.mode == CV_NAV_BOX && !G.box_pick)
                 app_sel_ctrl_click(ev->mouse_x, ev->mouse_y);   /* Ctrl+click, no box zoom: in or out of the selection */
@@ -1273,6 +1284,7 @@ static void event(const sapp_event* ev) {
         case SAPP_EVENTTYPE_MOUSE_MOVE:
             g_mx = ev->mouse_x; g_my = ev->mouse_y;
             app_clip_hover(g_mx, g_my, !over_ui && !drag.down && in_view(g_mx, g_my));
+            app_label_hover(g_mx, g_my, !over_ui && !drag.down && in_view(g_mx, g_my));
             if (drag.down) {
                 float dx = ev->mouse_x - drag.x, dy = ev->mouse_y - drag.y;
                 drag.x = ev->mouse_x; drag.y = ev->mouse_y;
