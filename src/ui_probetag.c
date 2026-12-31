@@ -1,8 +1,9 @@
 /* ui_probetag.c -- the probe's tag and pinned tags in the view: 2-column left-aligned
    table layout with a vertical column separator, thin row/section dividers, word/token
-   line wrapping, colormap value coloring with swatch & contrast guard, optional pin
-   icon, distinct-color averaged-node indicators, mouse dragging and top-left-anchored
-   resizing. Pin icon & resize grip auto-hide during picture export. */
+   line wrapping, colormap value coloring with swatch & contrast guard, per-node color
+   matching between 3D node circles and the label's node list, hover highlight, optional
+   pin icon, mouse dragging and top-left-anchored resizing. Pin icon & resize grip
+   auto-hide during picture export. */
 #include "app.h"
 #include "ui.h"
 #include "sokol_app.h"
@@ -12,6 +13,7 @@
 #include "ui_int.h"
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 enum { TAG_MAX = 128, TAG_W = 200, WRAP_MAX = 16 };
@@ -33,6 +35,20 @@ static void what_text_for(const cv_pick* pr, uint32_t face, const uint32_t edge[
     }
 }
 
+/* nudge rgb slightly away from bg luminance so colored text stays legible on dark or light themes */
+static struct nk_color legible_color(float r, float g, float b, struct nk_color bg) {
+    float bg_lum = (0.299f * bg.r + 0.587f * bg.g + 0.114f * bg.b) / 255.f;
+    float c_lum = 0.299f * r + 0.587f * g + 0.114f * b;
+    if (bg_lum < 0.5f && c_lum < 0.44f) {
+        float mix = (0.44f - c_lum) / 0.44f * 0.65f;
+        r += (1.f - r) * mix; g += (1.f - g) * mix; b += (1.f - b) * mix;
+    } else if (bg_lum >= 0.5f && c_lum > 0.62f) {
+        float mix = (c_lum - 0.62f) / 0.38f * 0.55f;
+        r *= (1.f - mix); g *= (1.f - mix); b *= (1.f - mix);
+    }
+    return nk_rgb((int)(r * 255.f + 0.5f), (int)(g * 255.f + 0.5f), (int)(b * 255.f + 0.5f));
+}
+
 /* colormap color for value v; also returns a contrast-safe text color against bg */
 static bool value_cmap_colors(float v, struct nk_color bg, struct nk_color* swatch, struct nk_color* text_out) {
     if (!G.probe_tag_val_color || !G.has_field || v != v) return false;
@@ -43,32 +59,37 @@ static bool value_cmap_colors(float v, struct nk_color bg, struct nk_color* swat
     float c[3];
     app_cmap_rgb(t, c);
     *swatch = nk_rgb((int)(c[0] * 255.f + 0.5f), (int)(c[1] * 255.f + 0.5f), (int)(c[2] * 255.f + 0.5f));
-    /* nudge text brightness slightly away from bg so dark-on-dark or bright-on-light stays readable */
-    float bg_lum = (0.299f * bg.r + 0.587f * bg.g + 0.114f * bg.b) / 255.f;
-    float c_lum = 0.299f * c[0] + 0.587f * c[1] + 0.114f * c[2];
-    float r = c[0], g = c[1], b = c[2];
-    if (bg_lum < 0.5f && c_lum < 0.42f) {
-        float mix = (0.42f - c_lum) / 0.42f * 0.65f;
-        r += (1.f - r) * mix; g += (1.f - g) * mix; b += (1.f - b) * mix;
-    } else if (bg_lum >= 0.5f && c_lum > 0.62f) {
-        float mix = (c_lum - 0.62f) / 0.38f * 0.55f;
-        r *= (1.f - mix); g *= (1.f - mix); b *= (1.f - mix);
-    }
-    *text_out = nk_rgb((int)(r * 255.f + 0.5f), (int)(g * 255.f + 0.5f), (int)(b * 255.f + 0.5f));
+    *text_out = legible_color(c[0], c[1], c[2], bg);
     return true;
 }
 
-/* distinct-color indicators (cyan dots with dark outline) on every node included in an averaged value */
-static void draw_avg_nodes(struct nk_command_buffer* cv, float s, uint32_t node, uint32_t elem, uint32_t face, const uint32_t edge[3], int head) {
-    uint32_t nd[64];
-    int n = app_avg_nodes(node, elem, face, edge, head, nd, 64);
-    struct nk_color cyan = nk_rgba(0, 220, 255, 240), rim = nk_rgba(0, 0, 0, 190);
-    float r = 3.2f * s, ro = 4.4f * s;
+/* consistent color for a node circle & its matching node ID in the tag table:
+   uses the node's own colormap value when Color values is on, else a distinct 8-color palette */
+static void node_match_colors(uint32_t node, int slot, struct nk_color bg, struct nk_color* dot_out, struct nk_color* text_out) {
+    static const float pal[8][3] = {
+        { 0.00f, 0.86f, 1.00f }, { 1.00f, 0.45f, 0.38f }, { 0.42f, 0.92f, 0.46f }, { 0.78f, 0.55f, 1.00f },
+        { 0.35f, 0.72f, 1.00f }, { 1.00f, 0.70f, 0.32f }, { 0.28f, 0.95f, 0.76f }, { 1.00f, 0.48f, 0.78f },
+    };
+    if (G.probe_tag_val_color && G.has_field && G.scalar && !G.elem_mode && node < G.frd.n_nodes) {
+        if (value_cmap_colors(G.scalar[node], bg, dot_out, text_out)) return;
+    }
+    const float* c = pal[slot & 7];
+    *dot_out = nk_rgb((int)(c[0] * 255.f + 0.5f), (int)(c[1] * 255.f + 0.5f), (int)(c[2] * 255.f + 0.5f));
+    *text_out = legible_color(c[0], c[1], c[2], bg);
+}
+
+/* draw colored circles on the 3D model for every node of the inspected element/face/edge/1-ring */
+static void draw_entity_nodes(struct nk_command_buffer* cv, float s, struct nk_color bg,
+                              const uint32_t* nd, int n) {
+    struct nk_color rim = nk_rgba(0, 0, 0, 200);
+    float r = 3.4f * s, ro = 4.6f * s;
     for (int i = 0; i < n; i++) {
         float p[3], sx, sy;
         if (!app_node_shown_pos(nd[i], p) || !app_project(v3_make(p[0], p[1], p[2]), &sx, &sy)) continue;
+        struct nk_color dot, tc;
+        node_match_colors(nd[i], i, bg, &dot, &tc);
         nk_fill_circle(cv, nk_rect(sx - ro, sy - ro, 2 * ro, 2 * ro), rim);
-        nk_fill_circle(cv, nk_rect(sx - r, sy - r, 2 * r, 2 * r), cyan);
+        nk_fill_circle(cv, nk_rect(sx - r, sy - r, 2 * r, 2 * r), dot);
     }
 }
 
@@ -98,6 +119,10 @@ static bool split_kv(const char* line, const char** k, int* kl, const char** v, 
     return *vl > 0;
 }
 
+static bool is_node_list_key(const char* k, int kl) {
+    return (kl >= 6 && !strncmp(k, "nodes ", 6)) || (kl >= 10 && !strncmp(k, "its nodes ", 10));
+}
+
 typedef struct { const char* s; int n; } wrap_slice;
 
 /* word/token wrap text[0..len) into slices fitting within max_w (first line may use first_w) */
@@ -114,7 +139,6 @@ static int wrap_text(const struct nk_user_font* f, const char* text, int len, fl
         int end = pos, last_brk = -1;
         while (end < len) {
             int next = end + 1;
-            /* advance over UTF-8 continuation bytes */
             while (next < len && ((unsigned char)text[next] & 0xC0) == 0x80) next++;
             float w = f->width(f->userdata, f->height, text + pos, next - pos);
             if (w > lim && end > pos) break;
@@ -123,7 +147,6 @@ static int wrap_text(const struct nk_user_font* f, const char* text, int len, fl
         }
         int take = end;
         if (end < len && last_brk > pos) take = last_brk;
-        /* trim trailing spaces */
         int trim = take;
         while (trim > pos && text[trim - 1] == ' ') trim--;
         if (trim == pos) trim = take;
@@ -135,24 +158,68 @@ static int wrap_text(const struct nk_user_font* f, const char* text, int len, fl
     return n;
 }
 
+/* render a wrapped list of node IDs in col 2, each with a tiny colored dot & text matching its 3D circle;
+   pass cv == NULL to measure the number of wrapped lines without drawing */
+static int layout_colored_nodes(struct nk_command_buffer* cv, const struct nk_user_font* f, float s,
+                                struct nk_color bg, struct nk_color fallback,
+                                const char* v, int vl, float x0, float y0, float col_w, float line_h, float max_y,
+                                const uint32_t* ent_nd, int n_ent) {
+    float dot_r = 2.6f * s, dot_gap = 2 * dot_r + 3.f * s, tok_gap = 7.f * s;
+    float cx = x0, cy = y0;
+    int rows = 1, p = 0;
+    while (p < vl) {
+        while (p < vl && (v[p] == ' ' || v[p] == ',')) p++;
+        if (p >= vl) break;
+        int e = p;
+        while (e < vl && v[e] != ' ' && v[e] != ',') e++;
+        int tl = e - p;
+        float tw = f->width(f->userdata, f->height, v + p, tl);
+        /* find matching node index in ent_nd[] by file node_id */
+        uint32_t fid = (uint32_t)strtoul(v + p, NULL, 10);
+        int match = -1;
+        for (int k = 0; k < n_ent; k++)
+            if (ent_nd[k] < G.frd.n_nodes && G.frd.node_id[ent_nd[k]] == fid) { match = k; break; }
+        float item_w = (match >= 0 ? dot_gap : 0.f) + tw;
+        if (cx > x0 && cx + item_w > x0 + col_w) {
+            cx = x0;
+            cy += line_h;
+            rows++;
+        }
+        if (cv && cy + f->height * 0.5f <= max_y) {
+            struct nk_color dc = fallback, tc = fallback;
+            if (match >= 0) {
+                node_match_colors(ent_nd[match], match, bg, &dc, &tc);
+                float dy = cy + f->height * 0.5f;
+                nk_fill_circle(cv, nk_rect(cx, dy - dot_r, 2 * dot_r, 2 * dot_r), dc);
+                nk_draw_text(cv, nk_rect(cx + dot_gap, cy, tw + 2.f, f->height), v + p, tl, f, bg, tc);
+            } else {
+                nk_draw_text(cv, nk_rect(cx, cy, tw + 2.f, f->height), v + p, tl, f, bg, tc);
+            }
+        }
+        cx += item_w + tok_gap;
+        p = e;
+    }
+    return rows;
+}
+
 /* draw a tag box in a 2-column left-aligned table layout with vertical column separator,
    thin row/section dividers, word wrapping, optional colormap swatch + colored value,
-   optional pin icon, and bottom-right resize grip */
+   color-matched node IDs, hover border, optional pin icon, and bottom-right resize grip */
 static void draw_tag_box(struct nk_command_buffer* cv, const struct nk_user_font* f, float s,
                          struct nk_color bg, struct nk_color text_col,
                          float ax, float ay, float* off, const float size[2],
                          const char* const* line, const bool* hd, int nl,
                          bool has_val_row, float field_val,
-                         bool show_pin, bool show_grip, bool pinned,
+                         const uint32_t* ent_nd, int n_ent,
+                         bool show_pin, bool show_grip, bool pinned, bool hovered,
                          float out_box[4], float out_btn[4]) {
     float pad = 6 * s, line_h = f->height + 2.f * s, row_pad = 3.f * s;
-    float col_pad = 7 * s;                          /* padding on each side of the vertical column separator */
+    float col_pad = 7 * s;
     float btn_s = show_pin ? 14 * s : 0, btn_gap = show_pin ? 5 * s : 0;
     struct nk_color sw_col = text_col, val_tc = text_col;
     bool has_swatch = has_val_row && value_cmap_colors(field_val, bg, &sw_col, &val_tc);
     float sw_w = has_swatch ? (8 * s + 5 * s) : 0.f;
 
-    /* measure natural column widths */
     float max_k = 0, max_v = 0, max_full = 0;
     bool has_kv = false;
     for (int i = 0; i < nl; i++) {
@@ -161,6 +228,7 @@ static void draw_tag_box(struct nk_command_buffer* cv, const struct nk_user_font
             has_kv = true;
             max_k = CV_MAX(max_k, f->width(f->userdata, f->height, k, kl));
             float vw = f->width(f->userdata, f->height, v, vl) + ((has_val_row && i == 1) ? sw_w : 0.f);
+            if (n_ent > 0 && is_node_list_key(k, kl)) vw += (float)n_ent * 9.f * s;
             max_v = CV_MAX(max_v, vw);
         } else {
             float lw = f->width(f->userdata, f->height, line[i], (int)strlen(line[i]));
@@ -168,7 +236,6 @@ static void draw_tag_box(struct nk_command_buffer* cv, const struct nk_user_font
             max_full = CV_MAX(max_full, lw);
         }
     }
-    /* cap auto-width cleanly at 360*s so long node lists wrap neatly into a readable table */
     float max_auto_w = CV_MIN(360 * s, G.vp_w - 8 * s);
     float nat_w = CV_MAX(max_full, has_kv ? max_k + 2 * col_pad + max_v : 0.f) + 2 * pad;
     float w = size && size[0] > 0.f ? CV_MAX(size[0] * s, 100 * s) : CV_MIN(nat_w, max_auto_w);
@@ -179,7 +246,6 @@ static void draw_tag_box(struct nk_command_buffer* cv, const struct nk_user_font
     float col2_x_off = col1_w + 2 * col_pad;
     float col2_w = has_kv ? CV_MAX(inner_w - col2_x_off, 24 * s) : inner_w;
 
-    /* measure wrapped height for every row */
     float row_h[TAG_MAX];
     float auto_h = 2 * pad;
     for (int i = 0; i < nl; i++) {
@@ -188,8 +254,13 @@ static void draw_tag_box(struct nk_command_buffer* cv, const struct nk_user_font
         int nlines = 1;
         if (i > 0 && !hd[i] && split_kv(line[i], &k, &kl, &v, &vl)) {
             int nk = wrap_text(f, k, kl, col1_w, col1_w, ws, WRAP_MAX);
-            float v_first = (has_val_row && i == 1) ? CV_MAX(col2_w - sw_w, 16 * s) : col2_w;
-            int nv = wrap_text(f, v, vl, v_first, col2_w, ws, WRAP_MAX);
+            int nv;
+            if (n_ent > 0 && is_node_list_key(k, kl))
+                nv = layout_colored_nodes(NULL, f, s, bg, text_col, v, vl, 0, 0, col2_w, line_h, 1e9f, ent_nd, n_ent);
+            else {
+                float v_first = (has_val_row && i == 1) ? CV_MAX(col2_w - sw_w, 16 * s) : col2_w;
+                nv = wrap_text(f, v, vl, v_first, col2_w, ws, WRAP_MAX);
+            }
             nlines = CV_MAX(1, CV_MAX(nk, nv));
         } else {
             float fw = i == 0 ? CV_MAX(inner_w - btn_s - btn_gap, 24 * s) : inner_w;
@@ -214,17 +285,18 @@ static void draw_tag_box(struct nk_command_buffer* cv, const struct nk_user_font
     out_btn[2] = btn_s; out_btn[3] = btn_s;
 
     struct nk_color gold = nk_rgba(255, 214, 0, 255), shade = nk_rgba(0, 0, 0, 150);
+    struct nk_color border = hovered ? nk_rgba(0, 220, 255, 255) : gold;
     struct nk_color sep = nk_rgba(255, 255, 255, 40), sep_soft = nk_rgba(255, 255, 255, 18);
     float lx = CV_MIN(CV_MAX(ax, x), x + w), ly = CV_MIN(CV_MAX(ay, y), y + h);
     if (fabsf(lx - ax) + fabsf(ly - ay) > 2 * s) {
         nk_stroke_line(cv, ax, ay, lx, ly, 3.f * s, shade);
-        nk_stroke_line(cv, ax, ay, lx, ly, 1.2f * s, gold);
+        nk_stroke_line(cv, ax, ay, lx, ly, 1.2f * s, border);
     }
-    nk_fill_circle(cv, nk_rect(ax - 2.5f * s, ay - 2.5f * s, 5 * s, 5 * s), gold);
+    nk_fill_circle(cv, nk_rect(ax - 2.5f * s, ay - 2.5f * s, 5 * s, 5 * s), border);
 
     bg.a = 238;
     nk_fill_rect(cv, nk_rect(x, y, w, h), 3 * s, bg);
-    nk_stroke_rect(cv, nk_rect(x, y, w, h), 3 * s, 1.f * s, gold);
+    nk_stroke_rect(cv, nk_rect(x, y, w, h), 3 * s, (hovered ? 1.8f : 1.f) * s, border);
 
     float ry = y + pad;
     float max_y = y + h - pad;
@@ -233,7 +305,6 @@ static void draw_tag_box(struct nk_command_buffer* cv, const struct nk_user_font
         if (ry + f->height * 0.5f > max_y) break;
         float row_top = ry - row_pad * 0.5f;
         float row_bot = CV_MIN(ry + row_h[i] - row_pad * 0.5f, max_y);
-        /* horizontal dividers */
         if (i == 1 || (i > 1 && (hd[i] || (has_val_row && i == 2))))
             nk_stroke_line(cv, x + pad, row_top, x + w - pad, row_top, 1.f * s, sep);
         else if (i > 1)
@@ -242,7 +313,6 @@ static void draw_tag_box(struct nk_command_buffer* cv, const struct nk_user_font
         wrap_slice wk[WRAP_MAX], wv[WRAP_MAX];
         const char *k, *v; int kl, vl;
         if (i > 0 && !hd[i] && split_kv(line[i], &k, &kl, &v, &vl)) {
-            /* visible vertical column separator between col 1 and col 2 */
             nk_stroke_line(cv, vsep_x, row_top, vsep_x, row_bot, 1.f * s, sep);
             int nk = wrap_text(f, k, kl, col1_w, col1_w, wk, WRAP_MAX);
             for (int r = 0; r < nk; r++) {
@@ -250,23 +320,27 @@ static void draw_tag_box(struct nk_command_buffer* cv, const struct nk_user_font
                 if (ly0 + f->height * 0.5f > max_y) break;
                 nk_draw_text(cv, nk_rect(x + pad, ly0, col1_w, f->height), wk[r].s, wk[r].n, f, bg, P.dim);
             }
-            bool is_val = has_val_row && i == 1;
-            struct nk_color vc = (is_val && has_swatch) ? val_tc : text_col;
             float col2_x = x + pad + col2_x_off;
-            float v_first = is_val ? CV_MAX(col2_w - sw_w, 16 * s) : col2_w;
-            int nv = wrap_text(f, v, vl, v_first, col2_w, wv, WRAP_MAX);
-            if (is_val && has_swatch) {
-                float sw_sz = 8 * s;
-                float sy0 = ry + (f->height - sw_sz) * 0.5f;
-                nk_fill_rect(cv, nk_rect(col2_x, sy0, sw_sz, sw_sz), 1.5f * s, sw_col);
-                nk_stroke_rect(cv, nk_rect(col2_x, sy0, sw_sz, sw_sz), 1.5f * s, 0.8f * s, nk_rgba(255, 255, 255, 90));
-            }
-            for (int r = 0; r < nv; r++) {
-                float ly0 = ry + r * line_h;
-                if (ly0 + f->height * 0.5f > max_y) break;
-                float tx = col2_x + (is_val && r == 0 ? sw_w : 0.f);
-                float tw = (r == 0 ? v_first : col2_w);
-                nk_draw_text(cv, nk_rect(tx, ly0, tw, f->height), wv[r].s, wv[r].n, f, bg, vc);
+            if (n_ent > 0 && is_node_list_key(k, kl)) {
+                layout_colored_nodes(cv, f, s, bg, text_col, v, vl, col2_x, ry, col2_w, line_h, max_y, ent_nd, n_ent);
+            } else {
+                bool is_val = has_val_row && i == 1;
+                struct nk_color vc = (is_val && has_swatch) ? val_tc : text_col;
+                float v_first = is_val ? CV_MAX(col2_w - sw_w, 16 * s) : col2_w;
+                int nv = wrap_text(f, v, vl, v_first, col2_w, wv, WRAP_MAX);
+                if (is_val && has_swatch) {
+                    float sw_sz = 8 * s;
+                    float sy0 = ry + (f->height - sw_sz) * 0.5f;
+                    nk_fill_rect(cv, nk_rect(col2_x, sy0, sw_sz, sw_sz), 1.5f * s, sw_col);
+                    nk_stroke_rect(cv, nk_rect(col2_x, sy0, sw_sz, sw_sz), 1.5f * s, 0.8f * s, nk_rgba(255, 255, 255, 90));
+                }
+                for (int r = 0; r < nv; r++) {
+                    float ly0 = ry + r * line_h;
+                    if (ly0 + f->height * 0.5f > max_y) break;
+                    float tx = col2_x + (is_val && r == 0 ? sw_w : 0.f);
+                    float tw = (r == 0 ? v_first : col2_w);
+                    nk_draw_text(cv, nk_rect(tx, ly0, tw, f->height), wv[r].s, wv[r].n, f, bg, vc);
+                }
             }
         } else {
             float fw = i == 0 ? CV_MAX(inner_w - btn_s - btn_gap, 24 * s) : inner_w;
@@ -323,6 +397,11 @@ void uii_window_probe_tag(struct nk_context* ctx, float s) {
     nl += nm;
     bool pic = app_picture_busy();
     bool show_pin = G.probe_tag_pin_icon && !pic;
+    bool hovered = !pic && app_label_hovered_tag() == -1;
+    int head = app_pick_head();
+    uint32_t ent_nd[64];
+    int n_ent = (head == CV_PK_ELEM || head == CV_PK_FACE || head == CV_PK_EDGE || G.probe_avg)
+              ? app_avg_nodes(G.probe.node, G.probe.elem, G.probe_face, G.probe_edge, head, ent_nd, 64) : 0;
 
     struct nk_rect wr = nk_rect(G.vp_x, G.vp_y, G.vp_w, G.vp_h);
     nk_style_push_style_item(ctx, &ctx->style.window.fixed_background, nk_style_item_color(nk_rgba(0, 0, 0, 0)));
@@ -330,14 +409,13 @@ void uii_window_probe_tag(struct nk_context* ctx, float s) {
     if (nk_begin(ctx, "probetag", wr, NK_WINDOW_NO_SCROLLBAR | NK_WINDOW_NO_INPUT | NK_WINDOW_BACKGROUND)) {
         nk_window_set_bounds(ctx, "probetag", wr);
         struct nk_command_buffer* cv = nk_window_get_canvas(ctx);
-        int head = app_pick_head();
-        if (G.probe_show_avg_nodes && (G.probe_avg || head == CV_PK_FACE || head == CV_PK_EDGE))
-            draw_avg_nodes(cv, s, G.probe.node, G.probe.elem, G.probe_face, G.probe_edge, head);
+        if (n_ent > 0 && (G.probe_show_avg_nodes || hovered))
+            draw_entity_nodes(cv, s, ctx->style.window.background, ent_nd, n_ent);
         float box[4], btn[4];
         draw_tag_box(cv, ctx->style.font, s, ctx->style.window.background, ctx->style.text.color,
                      ax, ay, G.probe_tag_off, G.probe_tag_size, line, hd, nl,
-                     G.has_field, live_probe_scalar(),
-                     show_pin, !pic, app_pin_find_probe() >= 0, box, btn);
+                     G.has_field, live_probe_scalar(), ent_nd, n_ent,
+                     show_pin, !pic, app_pin_find_probe() >= 0, hovered, box, btn);
         app_probe_tag_box(box, show_pin ? btn : NULL);
     }
     nk_end(ctx);
@@ -352,6 +430,7 @@ void uii_window_pin_tags(struct nk_context* ctx, float s) {
     int live = app_pin_find_probe();
     bool pic = app_picture_busy();
     bool show_pin = G.probe_tag_pin_icon && !pic;
+    int hov = pic ? -2 : app_label_hovered_tag();
     struct nk_rect wr = nk_rect(G.vp_x, G.vp_y, G.vp_w, G.vp_h);
     nk_style_push_style_item(ctx, &ctx->style.window.fixed_background, nk_style_item_color(nk_rgba(0, 0, 0, 0)));
     nk_style_push_float(ctx, &ctx->style.window.border, 0);
@@ -390,12 +469,16 @@ void uii_window_pin_tags(struct nk_context* ctx, float s) {
                 G.probe = sp; G.probe_face = sf; memcpy(G.probe_edge, se, sizeof G.probe_edge);
                 G.pick_kinds = sk; G.tag_groups = sg; G.probe_on = son;
             }
-            if (pin->show_avg_nodes && is_avg)
-                draw_avg_nodes(cv, s, pin->probe.node, pin->probe.elem, pin->face, pin->edge, head);
+            uint32_t ent_nd[64];
+            int n_ent = (head == CV_PK_ELEM || head == CV_PK_FACE || head == CV_PK_EDGE || pin->avg)
+                      ? app_avg_nodes(pin->probe.node, pin->probe.elem, pin->face, pin->edge, head, ent_nd, 64) : 0;
+            bool is_hov = (hov == i);
+            if (n_ent > 0 && (pin->show_avg_nodes || is_hov))
+                draw_entity_nodes(cv, s, ctx->style.window.background, ent_nd, n_ent);
             float box[4], btn[4];
             draw_tag_box(cv, ctx->style.font, s, ctx->style.window.background, ctx->style.text.color,
                          ax, ay, pin->off, pin->size, line, hd, nl,
-                         G.has_field, v, show_pin, !pic, true, box, btn);
+                         G.has_field, v, ent_nd, n_ent, show_pin, !pic, true, is_hov, box, btn);
             app_pin_tag_box(i, box, show_pin ? btn : NULL);
         }
     }

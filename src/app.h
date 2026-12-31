@@ -962,7 +962,8 @@ void app_label_drag(float dx, float dy);       /* px the mouse moved */
 void app_label_release(void);
 bool app_label_dragging(void);
 int  app_label_grabbed_pin(void);               /* pin index currently grabbed, or -1 */
-void app_label_hover(float x, float y, bool active); /* hover cursor for tag resize grip & pin icon */
+int  app_label_hovered_tag(void);               /* -2 none, -1 live probe tag, >=0 pinned tag index */
+void app_label_hover(float x, float y, bool active); /* hover cursor & tag highlight */
 bool app_probe_tag_shown(float r[4]);           /* the tag drawn last frame: its box */
 void app_probe_tag_box(const float r[4], const float btn[4]);   /* the probe's tag and its pin button drawn this frame (NULL none) */
 void app_pin_tag_clear(void);                   /* clear pinned tag boxes before drawing them */

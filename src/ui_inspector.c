@@ -149,25 +149,29 @@ void uii_kind_boxes(struct nk_context* ctx, const char* const tips[CV_PK_N]) {
 
 static void kind_row(struct nk_context* ctx, float s, float row) {
     static const char* const tips[CV_PK_N] = {
-        "A click picks a node: the ball, its group; Ctrl+click puts it in the selection or takes it out",
-        "A click picks an element: outlined in the view, its group; Ctrl+click: in or out of the selection",
-        "A click picks a face of an element: its surfaces, area, normal, the field over it; Ctrl+click: in or out",
-        "A click picks the element's edge nearest it: its nodes, length, the field along it; Ctrl+click: in or out",
+        "Inspect a node (exclusive mode: switches the active inspection target to Node)",
+        "Inspect an element (exclusive mode: switches the active inspection target to Element)",
+        "Inspect a face of an element (exclusive mode: switches the active inspection target to Face)",
+        "Inspect an element's edge (exclusive mode: switches the active inspection target to Edge)",
     };
-    /* each chip its word's width and an equal share of the rest: "element" is the long one */
-    static const char* const word[CV_PK_N] = { "node", "element", "face", "edge" };
-    const struct nk_user_font* f = ctx->style.font;
-    float tw[CV_PK_N], sum = 0;
-    for (int k = 0; k < CV_PK_N; k++) sum += tw[k] = f->width(f->userdata, f->height, word[k], (int)strlen(word[k]));
-    float room = ctx->current->layout->bounds.w - 34 * s - CV_PK_N * ctx->style.window.spacing.x;
+    static const char* const word[CV_PK_N] = { "Node", "Element", "Face", "Edge" };
+    int head = app_pick_head();
     nk_layout_row_template_begin(ctx, row);
-    nk_layout_row_template_push_static(ctx, 34 * s);
-    for (int k = 0; k < CV_PK_N; k++)
-        if (room > sum && !ui_get_pixel_font()) nk_layout_row_template_push_static(ctx, tw[k] + (room - sum) / CV_PK_N);
-        else nk_layout_row_template_push_dynamic(ctx);
+    nk_layout_row_template_push_static(ctx, 44 * s);
+    for (int k = 0; k < CV_PK_N; k++) nk_layout_row_template_push_dynamic(ctx);
     nk_layout_row_template_end(ctx);
-    nk_label_colored(ctx, "pick", NK_TEXT_LEFT, P.dim);
-    uii_kind_boxes(ctx, tips);
+    nk_label_colored(ctx, "Mode", NK_TEXT_LEFT, P.dim);
+    for (int k = 0; k < CV_PK_N; k++) {
+        bool active = (head == k);
+        tip(ctx, tips[k]);
+        if (active) nk_style_push_color(ctx, &ctx->style.button.text_normal, P.accent_text);
+        if (nk_button_label(ctx, word[k])) {
+            G.pick_kinds = 1 << k;
+            app_pin_sync();
+            app_pick_sync();
+        }
+        if (active) nk_style_pop_color(ctx);
+    }
 }
 
 /* nothing picked: the model in a few lines */
@@ -248,23 +252,33 @@ static void probe_rows(struct nk_context* ctx, float s, float row) {
     else snprintf(tag_hdr, sizeof tag_hdr, "Tag in view");
     if (uii_node_check(ctx, tag_hdr, &tag_tree, &G.probe_tag, "show", "A tag in the view beside what is probed: what it is and the value there, in pictures too;\ndrag it where it reads best (T)")) {
         bool chg = false;
+        int head = app_pick_head();
         uik_cols(ctx, 2);
         tip(ctx, "Inspect averaged value on node (1-ring) or element (its nodes)");
         if (nk_checkbox_label(ctx, "Averaged", &G.probe_avg)) {
             if (G.probe_avg) G.probe_id_only = true;
             chg = true;
         }
-        tip(ctx, "Show only node number when inspecting node, only element number when inspecting element");
-        if (nk_checkbox_label(ctx, "ID only", &G.probe_id_only)) chg = true;
+        if (head == CV_PK_ELEM || head == CV_PK_NODE) {
+            nk_bool also = !G.probe_id_only;
+            tip(ctx, head == CV_PK_ELEM ? "Also show the picked node number beside the element number"
+                                        : "Also show the picked element number beside the node number");
+            if (nk_checkbox_label(ctx, head == CV_PK_ELEM ? "Also node" : "Also elem", &also)) {
+                G.probe_id_only = !also;
+                chg = true;
+            }
+        } else {
+            nk_spacing(ctx, 1);
+        }
         uik_cols(ctx, 2);
-        tip(ctx, "Color numerical values on tags using the active colormap");
+        tip(ctx, "Color numerical values and node IDs using the active colormap");
         nk_checkbox_label(ctx, "Color values", &G.probe_tag_val_color);
-        tip(ctx, "Draw cyan dots on the nodes included in the averaged value");
-        if (nk_checkbox_label(ctx, "Avg nodes", &G.probe_show_avg_nodes)) chg = true;
+        tip(ctx, "Draw colored circles on the element/face/edge/averaged nodes matching their colors in the tag");
+        if (nk_checkbox_label(ctx, "Node dots", &G.probe_show_avg_nodes)) chg = true;
         uik_cols(ctx, 2);
-        tip(ctx, "Show the tiny pin icon on tags in the view (uncheck for clean report screenshots)");
+        tip(ctx, "Show the tiny pin icon on tags in the view (auto-hidden in exported pictures)");
         nk_checkbox_label(ctx, "Pin icon", &G.probe_tag_pin_icon);
-        tip(ctx, "Reset custom resized label box back to auto-fit");
+        tip(ctx, "Reset custom resized label box back to auto-fit (or double-click corner grip)");
         if ((G.probe_tag_size[0] > 0 || G.probe_tag_size[1] > 0) && nk_button_label(ctx, "Auto size")) {
             G.probe_tag_size[0] = G.probe_tag_size[1] = 0;
             chg = true;

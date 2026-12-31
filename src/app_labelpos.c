@@ -199,21 +199,29 @@ void app_label_release(void) { DR.on = DR.tag = DR.resize = false; DR.pin = -1; 
 bool app_label_dragging(void) { return DR.on; }
 int  app_label_grabbed_pin(void) { return DR.on ? DR.pin : -1; }
 
+static int HOV_TAG = -2;                /* -2 none, -1 live probe tag, >=0 pinned tag index */
+int app_label_hovered_tag(void) { return HOV_TAG; }
+
 void app_label_hover(float x, float y, bool active) {
     static int cur = 0;                 /* 0 default, 1 hand (pin icon), 2 resize_nwse (grip) */
-    int want = 0;
+    int want = 0, hov = -2;
     if (active) {
         float s = CV_MAX(ui_scale(), 0.1f);
-        if (TG.on && TG.btn[2] > 0 && in_box(TG.btn, x, y)) want = 1;
-        else if (TG.on && in_resize_grip(TG.r, x, y, s)) want = 2;
-        else {
-            for (int i = G.n_pins - 1; i >= 0 && !want; i--) {
-                if (i >= (int)CV_COUNT(PN) || !PN[i].on) continue;
+        if (TG.on && in_box(TG.r, x, y)) {
+            hov = -1;
+            if (TG.btn[2] > 0 && in_box(TG.btn, x, y)) want = 1;
+            else if (in_resize_grip(TG.r, x, y, s)) want = 2;
+        } else {
+            for (int i = G.n_pins - 1; i >= 0; i--) {
+                if (i >= (int)CV_COUNT(PN) || !PN[i].on || !in_box(PN[i].r, x, y)) continue;
+                hov = i;
                 if (PN[i].btn[2] > 0 && in_box(PN[i].btn, x, y)) want = 1;
                 else if (in_resize_grip(PN[i].r, x, y, s)) want = 2;
+                break;
             }
         }
     }
+    HOV_TAG = hov;
     if (want != cur) {
         cur = want;
         sapp_set_mouse_cursor(want == 2 ? SAPP_MOUSECURSOR_RESIZE_NWSE

@@ -1421,10 +1421,10 @@ static bool readout_is(const char* start) { char t[200]; uii_probe_readout(t, si
 static bool face_picked(struct nk_context* ctx) { uint32_t nd[8]; return app_pk(CV_PK_FACE) && app_pick_nodes_of(CV_PK_FACE, nd) >= 3 && readout_is("face S"); }
 static bool edge_picked(struct nk_context* ctx) {
     uint32_t nd[8];
-    return G.pick_kinds == (CV_PK_DEFAULT | 1 << CV_PK_EDGE) && app_pick_nodes_of(CV_PK_EDGE, nd) >= 2 && readout_is("edge ");
+    return G.pick_kinds == (1 << CV_PK_EDGE) && app_pick_nodes_of(CV_PK_EDGE, nd) >= 2 && readout_is("edge ");
 }
 static bool elem_picked(struct nk_context* ctx) { return G.pick_kinds == 1 << CV_PK_ELEM && G.probe_on && readout_is("element "); }
-static bool node_kind(struct nk_context* ctx) { uint32_t nd[8]; return G.pick_kinds == CV_PK_DEFAULT && !app_pick_nodes(nd) && readout_is("node "); }
+static bool node_kind(struct nk_context* ctx) { uint32_t nd[8]; return G.pick_kinds == (1 << CV_PK_NODE) && !app_pick_nodes(nd) && readout_is("node "); }
 /* the probe's tag: shown, off and on by its box, dragged without turning the view */
 static bool tag_shown(struct nk_context* ctx) { return G.probe_tag && app_probe_tag_shown(NULL); }
 static bool tag_hidden(struct nk_context* ctx) { return !G.probe_tag && !app_probe_tag_shown(NULL); }
@@ -2417,8 +2417,8 @@ static const step script[] = {
     AT_TIP("Scene", "A floor under the model"), CLICK, WAIT(2), EXPECT(floor_off, "the Floor switch turns the floor off"), DO(floor_on),
     DO(layers_open), WAIT(3), AT_TIP("Scene", "Supports of the step on screen"), CLICK, WAIT(2), EXPECT(bc_off, "the Supports chip hides them"),
     CLICK, WAIT(2), EXPECT(bc_on, "and shows them"),
-    AT_TIP("Inspector", "A click picks a face of an element"), CLICK, WAIT(2), EXPECT(pick_face_on, "the face chip picks faces"),
-    CLICK, WAIT(2), EXPECT(pick_face_off, "and stops"),
+    AT_TIP("Inspector", "Inspect a face of an element"), CLICK, WAIT(2), EXPECT(pick_face_on, "the face mode picks faces"),
+    AT_TIP("Inspector", "Inspect a node"), CLICK, WAIT(2), EXPECT(pick_face_off, "and node mode switches back"),
     DO(sections_open), WAIT(2), PANELS_ANSWER,
     CASE("modern widgets: the Settings switch turns them off (check boxes again) and on"),
     DO(modern_on), DO(settings_open), WAIT(3), AT_TIP("Settings", "Phone-like widgets"), CLICK, WAIT(3), EXPECT(modern_is_off, "off"),
@@ -2481,14 +2481,12 @@ static const step script[] = {
     CASE("export: the All steps (ParaView) button writes the .pvd and a .vtu per increment"),
     DO(close_all), DO(note_clear), AT_TIP(NULL, "Export: pictures"), CLICK, WAIT(3), AT_TIP(NULL, "Every increment as a .vtu"), CLICK, WAIT(10),
     EXPECT(pvd_saved, "the .pvd saved beside the model"), PANELS_ANSWER,
-    CASE("inspect: the pick boxes: a face ticked and clicked, then the same click's edge with the node, the element alone, back"),
-    DO(close_all), DO(fit_view), WAIT(2), AT_TIP("Inspector", "A click picks a face"), CLICK, WAIT(2), AT_MODEL, CLICK, WAIT(3),
+    CASE("inspect: the pick modes: face, edge, element, back to node"),
+    DO(close_all), DO(fit_view), WAIT(2), AT_TIP("Inspector", "Inspect a face"), CLICK, WAIT(2), AT_MODEL, CLICK, WAIT(3),
     EXPECT(face_picked, "a face: its nodes, the status bar"),
-    AT_TIP("Inspector", "A click picks a face"), CLICK, WAIT(2),
-    AT_TIP("Inspector", "A click picks the element's edge"), CLICK, WAIT(3), EXPECT(edge_picked, "the edge of the same click, the node ticked too"),
-    AT_TIP("Inspector", "A click picks the element's edge"), CLICK, WAIT(2),
-    AT_TIP("Inspector", "A click picks a node"), CLICK, WAIT(3), EXPECT(elem_picked, "the element alone"),
-    AT_TIP("Inspector", "A click picks a node"), CLICK, WAIT(3), EXPECT(node_kind, "back to the node"),
+    AT_TIP("Inspector", "Inspect an element's edge"), CLICK, WAIT(3), EXPECT(edge_picked, "the edge of the same click"),
+    AT_TIP("Inspector", "Inspect an element ("), CLICK, WAIT(3), EXPECT(elem_picked, "the element alone"),
+    AT_TIP("Inspector", "Inspect a node"), CLICK, WAIT(3), EXPECT(node_kind, "back to the node"),
     DO(probe_close), WAIT(2), PANELS_ANSWER,
 
     CASE("inspect: the probe's tag in the view, off and on by its box, dragged without turning the view, a group put on it"),
